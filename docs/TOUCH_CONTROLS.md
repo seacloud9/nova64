@@ -104,6 +104,15 @@ safe area.
   it survives a reload. Blocked storage (private mode) falls back to visible.
 - It reports state to assistive tech via `aria-pressed`.
 
+**SETUP** stays beside the visibility button, even when the pad is hidden.
+It provides size (75–125%), opacity (30–100%), swapped left/right placement,
+and automatic hiding when a physical controller is used. Settings are saved
+locally between visits. Reset restores defaults and shows the pad.
+The utility buttons keep their full size and opacity. Manually showing the pad
+keeps it visible alongside a controller; disconnecting respects a manual hide.
+Opening settings releases held touch keys. The browser settings use a modal
+that blocks pointer/keyboard interaction with the cart while gameplay continues.
+
 Programmatic equivalents:
 
 ```js
@@ -152,8 +161,8 @@ its centre:
 
 | Button    | Keys sent        | Typical use              |
 | --------- | ---------------- | ------------------------ |
-| **A**     | `Space` + `KeyZ` | Primary — fire / confirm |
-| **B**     | `KeyX`           | Secondary                |
+| **A**     | `Space` + `KeyZ` + `Enter` | Primary — fire / confirm |
+| **B**     | `KeyX` + `Escape` | Secondary / back                |
 | **RUN**   | `ShiftLeft`      | Sprint / modifier        |
 | **START** | `Enter`          | Start / pause            |
 
@@ -211,3 +220,16 @@ Exposed as `nova64.touch.*`:
 | `createTouchControls(opts?)`    | Mount unconditionally, ignoring the flag.                       |
 
 The live overlay is also at `globalThis.__nova64TouchControls`.
+
+
+## Godot and paired controllers
+
+The Godot host now has its own shared virtual controller and direct touch-pointer
+bridge. See [Godot mobile input](../nova64-godot/docs/MOBILE_INPUT.md).
+
+Paired standard controllers also drive keyboard-only menu input by default:
+A confirms (Enter/Space), B backs out (Escape), and the D-pad/left stick supplies
+arrow keys. Face buttons use Nova64 indices 4–7 and directions use 0–3. The
+browser retains its legacy A→Start and B→Select button aliases. Controller
+selection tolerates empty connection slots, and disconnect clears held keys,
+buttons and axes. Bluetooth pairing itself is handled in device settings.

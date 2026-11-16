@@ -26,6 +26,8 @@ export const TOUCH_CONFIG_GLOBAL = 'NOVA64_TOUCH_CONTROLS';
 
 /** Remembers the player's show/hide choice between sessions. */
 const VISIBILITY_KEY = 'nova64.touchControls.visible';
+const SETTINGS_KEY = 'nova64.touchControls.settings';
+const DEFAULT_SETTINGS = { size: 1, opacity: 0.8, leftHanded: false, autoHide: true };
 
 const STYLE_ID = 'nova64-touch-controls-style';
 const ROOT_ID = 'nova64-touch-controls';
@@ -46,8 +48,8 @@ const DIRECTION_KEYS = {
 // Right-hand cluster. `keys` follow runtime/input.js KEYMAP so the on-screen
 // buttons line up with the virtual gamepad indices carts read via btn().
 const ACTION_BUTTONS = [
-  { id: 'a', label: 'A', keys: ['Space', 'KeyZ'], hint: 'Primary — fire / confirm' },
-  { id: 'b', label: 'B', keys: ['KeyX'], hint: 'Secondary' },
+  { id: 'a', label: 'A', keys: ['Space', 'KeyZ', 'Enter'], hint: 'Primary — fire / confirm' },
+  { id: 'b', label: 'B', keys: ['KeyX', 'Escape'], hint: 'Secondary — back' },
   { id: 'run', label: 'RUN', keys: ['ShiftLeft'], hint: 'Sprint / modifier', small: true },
   { id: 'start', label: 'START', keys: ['Enter'], hint: 'Start / pause', small: true },
 ];
@@ -204,7 +206,7 @@ function styles() {
 
 /* ── Show / hide toggle ──────────────────────────────────────────────────── */
 /* Lives outside the controls so it stays reachable once they are hidden. */
-#${ROOT_ID} .n64t-toggle {
+#${ROOT_ID} :is(.n64t-toggle, .n64t-setup) {
   position: absolute;
   right: calc(env(safe-area-inset-right, 0px) + 14px);
   top: calc(env(safe-area-inset-top, 0px) + 14px);
@@ -223,11 +225,44 @@ function styles() {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-#${ROOT_ID} .n64t-toggle:active { background: rgba(56, 189, 248, 0.3); }
-#${ROOT_ID} .n64t-toggle:focus { outline: none; }
-#${ROOT_ID} .n64t-toggle:focus-visible {
+#${ROOT_ID} :is(.n64t-toggle, .n64t-setup):active { background: rgba(56, 189, 248, 0.3); }
+#${ROOT_ID} :is(.n64t-toggle, .n64t-setup):focus { outline: none; }
+#${ROOT_ID} :is(.n64t-toggle, .n64t-setup):focus-visible {
   outline: 2px solid rgba(125, 211, 252, 0.95);
   outline-offset: 3px;
+}
+
+#${ROOT_ID} .n64t-setup { right: calc(env(safe-area-inset-right, 0px) + 112px); }
+#${ROOT_ID} .n64t-pad, #${ROOT_ID} .n64t-actions {
+  opacity: var(--pad-opacity, .8);
+  scale: var(--pad-size, 1);
+}
+#${ROOT_ID} .n64t-pad { transform-origin: bottom left; }
+#${ROOT_ID} .n64t-actions { transform-origin: bottom right; }
+#${ROOT_ID}.left-handed .n64t-pad {
+  left: auto; right: calc(env(safe-area-inset-right, 0px) + 18px);
+  transform-origin: bottom right;
+}
+#${ROOT_ID}.left-handed .n64t-actions {
+  right: auto; left: calc(env(safe-area-inset-left, 0px) + 18px);
+  transform-origin: bottom left;
+}
+#${ROOT_ID} dialog {
+  pointer-events: auto; color: #e2e8f0; background: #111b2b;
+  border: 1px solid #68e4ed; border-radius: 16px; padding: 18px;
+  width: min(340px, calc(100vw - 72px)); max-height: calc(100dvh - 72px);
+  overflow: auto; touch-action: pan-y;
+}
+#${ROOT_ID} dialog * { touch-action: pan-y; }
+#${ROOT_ID} dialog input[type=range] { touch-action: none; }
+#${ROOT_ID} dialog::backdrop { background: #000b; }
+#${ROOT_ID} dialog h2 { margin: 0 0 14px; font-size: 20px; color: #68e4ed; }
+#${ROOT_ID} dialog label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+#${ROOT_ID} dialog input[type=range] { flex: 1; min-width: 80px; }
+#${ROOT_ID} dialog footer { display: flex; gap: 12px; margin-top: 12px; }
+#${ROOT_ID} dialog button {
+  flex: 1; min-height: 44px; background: #223149; color: #e2e8f0;
+  border: 1px solid #506680; border-radius: 8px; font: inherit;
 }
 
 /* ── Landscape ───────────────────────────────────────────────────────────── */
@@ -288,6 +323,7 @@ export function createTouchControls(opts = {}) {
 
   // Every key this overlay is currently holding down, so nothing can be left
   // stuck if a pointer is lost, the overlay is hidden, or the tab is blurred.
+  const resets = [];
   const held = new Map(); // key code -> number of controls holding it
 
   const press = code => {
@@ -307,6 +343,8 @@ export function createTouchControls(opts = {}) {
   const releaseAll = () => {
     for (const code of [...held.keys()]) input.setKeyState(code, false);
     held.clear();
+    padPointer = null;
+    resets.forEach(reset => reset());
   };
 
   // Pointer capture keeps events coming to the control when a finger slides off
@@ -428,6 +466,10 @@ export function createTouchControls(opts = {}) {
     btn.setAttribute('aria-label', `${spec.label} — ${spec.hint}`);
     // One Set per button, so two fingers on the same button still release once.
     const pointers = new Set();
+    resets.push(() => {
+      pointers.clear();
+      btn.classList.remove('is-active');
+    });
     const down = e => {
       e.preventDefault();
       if (pointers.has(e.pointerId)) return;
@@ -472,17 +514,49 @@ export function createTouchControls(opts = {}) {
     }
   }
 
+  let manualVisibility = !visible;
+  let autoHidden = false;
+  let settings = { ...DEFAULT_SETTINGS };
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(SETTINGS_KEY) || '{}');
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (typeof saved[key] === typeof DEFAULT_SETTINGS[key]) settings[key] = saved[key];
+    }
+  } catch {
+    /* blocked or invalid storage */
+  }
+  const persistSettings = () => {
+    try {
+      globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      /* blocked storage */
+    }
+  };
+  const applySettings = () => {
+    settings.size = Number.isFinite(settings.size)
+      ? Math.max(0.75, Math.min(1.25, settings.size))
+      : 1;
+    settings.opacity = Number.isFinite(settings.opacity)
+      ? Math.max(0.3, Math.min(1, settings.opacity))
+      : 0.8;
+    root.style.setProperty('--pad-size', settings.size);
+    root.style.setProperty('--pad-opacity', settings.opacity);
+    root.classList.toggle('left-handed', settings.leftHanded);
+    setPadDirections(new Set());
+    releaseAll();
+    persistSettings();
+  };
   const applyVisibility = () => {
-    pad.hidden = !visible;
-    actions.hidden = !visible;
-    toggle.textContent = visible ? 'HIDE ✦' : 'SHOW ✦';
-    toggle.setAttribute('aria-pressed', String(visible));
+    pad.hidden = !visible || autoHidden;
+    actions.hidden = !visible || autoHidden;
+    toggle.textContent = visible && !autoHidden ? 'HIDE ✦' : 'SHOW ✦';
+    toggle.setAttribute('aria-pressed', String(visible && !autoHidden));
     toggle.setAttribute(
       'aria-label',
-      visible ? 'Hide on-screen touch controls' : 'Show on-screen touch controls'
+      visible && !autoHidden ? 'Hide on-screen touch controls' : 'Show on-screen touch controls'
     );
     // Anything held when the pad disappears would otherwise stay down forever.
-    if (!visible) {
+    if (!visible || autoHidden) {
       setPadDirections(new Set());
       releaseAll();
       for (const el of actions.querySelectorAll('.n64t-btn')) el.classList.remove('is-active');
@@ -497,13 +571,71 @@ export function createTouchControls(opts = {}) {
   toggle.addEventListener('pointerdown', e => e.preventDefault());
   toggle.addEventListener('click', e => {
     e.preventDefault();
-    visible = !visible;
+    visible = !visible || autoHidden;
+    autoHidden = false;
+    manualVisibility = true;
     applyVisibility();
   });
 
-  root.append(toggle, pad, actions);
+  const setup = doc.createElement('button');
+  setup.type = 'button';
+  setup.className = 'n64t-setup';
+  setup.textContent = 'SETUP';
+  setup.setAttribute('aria-label', 'Configure touch controls');
+  const dialog = doc.createElement('dialog');
+  dialog.setAttribute('aria-label', 'Touch control settings');
+  dialog.innerHTML = `<h2>Touch controls</h2>
+    <label>Size <output data-value="size"></output><input aria-label="Gamepad size" name="size" type="range" min=".75" max="1.25" step=".05"></label>
+    <label>Opacity <output data-value="opacity"></output><input aria-label="Gamepad opacity" name="opacity" type="range" min=".3" max="1" step=".05"></label>
+    <label><input name="leftHanded" type="checkbox"> Swap left / right controls</label>
+    <label><input name="autoHide" type="checkbox"> Auto-hide with controller</label>
+    <footer><button type="button" data-reset>Reset</button><button type="button" data-done>Done</button></footer>`;
+  const syncSettings = () => {
+    for (const el of dialog.querySelectorAll('input')) {
+      if (el.type === 'checkbox') el.checked = settings[el.name];
+      else {
+        el.value = settings[el.name];
+        dialog.querySelector(`[data-value="${el.name}"]`).textContent =
+          `${Math.round(settings[el.name] * 100)}%`;
+      }
+    }
+  };
+  dialog.addEventListener('input', e => {
+    const el = e.target;
+    if (!el.name) return;
+    settings[el.name] = el.type === 'checkbox' ? el.checked : Number(el.value);
+    if (el.name === 'autoHide') {
+      autoHidden = false;
+      manualVisibility = false;
+      applyVisibility();
+    }
+    applySettings();
+    syncSettings();
+  });
+  dialog.querySelector('[data-reset]').addEventListener('click', () => {
+    settings = { ...DEFAULT_SETTINGS };
+    visible = true;
+    autoHidden = false;
+    manualVisibility = false;
+    applySettings();
+    applyVisibility();
+    syncSettings();
+  });
+  dialog.querySelector('[data-done]').addEventListener('click', () => dialog.close());
+  setup.addEventListener('click', () => {
+    setPadDirections(new Set());
+    releaseAll();
+    syncSettings();
+    dialog.showModal();
+  });
+  // Modal events must not also reach cart keyboard/pointer listeners.
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup']) {
+    dialog.addEventListener(type, e => e.stopPropagation());
+  }
+  root.append(toggle, setup, pad, actions, dialog);
   doc.body.appendChild(root);
   applyVisibility();
+  applySettings();
 
   // A lost focus or a hidden tab must not leave keys stuck down.
   const onBlur = () => {
@@ -511,28 +643,57 @@ export function createTouchControls(opts = {}) {
     releaseAll();
   };
   globalThis.addEventListener?.('blur', onBlur);
-  doc.addEventListener('visibilitychange', () => {
+  const onVisibilityChange = () => {
     if (doc.hidden) onBlur();
-  });
+  };
+  doc.addEventListener('visibilitychange', onVisibilityChange);
 
+  let pollId;
+  const pollController = () => {
+    const controllers = [...(globalThis.navigator?.getGamepads?.() || [])].filter(Boolean);
+    if (autoHidden && controllers.length === 0) {
+      autoHidden = false;
+      applyVisibility();
+    }
+    if (
+      settings.autoHide &&
+      !manualVisibility &&
+      !dialog.open &&
+      !autoHidden &&
+      controllers.some(p => p.buttons.some(b => b.pressed) || p.axes.some(a => Math.abs(a) > 0.2))
+    ) {
+      autoHidden = true;
+      applyVisibility();
+    }
+    pollId = globalThis.requestAnimationFrame?.(pollController);
+  };
+  pollController();
   const handle = {
     element: root,
-    isVisible: () => visible,
+    isVisible: () => visible && !autoHidden,
     show() {
       visible = true;
+      autoHidden = false;
+      manualVisibility = true;
       applyVisibility();
     },
     hide() {
       visible = false;
+      autoHidden = false;
+      manualVisibility = true;
       applyVisibility();
     },
     toggle() {
-      visible = !visible;
+      visible = !visible || autoHidden;
+      autoHidden = false;
+      manualVisibility = true;
       applyVisibility();
       return visible;
     },
     destroy() {
       onBlur();
+      globalThis.cancelAnimationFrame?.(pollId);
+      doc.removeEventListener('visibilitychange', onVisibilityChange);
       globalThis.removeEventListener?.('blur', onBlur);
       root.remove();
       delete root.__nova64TouchControls;

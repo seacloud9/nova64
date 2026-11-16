@@ -43,6 +43,53 @@ export async function runInputSystemTests() {
   });
 
   // Mock Input class for testing
+  runner.test('Input - Sparse controller slots, default menu keys, and disconnect cleanup', () => {
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    let pads = [
+      null,
+      {
+        connected: true,
+        axes: [0.9, -0.8, 0, 0],
+        buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 0 || i === 1 })),
+      },
+    ];
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+    try {
+      realInput.reset();
+      realInput.step();
+      Assert.isTrue(realInput.isGamepadConnected(), 'Find controller after an empty slot');
+      Assert.isTrue(realInput.keyp('Enter'), 'A starts keyboard-only carts');
+      Assert.isTrue(realInput.keyp('Escape'), 'B backs out of keyboard-only menus');
+      Assert.isTrue(realInput.btn(4) && realInput.btn(5), 'Standard A/B indices');
+      Assert.isTrue(
+        realInput.key('ArrowRight') && realInput.key('ArrowUp'),
+        'Left stick drives directions'
+      );
+      realInput.step();
+      Assert.isFalse(realInput.keyp('Enter'), 'Holding A does not repeatedly confirm');
+      pads[1].buttons.forEach(button => {
+        button.pressed = false;
+      });
+      pads[1].axes = [0, 0, 0, 0];
+      pads[1].buttons[14].pressed = true;
+      realInput.step();
+      Assert.isTrue(realInput.btnp(0), 'D-pad left maps to left, not right');
+      Assert.isFalse(realInput.btn(1), 'D-pad left does not activate right');
+      pads = [];
+      realInput.step();
+      Assert.isFalse(realInput.isGamepadConnected(), 'Disconnect is detected');
+      Assert.isFalse(
+        realInput.key('Enter') || realInput.key('Escape') || realInput.btn(0),
+        'Disconnect clears keys and buttons'
+      );
+      Assert.equals(realInput.getGamepadAxis('leftX'), 0, 'Disconnect clears axes');
+    } finally {
+      realInput.reset();
+      if (previous) Object.defineProperty(navigator, 'getGamepads', previous);
+      else delete navigator.getGamepads;
+    }
+  });
+
   class MockInput {
     constructor() {
       this.keys = new Map();

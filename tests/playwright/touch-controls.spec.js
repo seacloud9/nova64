@@ -217,3 +217,61 @@ test.describe('touch controls — tablet', () => {
     expect(box.width).toBeGreaterThanOrEqual(120);
   });
 });
+
+test.describe('touch control settings', () => {
+  test.use({ ...PHONE });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      globalThis.NOVA64_TOUCH_CONTROLS = true;
+    });
+  });
+
+  test('settings persist, swap sides, and stay accessible while hidden', async ({ page }) => {
+    await bootWithTouch(page);
+    await touch(page, 'a', 'pointerdown', 41);
+    await page.locator(`${ROOT} .n64t-setup`).click();
+    await expect.poll(() => keyDown(page, 'Space')).toBe(false);
+    const dialog = page.getByRole('dialog', { name: 'Touch control settings' });
+    await expect(dialog).toBeVisible();
+    await page.getByRole('slider', { name: 'Gamepad size' }).fill('1.25');
+    await page.getByRole('slider', { name: 'Gamepad opacity' }).fill('0.3');
+    await page.getByLabel('Swap left / right controls').check();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    const pad = await control(page, 'pad').boundingBox();
+    const actions = await page.locator(`${ROOT} .n64t-actions`).boundingBox();
+    expect(pad.x).toBeGreaterThan(actions.x);
+    await expect(control(page, 'pad')).toHaveCSS('opacity', '0.3');
+    await page.locator(`${ROOT} .n64t-toggle:not(.n64t-setup)`).click();
+    await expect(control(page, 'pad')).toBeHidden();
+    await page.reload();
+    await expect(page.locator(`${ROOT} .n64t-setup`)).toBeVisible();
+    await expect(control(page, 'pad')).toBeHidden();
+    await page.locator(`${ROOT} .n64t-setup`).click();
+    await expect(page.getByRole('slider', { name: 'Gamepad size' })).toHaveValue('1.25');
+    await expect(page.getByLabel('Swap left / right controls')).toBeChecked();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(control(page, 'pad')).toBeVisible();
+    await touch(page, 'a', 'pointerdown', 41);
+    expect(await keyDown(page, 'Space')).toBe(true);
+    await touch(page, 'a', 'pointerup', 41);
+  });
+
+  test('controller auto-hide respects a manual restore and hide', async ({ page }) => {
+    await bootWithTouch(page);
+    await page.evaluate(() => {
+      window.testPads = [{ buttons: [{ pressed: true }], axes: [0, 0] }];
+      navigator.getGamepads = () => window.testPads;
+    });
+    await expect(control(page, 'pad')).toBeHidden();
+    await page.locator(`${ROOT} .n64t-toggle:not(.n64t-setup)`).click();
+    await expect(control(page, 'pad')).toBeVisible();
+    await page.waitForTimeout(100);
+    await expect(control(page, 'pad')).toBeVisible();
+    await page.locator(`${ROOT} .n64t-toggle:not(.n64t-setup)`).click();
+    await page.evaluate(() => {
+      window.testPads = [];
+    });
+    await expect(control(page, 'pad')).toBeHidden();
+  });
+});

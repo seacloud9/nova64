@@ -27,3 +27,9 @@ export function getHackById(id: string): ScreensaverHack | undefined {
 export function getRandomHack(): ScreensaverHack {
   return screensaverHacks[Math.floor(Math.random() * screensaverHacks.length)];
 }
+
+/** A separate instance, so a hack can run as wallpaper and as the screensaver at once. */
+export function createHack(id: string): ScreensaverHack {
+  const hack = getHackById(id) ?? starfield;
+  return new (hack.constructor as new () => ScreensaverHack)();
+}

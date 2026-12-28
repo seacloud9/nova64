@@ -6,7 +6,7 @@ const { createCube, destroyMesh, setPosition, setRotation, setSurface } = nova64
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { createGradientSkybox, createHDRSkybox, setFog } = nova64.light;
 const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
-const { isKeyPressed } = nova64.input;
+const { isKeyPressed, mousePressed, mouseX, mouseY } = nova64.input;
 const { Screen, addScreen, centerY, startScreens, switchToScreen, drawTitleScreen } = nova64.ui;
 const W = 640,
   H = 360;
@@ -54,7 +54,11 @@ export async function init() {
         this.selectedOption++;
       }
 
-      if (isKeyPressed(' ') || isKeyPressed('Enter')) {
+      // A click or tap picks the entry under it
+      const hit = this.menu && mousePressed() ? this.menu.itemAt(mouseX(), mouseY()) : -1;
+      if (hit >= 0) this.selectedOption = hit;
+
+      if (hit >= 0 || isKeyPressed(' ') || isKeyPressed('Enter')) {
         switch (this.selectedOption) {
           case 0:
             switchToScreen('game', { level: 1 });
@@ -73,7 +77,7 @@ export async function init() {
     },
 
     draw() {
-      drawTitleScreen({
+      this.menu = drawTitleScreen({
         title: 'SCREENS',
         time: this.animTime,
         kicker: 'NOVA64 SCREEN MANAGER',
@@ -151,21 +155,23 @@ export async function init() {
     },
 
     update(dt) {
-      if (isKeyPressed('a')) this.volume = Math.max(0, this.volume - 5);
-      if (isKeyPressed('d')) this.volume = Math.min(100, this.volume + 5);
+      if (isKeyPressed('a') || isKeyPressed('ArrowLeft'))
+        this.volume = Math.max(0, this.volume - 5);
+      if (isKeyPressed('d') || isKeyPressed('ArrowRight'))
+        this.volume = Math.min(100, this.volume + 5);
 
-      if (isKeyPressed('m')) {
+      if (isKeyPressed('m') || mousePressed()) {
         switchToScreen('menu');
       }
     },
 
     draw() {
-      const centerX = W / 2;
-
-      print('SETTINGS', centerX - 30, 50, rgba8(255, 255, 100));
-      print(`Volume: ${this.volume}%`, centerX - 40, 100, rgba8(255, 255, 255));
-      print('A/D to adjust volume', centerX - 50, 120, rgba8(150, 150, 150));
-      print('Press M for Menu', centerX - 40, 160, rgba8(200, 200, 200));
+      drawBackdrop('SETTINGS');
+      print('VOLUME', 212, 150, rgba8(190, 255, 226));
+      print(`${this.volume}`, 212, 166, rgba8(255, 255, 255), 3);
+      rect(286, 174, 142, 8, rgba8(52, 44, 74, 255), true);
+      rect(286, 174, Math.round(1.42 * this.volume), 8, rgba8(110, 240, 190, 255), true);
+      print('LEFT and RIGHT to change', 212, 206, rgba8(214, 206, 230));
     },
   });
 
@@ -173,23 +179,24 @@ export async function init() {
   addScreen('credits', {
     enter() {
       console.log('📜 Credits Screen Active');
-      this.scrollY = 200;
+      this.scrollY = 240;
     },
 
     update(dt) {
       this.scrollY -= dt * 30;
 
-      if (this.scrollY < -200) {
-        this.scrollY = 200;
+      if (this.scrollY < -100) {
+        this.scrollY = 240;
       }
 
-      if (isKeyPressed('m')) {
+      if (isKeyPressed('m') || mousePressed()) {
         switchToScreen('menu');
       }
     },
 
     draw() {
       const centerX = W / 2;
+      drawBackdrop('CREDITS');
       const credits = [
         'NOVA64 SCREEN SYSTEM',
         '',
@@ -202,15 +209,13 @@ export async function init() {
 
       credits.forEach((line, i) => {
         const y = this.scrollY + i * 25;
-        if (y > -20 && y < H) {
+        if (y > 92 && y < 300) {
           const color = line === '' ? 0 : rgba8(200, 200, 255);
           if (color !== 0) {
             print(line, centerX - line.length * 3, y, color);
           }
         }
       });
-
-      print('Press M for Menu', centerX - 40, H - 20, rgba8(150, 150, 150));
     },
   });
 
@@ -225,7 +230,7 @@ export async function init() {
     update(dt) {
       this.animTime += dt;
 
-      if (isKeyPressed(' ')) {
+      if (isKeyPressed('m') || isKeyPressed(' ') || mousePressed()) {
         switchToScreen('menu');
       }
 
@@ -235,15 +240,10 @@ export async function init() {
     },
 
     draw() {
-      const centerX = W / 2,
-        centerY = H / 2;
-
-      const flash = Math.sin(this.animTime * 6) > 0;
-      const color = flash ? rgba8(255, 100, 100) : rgba8(200, 50, 50);
-
-      print('GAME OVER', centerX - 35, centerY - 20, color);
-      print(`Score: ${this.data.score}`, centerX - 30, centerY + 10, rgba8(255, 255, 255));
-      print('Space = Menu, R = Retry', centerX - 55, centerY + 40, rgba8(200, 200, 200));
+      drawBackdrop('GAME OVER');
+      print('SCORE', 212, 150, rgba8(190, 255, 226));
+      print(`${this.data.score}`, 212, 166, rgba8(255, 255, 255), 4);
+      print('R to play again', 212, 216, rgba8(214, 206, 230));
     },
   });
 
@@ -254,6 +254,14 @@ export async function init() {
 
 export function update(dt) {
   // Screen manager handles updates automatically
+}
+
+// The panel behind every page that is mostly text
+function drawBackdrop(title) {
+  rect(180, 0, 280, H, rgba8(18, 12, 32, 215), true);
+  rect(180, 0, 3, H, rgba8(110, 240, 190, 255), true);
+  print(title, 212, 56, rgba8(255, 255, 255), 3);
+  print('M or tap for the menu', 212, H - 30, rgba8(214, 206, 230));
 }
 
 export function draw() {

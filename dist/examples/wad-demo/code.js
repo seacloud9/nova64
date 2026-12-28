@@ -23,7 +23,7 @@ const {
   setFog,
   setPointLightPosition,
 } = nova64.light;
-const { btn, key, keyp, mouseDown } = nova64.input;
+const { btn, key, keyp, mouseDown, mousePressed, mouseX, mouseY, btnp } = nova64.input;
 const { sfx } = nova64.audio;
 const { WADLoader, WADTextureManager, buildReachability, convertWADMap, setWallUVs, t } =
   nova64.data;
@@ -39,6 +39,8 @@ let texMgr = null;
 let mapNames = [];
 let currentMapIdx = 0;
 let menuClickReady = false;
+let mapMenu = null; // the drawn map list, for clicks and taps
+let mapMenuFirst = 0;
 let menuEnterTime = 0;
 let texturedWallCount = 0;
 let texturedSpriteCount = 0;
@@ -206,7 +208,7 @@ export function init() {
           if (e.code === 'ArrowDown' && currentMapIdx < mapNames.length - 1) {
             currentMapIdx++;
           }
-          if (e.code === 'Enter' && !e.repeat) {
+          if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
             startLevel();
           }
         }
@@ -844,7 +846,9 @@ export function update(dt) {
     if (keyp('ArrowDown') || keyp('KeyS')) {
       if (currentMapIdx < mapNames.length - 1) currentMapIdx++;
     }
-    if (keyp('Enter') || keyp('Space') || btn('A')) startLevel();
+    const hit = mapMenu && mousePressed() ? mapMenu.itemAt(mouseX(), mouseY()) : -1;
+    if (hit >= 0) currentMapIdx = mapMenuFirst + hit;
+    if (hit >= 0 || keyp('Enter') || keyp('Space') || btnp(4)) startLevel();
   }
 
   if (
@@ -1296,7 +1300,8 @@ function drawLoading() {
 function drawMenu() {
   const first = Math.max(0, Math.min(currentMapIdx - 2, mapNames.length - 5));
   const shown = mapNames.slice(first, first + 5);
-  drawTitleScreen({
+  mapMenuFirst = first;
+  mapMenu = drawTitleScreen({
     title: 'FREEDOOM',
     time: gameTime,
     kicker: 'WAD EXPLORER',
@@ -1306,7 +1311,7 @@ function drawMenu() {
     stat: `MAP ${currentMapIdx + 1} OF ${mapNames.length}`,
     hints: [
       ['UP/DOWN', 'PICK MAP'],
-      ['ENTER', 'PLAY'],
+      ['SPACE', 'PLAY'],
       ['WASD', 'MOVE'],
       ['MOUSE', 'AIM + SHOOT'],
     ],

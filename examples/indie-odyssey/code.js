@@ -1745,7 +1745,8 @@ function handleInput() {
   if (screen === 'start') {
     if (pressed(keyp, 'ArrowLeft', 'KeyA')) cycleDifficulty(-1);
     if (pressed(keyp, 'ArrowRight', 'KeyD')) cycleDifficulty(1);
-    if (pressed(keyp, 'Enter', 'Space') || btnp?.(0)) startNewGame();
+    const clicked = ns('input.mousePressed')?.();
+    if (clicked || pressed(keyp, 'Enter', 'Space')) startNewGame();
     if (pressed(keyp, 'KeyC') && hasSave()) loadGame();
     return;
   }

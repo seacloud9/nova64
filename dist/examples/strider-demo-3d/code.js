@@ -22,7 +22,7 @@ const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLight
   nova64.light;
 const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { enableBloom, enableVignette } = nova64.fx;
-const { key, keyp } = nova64.input;
+const { key, keyp, mousePressed, mouseX, mouseY } = nova64.input;
 const { sfx } = nova64.audio;
 const {
   arc,
@@ -127,6 +127,7 @@ const CLASSES = [
   },
 ];
 let classIdx = 0;
+let classMenu = null; // the drawn hero list, for clicks and taps
 
 // Environment themes per level
 const THEMES = [
@@ -624,7 +625,10 @@ export function update() {
     const a = t * 0.08;
     setCameraPosition(cx + Math.sin(a) * 20 - 6, 17, cz + Math.cos(a) * 20);
     setCameraTarget(cx - 6, 0, cz);
-    if (keyp('Space') || keyp('Enter')) {
+    // A click or tap picks the hero under it
+    const hit = classMenu && mousePressed() ? classMenu.itemAt(mouseX(), mouseY()) : -1;
+    if (hit >= 0) classIdx = hit;
+    if (hit >= 0 || keyp('Space') || keyp('Enter')) {
       cleanupLevel();
       startLevel();
     }
@@ -1444,7 +1448,7 @@ function drawMinimap() {
 // ---- SCREENS ----
 function drawClassSelect() {
   const hero = CLASSES[classIdx];
-  drawTitleScreen({
+  classMenu = drawTitleScreen({
     title: 'GAUNTLET 64',
     time: t,
     kicker: 'CHOOSE YOUR HERO',

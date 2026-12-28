@@ -17,7 +17,7 @@ const {
   setFog,
   setPointLightPosition,
 } = nova64.light;
-const { btn, key, keyp, mouseDown } = nova64.input;
+const { btn, key, keyp, mouseDown, mousePressed } = nova64.input;
 const { sfx } = nova64.audio;
 const { WADLoader, WADTextureManager, convertWADMap, setWallUVs, t } = nova64.data;
 const { createShake, triggerShake, updateShake } = nova64.util;
@@ -371,7 +371,7 @@ function startGame(lvl) {
 
   player.x = -11 * SIZE;
   player.z = -6 * SIZE;
-  player.yaw = Math.PI / 4;
+  player.yaw = Math.PI / 2; // down the corridor, where the first enemy comes from
   player.pitch = 0;
 }
 
@@ -883,6 +883,8 @@ export function update(dt) {
       if (
         !pickerConsumed &&
         (mouseDown() ||
+          mousePressed() || // a quick tap can end before this frame
+          keyp('Space') ||
           key('Space') ||
           key('Enter') ||
           key('Return') ||
@@ -1059,7 +1061,7 @@ export function update(dt) {
     if (e.hitFlash > 0) e.hitFlash -= dt;
 
     // Movement — dt-based, smarter AI
-    let minDist = e.type === 'shooter' ? 10 : 1.8;
+    let minDist = e.type === 'shooter' ? 10 : 2.4 + e.size; // stop in front of the camera
     let moveSpeed = e.speed * dt;
 
     if (dist < 35 && dist > minDist) {
@@ -1147,7 +1149,7 @@ export function update(dt) {
     }
 
     // Melee attack — dt-based cooldown
-    if (e.type !== 'shooter' && dist < 2.2) {
+    if (e.type !== 'shooter' && dist < 2.8 + e.size) {
       e.fireTimer += dt;
       if (e.fireTimer >= 0.5) {
         e.fireTimer = 0;

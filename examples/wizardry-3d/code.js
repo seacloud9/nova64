@@ -644,6 +644,7 @@ const FLOOR_THEMES = [
 const TITLE_ITEMS = ['CONTINUE', 'NEW QUEST'];
 let titleChoice = 0;
 let titleTapped = false;
+let titleMenu = null;
 let gameState; // 'title', 'explore', 'combat', 'inventory', 'gameover', 'victory'
 let floor, px, py, facing; // player grid pos + direction (0-3)
 let dungeon; // 2D array
@@ -2709,6 +2710,8 @@ function updateTitle(dt) {
   if (hasSave() && (keyp('ArrowUp') || keyp('ArrowDown') || keyp('KeyW') || keyp('KeyS'))) {
     titleChoice = 1 - titleChoice;
   }
+  const hit = titleTapped && titleMenu ? titleMenu.itemAt(mouseX(), mouseY()) : -1;
+  if (hit >= 0) titleChoice = hit;
   const confirm = keyp('Space') || keyp('Enter') || titleTapped;
   titleTapped = false;
   if (hasSave() && (keyp('KeyC') || (confirm && titleChoice === 0))) {
@@ -3469,7 +3472,7 @@ export function draw() {
 
 function drawTitle() {
   const t = stateElapsed();
-  drawTitleScreen({
+  titleMenu = drawTitleScreen({
     title: 'WIZARDRY',
     size: 72,
     time: t,

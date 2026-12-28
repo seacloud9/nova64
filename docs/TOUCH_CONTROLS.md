@@ -93,25 +93,33 @@ nova64.touch.shouldEnableTouchControls(); // capability combined with the flag
 
 ## The visibility toggle
 
-A pill button labelled **HIDE ✦** / **SHOW ✦** sits at the top-right, inside the
-safe area.
+A small bar sits at the top-right, inside the safe area: fullscreen, settings
+and a **gamepad button**. On short landscape screens the bar stacks into a
+column so it fits beside a 16:9 picture. It dims after a few idle seconds and
+brightens again when touched.
 
-- Tapping it hides the d-pad and action buttons. **The toggle itself stays on
-  screen**, relabelled **SHOW ✦**, so the controls are always recoverable.
+- Tapping the gamepad button hides the d-pad and action buttons. **The button
+  itself stays on screen**, with a slash through it, so the controls are always
+  recoverable. A short note confirms each change.
 - Hiding **releases every key the overlay is currently holding**. A direction
   held when the pad disappeared would otherwise stay down forever.
 - The choice is saved to `localStorage` under `nova64.touchControls.visible`, so
   it survives a reload. Blocked storage (private mode) falls back to visible.
 - It reports state to assistive tech via `aria-pressed`.
 
-**SETUP** stays beside the visibility button, even when the pad is hidden.
+The **settings** button (sliders icon) stays available even when the pad is hidden.
 It provides size (75–125%), opacity (30–100%), swapped left/right placement,
-and automatic hiding when a physical controller is used. Settings are saved
+automatic hiding when a physical controller is used, and a short vibration on
+each press (only on devices that support it). Settings are saved
 locally between visits. Reset restores defaults and shows the pad.
-The utility buttons keep their full size and opacity. Manually showing the pad
+The bar is unaffected by the size and opacity settings. Manually showing the pad
 keeps it visible alongside a controller; disconnecting respects a manual hide.
 Opening settings releases held touch keys. The browser settings use a modal
 that blocks pointer/keyboard interaction with the cart while gameplay continues.
+
+With the pad mounted, fullscreen covers the whole page rather than only the
+canvas, so the pad comes along. The button is absent on iPhones, which cannot
+make a page fullscreen.
 
 Programmatic equivalents:
 
@@ -159,12 +167,12 @@ its centre:
 
 ### Action buttons
 
-| Button    | Keys sent        | Typical use              |
-| --------- | ---------------- | ------------------------ |
+| Button    | Keys sent                  | Typical use              |
+| --------- | -------------------------- | ------------------------ |
 | **A**     | `Space` + `KeyZ` + `Enter` | Primary — fire / confirm |
-| **B**     | `KeyX` + `Escape` | Secondary / back                |
-| **RUN**   | `ShiftLeft`      | Sprint / modifier        |
-| **START** | `Enter`          | Start / pause            |
+| **B**     | `KeyX` + `Escape`          | Secondary / back         |
+| **RUN**   | `ShiftLeft`                | Sprint / modifier        |
+| **START** | `Enter`                    | Start / pause            |
 
 These follow the `KEYMAP` in [`runtime/input.js`](../runtime/input.js), so they
 line up with the virtual gamepad indices carts read through `btn()`.
@@ -220,7 +228,6 @@ Exposed as `nova64.touch.*`:
 | `createTouchControls(opts?)`    | Mount unconditionally, ignoring the flag.                       |
 
 The live overlay is also at `globalThis.__nova64TouchControls`.
-
 
 ## Godot and paired controllers
 

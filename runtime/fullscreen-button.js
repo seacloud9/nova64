@@ -55,6 +55,12 @@ export class FullscreenButton {
       this.button.style.transform = 'scale(1)';
     });
 
+    // iPhones cannot make a page fullscreen, so don't offer it there.
+    const root = document.documentElement;
+    if (!root.requestFullscreen && !root.webkitRequestFullscreen) {
+      this.button.style.setProperty('display', 'none', 'important');
+    }
+
     // Add to document
     document.body.appendChild(this.button);
   }
@@ -112,7 +118,11 @@ export class FullscreenButton {
   }
 
   enterFullscreen() {
-    const elem = this.canvas;
+    // With the on-screen gamepad up, take the whole page: a fullscreen canvas
+    // would leave the pad behind.
+    const elem = document.getElementById('nova64-touch-controls')
+      ? document.documentElement
+      : this.canvas;
 
     if (elem.requestFullscreen) {
       elem.requestFullscreen();

@@ -27,10 +27,20 @@ export const TOUCH_CONFIG_GLOBAL = 'NOVA64_TOUCH_CONTROLS';
 /** Remembers the player's show/hide choice between sessions. */
 const VISIBILITY_KEY = 'nova64.touchControls.visible';
 const SETTINGS_KEY = 'nova64.touchControls.settings';
-const DEFAULT_SETTINGS = { size: 1, opacity: 0.8, leftHanded: false, autoHide: true };
+const DEFAULT_SETTINGS = {
+  size: 1,
+  opacity: 0.8,
+  leftHanded: false,
+  autoHide: true,
+  haptics: true,
+};
 
 const STYLE_ID = 'nova64-touch-controls-style';
 const ROOT_ID = 'nova64-touch-controls';
+/** Set on <body> while mounted, so the fullscreen button can join the bar. */
+const BODY_CLASS = 'n64t-mounted';
+/** The top bar dims after this long without a tap. */
+const BAR_IDLE_MS = 3500;
 
 // ── Button map ───────────────────────────────────────────────────────────────
 // Each control sends one or more key codes. Directions send BOTH the arrow and
@@ -81,6 +91,20 @@ export function shouldEnableTouchControls() {
   return isTouchDevice();
 }
 
+// ── Icons ────────────────────────────────────────────────────────────────────
+const icon = body =>
+  `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const GAMEPAD =
+  '<path d="M7.5 7h9a5 5 0 0 1 4.9 4l.8 4.2a2.6 2.6 0 0 1-4.5 2.2L15.6 15H8.4l-2.1 2.4a2.6 2.6 0 0 1-4.5-2.2L2.6 11a5 5 0 0 1 4.9-4Z"/><path d="M8.5 9.6v3M7 11.1h3M15.4 12.3h.01M17.3 10.2h.01"/>';
+const ICONS = {
+  on: icon(GAMEPAD),
+  off: icon(`${GAMEPAD}<path d="M4 3.5 20.5 20.5"/>`),
+  setup: icon(
+    '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/>'
+  ),
+  chevron: icon('<path d="m6.5 14.5 5.5-5.5 5.5 5.5"/>'),
+};
+
 // ── Styles ───────────────────────────────────────────────────────────────────
 // Sized in vmin so the pad scales with the screen, clamped so it stays usable
 // on a small phone and does not become comical on a tablet. Every interactive
@@ -115,85 +139,93 @@ function styles() {
 
 /* ── Directional pad ─────────────────────────────────────────────────────── */
 /* One element rather than four buttons: a thumb resting between two arms
-   activates both, so diagonals work the way they do on a real d-pad. */
+   activates both, so diagonals work the way they do on a real d-pad. No
+   backdrop-filter anywhere here: blurring a live 3D canvas costs phones frames. */
 #${ROOT_ID} .n64t-pad {
-  width: clamp(132px, 34vmin, 200px);
-  height: clamp(132px, 34vmin, 200px);
+  width: clamp(138px, 36vmin, 208px);
+  height: clamp(138px, 36vmin, 208px);
   border-radius: 50%;
-  background: rgba(9, 10, 15, 0.42);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: radial-gradient(circle, rgba(8, 12, 24, 0.5) 58%, rgba(8, 12, 24, 0.22));
+  box-shadow: inset 0 0 0 1.5px rgba(148, 197, 255, 0.2);
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  grid-template-rows: 1fr 1fr 1fr;
   place-items: center;
 }
+/* The cross leans towards the thumb, like the rocker it is. */
+#${ROOT_ID} .n64t-cross {
+  width: 82%;
+  height: 82%;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  filter: drop-shadow(0 0 1px rgba(186, 220, 255, 0.75)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5));
+  transform: perspective(420px) rotateX(calc(var(--lean-y, 0) * -11deg))
+    rotateY(calc(var(--lean-x, 0) * 11deg));
+  transition: transform 90ms ease-out;
+}
+#${ROOT_ID} .n64t-dir,
+#${ROOT_ID} .n64t-pad-hub { background: #26324b; }
 #${ROOT_ID} .n64t-dir {
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
-  color: rgba(226, 232, 240, 0.72);
-  font-size: clamp(15px, 4vmin, 22px);
-  line-height: 1;
-  border-radius: 10px;
+  color: rgba(214, 232, 255, 0.8);
   transition: background 90ms linear, color 90ms linear;
 }
-#${ROOT_ID} .n64t-dir.up { grid-area: 1 / 2; }
-#${ROOT_ID} .n64t-dir.left { grid-area: 2 / 1; }
-#${ROOT_ID} .n64t-dir.right { grid-area: 2 / 3; }
-#${ROOT_ID} .n64t-dir.down { grid-area: 3 / 2; }
-#${ROOT_ID} .n64t-dir.is-active {
-  background: rgba(56, 189, 248, 0.3);
-  color: #e0f2fe;
-}
+#${ROOT_ID} .n64t-dir svg { width: 62%; height: 62%; stroke-width: 2.6; }
+#${ROOT_ID} .n64t-dir.up { grid-area: 1 / 2; border-radius: 12px 12px 0 0; }
+#${ROOT_ID} .n64t-dir.left { grid-area: 2 / 1; border-radius: 12px 0 0 12px; }
+#${ROOT_ID} .n64t-dir.right { grid-area: 2 / 3; border-radius: 0 12px 12px 0; }
+#${ROOT_ID} .n64t-dir.down { grid-area: 3 / 2; border-radius: 0 0 12px 12px; }
+#${ROOT_ID} .n64t-dir.left svg { transform: rotate(-90deg); }
+#${ROOT_ID} .n64t-dir.right svg { transform: rotate(90deg); }
+#${ROOT_ID} .n64t-dir.down svg { transform: rotate(180deg); }
+#${ROOT_ID} .n64t-dir.is-active { background: #2f8fe0; color: #fff; }
 #${ROOT_ID} .n64t-pad-hub {
   grid-area: 2 / 2;
-  width: 26%;
-  height: 26%;
-  border-radius: 50%;
-  background: rgba(56, 189, 248, 0.14);
+  background: radial-gradient(circle, #18213a 42%, #26324b 45%);
 }
 
 /* ── Action buttons ──────────────────────────────────────────────────────── */
+/* A sits high on the outside and B low on the inside, along the thumb's arc. */
 #${ROOT_ID} .n64t-actions {
   display: grid;
   grid-template-columns: auto auto;
-  gap: clamp(10px, 2.4vmin, 16px);
-  align-items: end;
+  gap: clamp(8px, 2.2vmin, 14px) clamp(10px, 2.8vmin, 18px);
+  align-items: start;
   justify-items: center;
 }
 #${ROOT_ID} .n64t-btn {
+  --hue: 190, 205, 230;
   -webkit-appearance: none;
   appearance: none;
   margin: 0;
+  padding: 0;
   display: grid;
   place-items: center;
-  width: clamp(62px, 16vmin, 92px);
-  height: clamp(62px, 16vmin, 92px);
+  width: clamp(66px, 17vmin, 96px);
+  height: clamp(66px, 17vmin, 96px);
   border-radius: 50%;
-  background: rgba(9, 10, 15, 0.46);
-  border: 1px solid rgba(56, 189, 248, 0.34);
-  color: #e2e8f0;
-  font: 600 clamp(13px, 3.2vmin, 17px)/1 'Inter', system-ui, sans-serif;
-  letter-spacing: 0.04em;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: transform 90ms ease, background 90ms linear, border-color 90ms linear;
+  border: 0;
+  background: radial-gradient(circle at 50% 28%, rgba(var(--hue), 0.42), rgba(var(--hue), 0.16) 70%),
+    rgba(8, 12, 24, 0.55);
+  box-shadow: inset 0 0 0 2px rgba(var(--hue), 0.85), 0 3px 8px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font: 800 clamp(22px, 6vmin, 32px)/1 'Inter', system-ui, sans-serif;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  transition: transform 90ms ease-out, background 90ms linear, box-shadow 90ms linear;
 }
+#${ROOT_ID} .n64t-btn[data-control='a'] { --hue: 70, 214, 160; order: 4; }
+#${ROOT_ID} .n64t-btn[data-control='b'] { --hue: 255, 120, 120; order: 3; margin-top: clamp(16px, 5vmin, 30px); }
 #${ROOT_ID} .n64t-btn.is-small {
-  width: clamp(54px, 12.5vmin, 74px);
-  height: clamp(54px, 12.5vmin, 74px);
+  width: clamp(62px, 16vmin, 88px);
+  height: 44px;
   border-radius: 999px;
-  font-size: clamp(10px, 2.4vmin, 13px);
-  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 #${ROOT_ID} .n64t-btn.is-active {
-  background: rgba(56, 189, 248, 0.34);
-  border-color: rgba(56, 189, 248, 0.85);
-  color: #f0f9ff;
-  transform: scale(0.94);
+  background: rgba(var(--hue), 0.85);
+  box-shadow: inset 0 0 0 2px #fff, 0 0 22px rgba(var(--hue), 0.75);
+  transform: scale(0.93);
 }
 /* A tap leaves the button focused, and Chromium's default square focus ring on
    a round control reads as a rendering bug. Drop it for pointer input but keep
@@ -204,38 +236,83 @@ function styles() {
   outline-offset: 3px;
 }
 
-/* ── Show / hide toggle ──────────────────────────────────────────────────── */
-/* Lives outside the controls so it stays reachable once they are hidden. */
-#${ROOT_ID} :is(.n64t-toggle, .n64t-setup) {
+/* ── Top bar: fullscreen, settings, show / hide ──────────────────────────── */
+/* Lives outside the controls so it stays reachable once they are hidden. It
+   dims when left alone so the game's own HUD shows through. */
+#${ROOT_ID} .n64t-bar {
   position: absolute;
-  right: calc(env(safe-area-inset-right, 0px) + 14px);
-  top: calc(env(safe-area-inset-top, 0px) + 14px);
-  pointer-events: auto;
+  right: calc(env(safe-area-inset-right, 0px) + 10px);
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  display: flex;
+  gap: 8px;
+  transition: opacity 400ms ease;
+}
+#${ROOT_ID} .n64t-bar.is-idle { opacity: 0.42; }
+#${ROOT_ID} .n64t-bar button,
+.${BODY_CLASS} #nova64-fullscreen-btn {
   -webkit-appearance: none;
   appearance: none;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgba(9, 10, 15, 0.6);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #93c5fd;
-  font: 600 12px/1 'Inter', system-ui, sans-serif;
-  letter-spacing: 0.06em;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  box-sizing: border-box !important;
+  width: 46px !important;
+  height: 46px !important;
+  margin: 0;
+  padding: 0 !important;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: rgba(10, 15, 30, 0.72) !important;
+  box-shadow: inset 0 0 0 1.5px rgba(148, 197, 255, 0.32) !important;
+  color: #c7dcf7 !important;
 }
-#${ROOT_ID} :is(.n64t-toggle, .n64t-setup):active { background: rgba(56, 189, 248, 0.3); }
-#${ROOT_ID} :is(.n64t-toggle, .n64t-setup):focus { outline: none; }
-#${ROOT_ID} :is(.n64t-toggle, .n64t-setup):focus-visible {
+#${ROOT_ID} .n64t-bar button[aria-pressed='true'] {
+  color: #6fe3c0 !important;
+  box-shadow: inset 0 0 0 1.5px rgba(111, 227, 192, 0.6) !important;
+}
+#${ROOT_ID} .n64t-bar button:active { background: rgba(60, 130, 210, 0.7) !important; }
+#${ROOT_ID} .n64t-bar button:focus { outline: none; }
+#${ROOT_ID} .n64t-bar button:focus-visible {
   outline: 2px solid rgba(125, 211, 252, 0.95);
   outline-offset: 3px;
 }
+/* The fullscreen button is created elsewhere and normally sits bottom-right,
+   which is under the B button here. Give it the bar's first slot instead. */
+.${BODY_CLASS} #nova64-fullscreen-btn {
+  bottom: auto !important;
+  top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+  right: calc(env(safe-area-inset-right, 0px) + 118px) !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+}
+.${BODY_CLASS}.n64t-bar-idle #nova64-fullscreen-btn { opacity: 0.42; }
+#${ROOT_ID} .n64t-note {
+  position: absolute;
+  right: calc(env(safe-area-inset-right, 0px) + 10px);
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: rgba(10, 15, 30, 0.88);
+  color: #dcebff;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+#${ROOT_ID} .n64t-note.is-on { opacity: 1; transform: none; }
 
-#${ROOT_ID} .n64t-setup { right: calc(env(safe-area-inset-right, 0px) + 112px); }
 #${ROOT_ID} .n64t-pad, #${ROOT_ID} .n64t-actions {
   opacity: var(--pad-opacity, .8);
   scale: var(--pad-size, 1);
+  transition: opacity 200ms ease, translate 220ms cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s;
+}
+#${ROOT_ID} :is(.n64t-pad, .n64t-actions).is-hidden {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 40px;
+  pointer-events: none;
+  transition: opacity 160ms ease, translate 200ms ease-in, visibility 0s 200ms;
 }
 #${ROOT_ID} .n64t-pad { transform-origin: bottom left; }
 #${ROOT_ID} .n64t-actions { transform-origin: bottom right; }
@@ -247,23 +324,45 @@ function styles() {
   right: auto; left: calc(env(safe-area-inset-left, 0px) + 18px);
   transform-origin: bottom left;
 }
+
+/* ── Settings ────────────────────────────────────────────────────────────── */
 #${ROOT_ID} dialog {
-  pointer-events: auto; color: #e2e8f0; background: #111b2b;
-  border: 1px solid #68e4ed; border-radius: 16px; padding: 18px;
-  width: min(340px, calc(100vw - 72px)); max-height: calc(100dvh - 72px);
-  overflow: auto; touch-action: pan-y;
+  pointer-events: auto; color: #e6eefb; background: #131c30;
+  border: 0; border-radius: 20px; padding: 20px;
+  box-shadow: inset 0 0 0 1.5px rgba(148, 197, 255, 0.25), 0 24px 70px rgba(0, 0, 0, 0.6);
+  width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  box-sizing: border-box; overflow: auto; touch-action: pan-y; font-size: 15px;
 }
 #${ROOT_ID} dialog * { touch-action: pan-y; }
-#${ROOT_ID} dialog input[type=range] { touch-action: none; }
-#${ROOT_ID} dialog::backdrop { background: #000b; }
-#${ROOT_ID} dialog h2 { margin: 0 0 14px; font-size: 20px; color: #68e4ed; }
-#${ROOT_ID} dialog label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-#${ROOT_ID} dialog input[type=range] { flex: 1; min-width: 80px; }
-#${ROOT_ID} dialog footer { display: flex; gap: 12px; margin-top: 12px; }
-#${ROOT_ID} dialog button {
-  flex: 1; min-height: 44px; background: #223149; color: #e2e8f0;
-  border: 1px solid #506680; border-radius: 8px; font: inherit;
+#${ROOT_ID} dialog::backdrop { background: rgba(3, 6, 14, 0.66); }
+#${ROOT_ID} dialog h2 { margin: 0 0 10px; font-size: 19px; color: #fff; }
+#${ROOT_ID} dialog label {
+  display: flex; align-items: center; gap: 12px; min-height: 48px;
 }
+#${ROOT_ID} dialog label > span { flex: 1; }
+#${ROOT_ID} dialog output { min-width: 3.2em; text-align: right; color: #9fb4d1; font-variant-numeric: tabular-nums; }
+#${ROOT_ID} dialog input { accent-color: #46d6a0; margin: 0; }
+#${ROOT_ID} dialog input[type=range] { touch-action: none; flex: 2; min-width: 90px; height: 32px; }
+#${ROOT_ID} dialog input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none;
+  width: 50px; height: 30px; border-radius: 999px; background: #33415e; transition: background 140ms ease;
+}
+#${ROOT_ID} dialog input[type=checkbox]::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+  border-radius: 50%; background: #fff; transition: translate 140ms ease;
+}
+#${ROOT_ID} dialog input[type=checkbox]:checked { background: #2fb386; }
+#${ROOT_ID} dialog input[type=checkbox]:checked::after { translate: 20px 0; }
+#${ROOT_ID} dialog :is(input, button):focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+#${ROOT_ID} dialog footer {
+  display: flex; gap: 10px; margin: 6px -20px -20px; padding: 10px 20px 20px;
+  position: sticky; bottom: -20px; background: #131c30;
+}
+#${ROOT_ID} dialog button {
+  flex: 1; min-height: 48px; background: #26324b; color: #e6eefb;
+  border: 0; border-radius: 12px; font: 600 15px/1 inherit; font-family: inherit;
+}
+#${ROOT_ID} dialog button[data-done] { background: #46d6a0; color: #06251a; }
 
 /* ── Landscape ───────────────────────────────────────────────────────────── */
 /* Short viewports: shrink and hug the bottom corners so the pad never covers
@@ -271,9 +370,24 @@ function styles() {
 @media (orientation: landscape) and (max-height: 520px) {
   #${ROOT_ID} .n64t-pad,
   #${ROOT_ID} .n64t-actions { bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
-  #${ROOT_ID} .n64t-pad { width: clamp(112px, 30vmin, 158px); height: clamp(112px, 30vmin, 158px); }
-  #${ROOT_ID} .n64t-btn { width: clamp(54px, 14vmin, 74px); height: clamp(54px, 14vmin, 74px); }
-  #${ROOT_ID} .n64t-btn.is-small { width: clamp(46px, 11vmin, 60px); height: clamp(46px, 11vmin, 60px); }
+  #${ROOT_ID} .n64t-pad { width: clamp(124px, 38vmin, 168px); height: clamp(124px, 38vmin, 168px); }
+  #${ROOT_ID} .n64t-btn { width: clamp(58px, 17vmin, 78px); height: clamp(58px, 17vmin, 78px); }
+  #${ROOT_ID} .n64t-btn.is-small { width: clamp(58px, 16vmin, 74px); height: 40px; font-size: 11px; }
+  /* A column fits the black strip beside a 16:9 picture on a tall phone. */
+  #${ROOT_ID} .n64t-bar { flex-direction: column-reverse; }
+  .${BODY_CLASS} #nova64-fullscreen-btn {
+    top: calc(env(safe-area-inset-top, 0px) + 118px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 10px) !important;
+  }
+  #${ROOT_ID} .n64t-note { top: calc(env(safe-area-inset-top, 0px) + 16px); right: calc(env(safe-area-inset-right, 0px) + 66px); }
+}
+
+/* Portrait phones: the picture sits up top, so the thumbs can have more room. */
+@media (orientation: portrait) and (max-width: 600px) {
+  #${ROOT_ID} .n64t-pad { width: 42vw; height: 42vw; }
+  #${ROOT_ID} .n64t-btn:not(.is-small) { width: 18.5vw; height: 18.5vw; }
+  #${ROOT_ID} .n64t-pad,
+  #${ROOT_ID} .n64t-actions { bottom: calc(env(safe-area-inset-bottom, 0px) + 5vh); }
 }
 
 /* Tablets: the thumbs are further apart, so pull the clusters in from the
@@ -285,7 +399,12 @@ function styles() {
 
 @media (prefers-reduced-motion: reduce) {
   #${ROOT_ID} .n64t-btn,
-  #${ROOT_ID} .n64t-dir { transition: none; }
+  #${ROOT_ID} .n64t-dir,
+  #${ROOT_ID} .n64t-cross,
+  #${ROOT_ID} .n64t-note,
+  #${ROOT_ID} :is(.n64t-pad, .n64t-actions),
+  #${ROOT_ID} :is(.n64t-pad, .n64t-actions).is-hidden { transition: none; }
+  #${ROOT_ID} .n64t-cross { transform: none; }
   #${ROOT_ID} .n64t-btn.is-active { transform: none; }
 }
 `;
@@ -366,26 +485,34 @@ export function createTouchControls(opts = {}) {
     }
   };
 
+  // A short tick under the thumb. Browsers refuse it before the first tap.
+  const tick = () => {
+    if (!settings.haptics || !globalThis.navigator?.userActivation?.hasBeenActive) return;
+    globalThis.navigator.vibrate?.(8);
+  };
+
   // ── D-pad ──
   const pad = doc.createElement('div');
   pad.className = 'n64t-pad';
   pad.setAttribute('role', 'group');
   pad.setAttribute('aria-label', 'Directional pad');
   pad.dataset.control = 'pad';
-  const arrows = { up: '▲', down: '▼', left: '◀', right: '▶' };
+  const cross = doc.createElement('div');
+  cross.className = 'n64t-cross';
+  pad.appendChild(cross);
   const dirEls = {};
   for (const dir of ['up', 'left', 'right', 'down']) {
     const el = doc.createElement('span');
     el.className = `n64t-dir ${dir}`;
-    el.textContent = arrows[dir];
+    el.innerHTML = ICONS.chevron;
     el.setAttribute('aria-hidden', 'true');
     dirEls[dir] = el;
-    pad.appendChild(el);
+    cross.appendChild(el);
   }
   const hub = doc.createElement('span');
   hub.className = 'n64t-pad-hub';
   hub.setAttribute('aria-hidden', 'true');
-  pad.appendChild(hub);
+  cross.appendChild(hub);
 
   // Directions currently held by the pad, so movement updates send only the
   // difference rather than thrashing setKeyState every pointermove.
@@ -403,9 +530,12 @@ export function createTouchControls(opts = {}) {
       if (!padDirs.has(dir)) {
         DIRECTION_KEYS[dir].forEach(press);
         dirEls[dir].classList.add('is-active');
+        tick();
       }
     }
     padDirs = next;
+    cross.style.setProperty('--lean-x', Number(next.has('right')) - Number(next.has('left')));
+    cross.style.setProperty('--lean-y', Number(next.has('down')) - Number(next.has('up')));
   };
 
   const directionsAt = (clientX, clientY) => {
@@ -476,6 +606,7 @@ export function createTouchControls(opts = {}) {
       if (pointers.size === 0) {
         spec.keys.forEach(press);
         btn.classList.add('is-active');
+        tick();
       }
       pointers.add(e.pointerId);
       capture(btn, e.pointerId);
@@ -497,7 +628,32 @@ export function createTouchControls(opts = {}) {
     actions.appendChild(btn);
   }
 
-  // ── Toggle ──
+  // ── Top bar ──
+  const bar = doc.createElement('div');
+  bar.className = 'n64t-bar';
+  let barTimer;
+  const wakeBar = () => {
+    clearTimeout(barTimer);
+    bar.classList.remove('is-idle');
+    doc.body.classList.remove('n64t-bar-idle');
+    barTimer = setTimeout(() => {
+      bar.classList.add('is-idle');
+      doc.body.classList.add('n64t-bar-idle');
+    }, BAR_IDLE_MS);
+  };
+  bar.addEventListener('pointerdown', wakeBar);
+
+  const note = doc.createElement('div');
+  note.className = 'n64t-note';
+  note.setAttribute('role', 'status');
+  let noteTimer;
+  const announce = text => {
+    clearTimeout(noteTimer);
+    note.textContent = text;
+    note.classList.add('is-on');
+    noteTimer = setTimeout(() => note.classList.remove('is-on'), 1600);
+  };
+
   const toggle = doc.createElement('button');
   toggle.type = 'button';
   toggle.className = 'n64t-toggle';
@@ -547,9 +703,9 @@ export function createTouchControls(opts = {}) {
     persistSettings();
   };
   const applyVisibility = () => {
-    pad.hidden = !visible || autoHidden;
-    actions.hidden = !visible || autoHidden;
-    toggle.textContent = visible && !autoHidden ? 'HIDE ✦' : 'SHOW ✦';
+    pad.classList.toggle('is-hidden', !visible || autoHidden);
+    actions.classList.toggle('is-hidden', !visible || autoHidden);
+    toggle.innerHTML = visible && !autoHidden ? ICONS.on : ICONS.off;
     toggle.setAttribute('aria-pressed', String(visible && !autoHidden));
     toggle.setAttribute(
       'aria-label',
@@ -575,20 +731,22 @@ export function createTouchControls(opts = {}) {
     autoHidden = false;
     manualVisibility = true;
     applyVisibility();
+    announce(visible ? 'Controls on' : 'Controls hidden');
   });
 
   const setup = doc.createElement('button');
   setup.type = 'button';
   setup.className = 'n64t-setup';
-  setup.textContent = 'SETUP';
+  setup.innerHTML = ICONS.setup;
   setup.setAttribute('aria-label', 'Configure touch controls');
   const dialog = doc.createElement('dialog');
   dialog.setAttribute('aria-label', 'Touch control settings');
   dialog.innerHTML = `<h2>Touch controls</h2>
-    <label>Size <output data-value="size"></output><input aria-label="Gamepad size" name="size" type="range" min=".75" max="1.25" step=".05"></label>
-    <label>Opacity <output data-value="opacity"></output><input aria-label="Gamepad opacity" name="opacity" type="range" min=".3" max="1" step=".05"></label>
-    <label><input name="leftHanded" type="checkbox"> Swap left / right controls</label>
-    <label><input name="autoHide" type="checkbox"> Auto-hide with controller</label>
+    <label><span>Size</span><input aria-label="Gamepad size" name="size" type="range" min=".75" max="1.25" step=".05"><output data-value="size"></output></label>
+    <label><span>Opacity</span><input aria-label="Gamepad opacity" name="opacity" type="range" min=".3" max="1" step=".05"><output data-value="opacity"></output></label>
+    <label><span>Swap left / right controls</span><input name="leftHanded" type="checkbox"></label>
+    <label><span>Hide when a controller is used</span><input name="autoHide" type="checkbox"></label>
+    ${globalThis.navigator?.vibrate ? '<label><span>Vibrate on press</span><input name="haptics" type="checkbox"></label>' : ''}
     <footer><button type="button" data-reset>Reset</button><button type="button" data-done>Done</button></footer>`;
   const syncSettings = () => {
     for (const el of dialog.querySelectorAll('input')) {
@@ -632,8 +790,11 @@ export function createTouchControls(opts = {}) {
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup']) {
     dialog.addEventListener(type, e => e.stopPropagation());
   }
-  root.append(toggle, setup, pad, actions, dialog);
+  bar.append(setup, toggle);
+  root.append(bar, note, pad, actions, dialog);
   doc.body.appendChild(root);
+  doc.body.classList.add(BODY_CLASS);
+  wakeBar();
   applyVisibility();
   applySettings();
 
@@ -693,6 +854,9 @@ export function createTouchControls(opts = {}) {
     destroy() {
       onBlur();
       globalThis.cancelAnimationFrame?.(pollId);
+      clearTimeout(barTimer);
+      clearTimeout(noteTimer);
+      doc.body.classList.remove(BODY_CLASS, 'n64t-bar-idle');
       doc.removeEventListener('visibilitychange', onVisibilityChange);
       globalThis.removeEventListener?.('blur', onBlur);
       root.remove();

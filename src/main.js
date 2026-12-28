@@ -407,6 +407,12 @@ registerCartResetHook('scene', () => {
   nova64api.clearSkybox?.();
 });
 
+registerCartResetHook('default-material', () => {
+  // setDefaultMaterial('standard') is opt-in per cart; plain primitives
+  // go back to Lambert for the next one.
+  nova64api.setDefaultMaterial?.('lambert');
+});
+
 registerCartResetHook('tone-mapping', () => {
   // setToneMapping is opt-in per cart; the default stays NoToneMapping.
   nova64api.setToneMapping?.('none', 1);
@@ -851,6 +857,7 @@ const demoMap = {
   'vox-viewer': '/examples/vox-viewer/code.js',
   '3d-advanced': '/examples/3d-advanced/code.js',
   'pbr-showcase': '/examples/pbr-showcase/code.js',
+  'surface-gallery': '/examples/surface-gallery/code.js',
   'skybox-showcase': '/examples/skybox-showcase/code.js',
   'generative-art': '/examples/generative-art/code.js',
   'boids-flocking': '/examples/boids-flocking/code.js',

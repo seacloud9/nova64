@@ -17,8 +17,10 @@ const {
   setScale,
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { createSkyPreset, enableSkyboxAutoAnimate, setFog, setLightDirection } = nova64.light;
-const { enableBloom, enableDithering, enableFXAA, enablePixelation, enableVignette } = nova64.fx;
+const { createHDRSkybox, createSkyPreset, enableSkyboxAutoAnimate, setFog, setLightDirection } =
+  nova64.light;
+const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { btn, btnp, isKeyPressed, key } = nova64.input;
 const { sfx } = nova64.audio;
 const {
@@ -82,16 +84,24 @@ export async function init() {
   setCameraFOV(75);
 
   // Setup dramatic space lighting
-  setLightDirection(-0.5, -1, -0.8);
-  // Nebula space dome behind the dogfight; dark fog fades distant fighters.
-  createSkyPreset?.('deepspace');
-  enableSkyboxAutoAnimate?.(0.3);
-  setFog(0x000511, 20, 80);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.4, metalness: 0.3 });
+  nova64.fx.setToneMapping?.('aces', 1.15);
+  setLightDirection(-0.5, 1, -0.8);
+  // HDR nebula behind the dogfight (procedural dome as fallback); dark fog fades distant fighters.
+  const fallbackSky = () => {
+    createSkyPreset?.('deepspace');
+    enableSkyboxAutoAnimate?.(0.3);
+  };
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_ember_2k.hdr', {
+    sunLight: true,
+    intensity: 1.1,
+  });
+  if (sky?.catch) sky.catch(fallbackSky);
+  else fallbackSky();
+  setFog(0x0a0610, 30, 110);
 
-  // Enable retro effects + post-processing
-  enablePixelation(1);
-  enableDithering(true);
-  enableBloom(1.0, 0.4, 0.6); // Weapon fire & engine trail (threshold keeps the nebula crisp)
+  // Post-processing
+  enableBloom(1.0, 0.4, 0.8); // Weapon fire & engine trail (threshold keeps the nebula crisp)
   enableFXAA();
   enableVignette(1.4, 0.88);
 
@@ -416,17 +426,21 @@ function createPlayerShip() {
   // Create main body
   const body = createCube(1.5, 0x4488ff, [0, 0, -5]);
   setScale(body, 1.5, 0.6, 2.5);
+  setSurface(body, 'hull', { color: 0x4488ff, metalness: 0.5, roughness: 0.35, scale: 1.5 });
 
   // Create wings
   const leftWing = createCube(1.8, 0x2266dd, [-1.2, 0, -5]);
   setScale(leftWing, 1.8, 0.3, 1.2);
+  setSurface(leftWing, 'scratched', { color: 0x2266dd, scale: 2 });
 
   const rightWing = createCube(1.8, 0x2266dd, [1.2, 0, -5]);
   setScale(rightWing, 1.8, 0.3, 1.2);
+  setSurface(rightWing, 'scratched', { color: 0x2266dd, scale: 2 });
 
   // Create cockpit
-  const cockpit = createSphere(0.4, 0x88ccff, [0, 0.3, -4.5]);
+  const cockpit = createSphere(0.4, 0x88ccff, [0, 0.3, -4.5], 24);
   setScale(cockpit, 0.8, 0.6, 1.0);
+  setSurface(cockpit, 'crystal', { color: 0x88ccff });
 
   return { body, leftWing, rightWing, cockpit };
 }
@@ -458,8 +472,8 @@ async function createStarField() {
 }
 
 async function createSpaceEnvironment() {
-  // Create distant nebula planes
-  for (let i = 0; i < 5; i++) {
+  // Flat nebula cards only when there's no HDR nebula sky behind them.
+  for (let i = 0; i < (createHDRSkybox ? 0 : 5); i++) {
     const nebula = createPlane(40, 25, 0x220033 + i * 0x001122, [
       (Math.random() - 0.5) * 60,
       (Math.random() - 0.5) * 30,
@@ -469,7 +483,8 @@ async function createSpaceEnvironment() {
   }
 
   // Create space station or planet in distance
-  createSphere(8, 0x664422, [30, -15, -70]);
+  const planet = createSphere(8, 0x664422, [30, -15, -70], 48);
+  setSurface(planet, 'rock', { color: 0x9a6a44, scale: 5 });
 
   // Add some space debris
   for (let i = 0; i < 10; i++) {
@@ -479,6 +494,7 @@ async function createSpaceEnvironment() {
       -20 - Math.random() * 40,
     ]);
     setRotation(debris, Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+    setSurface(debris, 'rust', { scale: 0.5 });
   }
 }
 

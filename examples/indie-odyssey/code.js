@@ -924,10 +924,25 @@ function addGridLine(width, height, depth, color, position) {
   });
 }
 
+// HDR skies: a blue starfield lights the Shardgrid; combat opens onto a violet nebula.
+const DUNGEON_SKY = ['/assets/sky/hdr/kloppenheim_02_puresky_1k.hdr', { intensity: 0.5 }];
+const COMBAT_SKY = [
+  '/assets/sky/hdr/nova64_space_violet_2k.hdr',
+  { intensity: 1.0, rotation: 1.2 },
+];
+function applyHDRSky([url, opts], fallback) {
+  const sky = ns('light.createHDRSkybox') ? call('light.createHDRSkybox', null, url, opts) : null;
+  if (sky && typeof sky.catch === 'function') sky.catch(fallback);
+  else if (!sky) fallback();
+}
+
 function setupScene() {
   call('scene.setClearColor', null, 0x1f4f9a);
+  if (ns('scene.setDefaultMaterial')) call('scene.setDefaultMaterial', null, 'standard');
+  if (ns('fx.setToneMapping') && !isNativeHost()) call('fx.setToneMapping', null, 'aces', 1.1);
+  if (!combatSkyActive) applyHDRSky(DUNGEON_SKY, () => {});
   call('light.setAmbientLight', null, 0x0de7ff, 1.45);
-  call('light.setLightDirection', null, -0.4, -1, -0.2);
+  call('light.setLightDirection', null, -0.4, 1, -0.2);
   call('light.setLightColor', null, 0x77ddff);
   call('light.setFog', null, 0x071225, 10, 42);
   call('camera.setCameraFOV', null, 110);
@@ -954,7 +969,7 @@ function setupCombatLighting() {
   // for definition. The bloom strength is also dropped during combat (see
   // below) so the rim highlights don't blow out into glare.
   call('light.setAmbientLight', null, 0xffffff, 0.35);
-  call('light.setLightDirection', null, -0.15, -0.55, -0.9);
+  call('light.setLightDirection', null, -0.15, 0.55, -0.9);
   call('light.setLightColor', null, 0xb39dff);
   const lights = [
     // Cyan key light from above-left of the enemy line.
@@ -1022,18 +1037,18 @@ function buildCombatSky() {
   // behind the GLB enemies; on GPUs that silently drop it (one driver we
   // tested does this), the dungeon walls show through instead, which is a
   // gracefully-degraded look rather than a broken render.
-  if (ns('light.createSolidSkybox')) {
-    call('light.createSolidSkybox', null, 0x6a1aa6);
-  }
+  applyHDRSky(COMBAT_SKY, () => {
+    if (ns('light.createSolidSkybox')) call('light.createSolidSkybox', null, 0x6a1aa6);
+  });
   combatSkyActive = true;
 }
 
 function destroyCombatSky() {
   if (!combatSkyActive) return;
-  if (ns('light.clearSkybox')) {
-    call('light.clearSkybox', null);
-  }
   combatSkyActive = false;
+  applyHDRSky(DUNGEON_SKY, () => {
+    if (ns('light.clearSkybox')) call('light.clearSkybox', null);
+  });
 }
 
 function exitBattleScene() {

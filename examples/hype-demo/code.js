@@ -115,6 +115,23 @@ let s11ColorPool;
 let palette;
 
 export function init() {
+  // ── Look: neon-studio HDR, PBR primitives, filmic tone mapping ──────────
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.35 }); // plain primitives are PBR
+  const { createHDRSkybox, createGradientSkybox } = nova64.light;
+  const sky = createHDRSkybox?.('/assets/sky/hdr/neon_photostudio_1k.hdr', {
+    intensity: 0.6,
+    blur: 0.15,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x0a0a1a, 0x2a1a40));
+  else createGradientSkybox?.(0x0a0a1a, 0x2a1a40);
+  nova64.fx?.setToneMapping?.('aces', 1.1);
+  nova64.fx?.enableBloom?.(0.6, 0.4, 1.2);
+  nova64.fx?.enableFXAA?.();
+  // A glossy black stage floor under every section
+  const stage = nova64.scene.createPlane(80, 80, 0x101014, [0, -7.5, -8]);
+  nova64.scene.setRotation?.(stage, -Math.PI / 2, 0, 0);
+  nova64.scene.setSurface?.(stage, 'tiles', { color: 0x15151c, roughness: 0.2, scale: 4 });
+
   // ── Palette ──────────────────────────────────────────────────────────────
   palette = nova64.tween.createColorPool(
     [
@@ -461,8 +478,9 @@ export function init() {
   // ── Initial camera ────────────────────────────────────────────────────────
   nova64.camera.setCameraPosition(0, 8, 16);
   nova64.camera.setCameraTarget(0, 0, 0);
-  nova64.light.setFog(0x0a0a1a, 20, 50);
-  nova64.light.setAmbientLight(0x223344, 0.4);
+  nova64.light.setFog(0x0a0a1a, 24, 70);
+  nova64.light.setAmbientLight(0x223344, 0.3);
+  nova64.light.setLightDirection?.(-0.4, 1, 0.5);
   nova64.light.createPointLight(0xffffff, 1.5, [0, 8, 4]);
 
   // Canvas tap → next section

@@ -11,7 +11,7 @@ const { setAmbientLight, setFog, setLightDirection } = nova64.light;
 // Libretro-core parity helpers
 const { printBold, printFlash, printOutlineTight, printTight } = nova64.draw;
 const { setInstanceTransforms } = nova64.scene;
-const { createGradientSkybox, enableSkyboxAutoAnimate } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, enableSkyboxAutoAnimate } = nova64.light;
 const {
   createCube,
   createInstancedMesh,
@@ -24,6 +24,7 @@ const {
   setMeshEmissive,
   setPosition,
   setRotation,
+  setSurface,
 } = nova64.scene;
 
 const FLOOR_Y = -2;
@@ -124,12 +125,19 @@ function buildScene() {
       const col = (r + c) & 1 ? COL_GROUND_A : COL_GROUND_B;
       const plane = createPlane(TILE, TILE, col, [wx, FLOOR_Y, wz]);
       rotateMesh(plane, -Math.PI / 2, 0, 0);
+      // Polished stone checkerboard: catches the sunset in its gloss
+      setSurface?.(plane, 'marble', { color: col, roughness: 0.25, scale: TILE });
       tilePlanes.push({ mesh: plane, r, c, wx });
     }
   }
 
   playerMesh = createCube(1.4, 0.7, 1.4, COL_PLAYER);
   setMeshEmissive(playerMesh, COL_PLAYER, 1.4);
+  setSurface?.(playerMesh, 'hull', {
+    color: 0x9ae8e0,
+    emissive: COL_PLAYER,
+    emissiveIntensity: 0.8,
+  });
   setPosition(playerMesh, 0, 2.5, 4);
   setRotation(playerMesh, 0, Math.PI / 4, 0);
 
@@ -147,8 +155,14 @@ function buildScene() {
   const hiddenE = new Array(MAX_ENEMIES * 16).fill(0);
   for (let i = 0; i < MAX_ENEMIES; i++) hiddenE[i * 16 + 15] = 1;
   setInstanceTransforms(enemyMesh, 0, hiddenE);
+  setSurface?.(enemyMesh, 'scratched', {
+    color: 0xffffff,
+    emissive: COL_ENEMY_A,
+    emissiveIntensity: 0.6,
+    instanced: true,
+  });
 
-  sunMesh = createSphere(16, rgba8(255, 220, 120, 255));
+  sunMesh = createSphere(16, rgba8(255, 220, 120, 255), [0, 0, 0], 32);
   setMeshEmissive(sunMesh, rgba8(255, 200, 80, 255), 2.2);
   setPosition(sunMesh, 0, 14, -90);
 }
@@ -176,25 +190,34 @@ export function init() {
   setCameraPosition(0, 4, 8);
   setCameraTarget(0, 3, -10);
   setCameraFOV(72);
-  setAmbientLight(rgba8(220, 180, 240, 255), 1.1);
-  setLightDirection(-0.2, -1, -0.4);
-  setFog(rgba8(180, 60, 200, 255), 18, 92);
-  // Synthwave dusk dome: starry zenith, glowing sun on the horizon. The
-  // horizon colour equals the fog colour so the track fades into the sky.
-  createGradientSkybox?.(0x2a0640, 0xe13cb4, {
-    horizonColor: 0xb43cc8,
-    clouds: 0.35,
-    rays: 0.5,
-    stars: 1,
-    meteors: 1,
-    sun: { dir: [0, 0.08, -1], color: 0xffd060, size: 2.6 },
+  setAmbientLight(rgba8(220, 180, 240, 255), 0.4);
+  setLightDirection(-0.2, 1, -0.4);
+  setFog(rgba8(200, 120, 130, 255), 24, 110);
+  // A real sunset HDR; the fog takes its horizon colour so the track fades
+  // into it. Hosts without HDR keep the synthwave dusk dome.
+  const dusk = () => {
+    createGradientSkybox?.(0x2a0640, 0xe13cb4, {
+      horizonColor: 0xb43cc8,
+      clouds: 0.35,
+      rays: 0.5,
+      stars: 1,
+      meteors: 1,
+      sun: { dir: [0, 0.08, -1], color: 0xffd060, size: 2.6 },
+    });
+    enableSkyboxAutoAnimate?.(1);
+  };
+  const sky = createHDRSkybox?.('/assets/sky/hdr/industrial_sunset_puresky_1k.hdr', {
+    intensity: 0.6,
+    rotation: Math.PI,
   });
-  enableSkyboxAutoAnimate?.(1);
+  if (sky?.catch) sky.catch(dusk);
+  else dusk();
+  nova64.fx?.setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
 
-  nova64.post.setBloom(2.2);
-  nova64.post.setChromatic(0.005);
+  nova64.post.setBloom(0.9, 0.5, 2.5); // linear-HDR threshold: sun, shots and glow only
+  nova64.post.setChromatic(0.002);
   nova64.post.setVignette(0.15, 0.78);
-  nova64.post.setCRT(true);
 
   buildScene();
   resetRun();
@@ -367,11 +390,11 @@ function drawHud() {
 }
 
 export function draw() {
-  cls(rgba8(2, 2, 14, 255));
+  cls(rgba8(0, 0, 0, 0)); // transparent: an opaque clear would hide the 3D scene
 
   if (state === 'start') {
-    rectfill(116, 86, 524, 198, rgba8(6, 6, 22, 232));
-    glowRect(116, 86, 524, 198, rgba8(255, 80, 200, 220), 6);
+    rectfill(116, 86, 408, 112, rgba8(6, 6, 22, 232));
+    glowRect(116, 86, 408, 112, rgba8(255, 80, 200, 220), 6);
     printBold('SKY RIDER', 238, 100, rgba8(80, 255, 230, 255));
     printTight(
       'Endless forward shooter, Space Harrier vibes.',
@@ -389,8 +412,8 @@ export function draw() {
   drawHud();
 
   if (state === 'over') {
-    rectfill(180, 124, 460, 222, rgba8(8, 4, 18, 240));
-    glowRect(180, 124, 460, 222, rgba8(255, 80, 160, 230), 6);
+    rectfill(180, 124, 280, 98, rgba8(8, 4, 18, 240));
+    glowRect(180, 124, 280, 98, rgba8(255, 80, 160, 230), 6);
     printBold('SKY DOWN', 246, 138, rgba8(255, 80, 160, 255));
     printTight('Final: ' + score, 268, 162, rgba8(255, 220, 80, 255));
     printTight('Best:  ' + best, 268, 176, rgba8(120, 200, 255, 255));

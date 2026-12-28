@@ -2,10 +2,12 @@
 // Full-screen single-shader viewer — press Space/Enter to cycle through all 12 presets
 
 const { print, screenHeight, screenWidth } = nova64.draw;
-const { createCube, createPlane, createSphere, createTorus, getMesh, rotateMesh } = nova64.scene;
+const { createCube, createPlane, createSphere, createTorus, getMesh, rotateMesh, setSurface } =
+  nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { createPointLight, setAmbientLight, setFog } = nova64.light;
-const { enableBloom, enableVignette } = nova64.fx;
+const { createGradientSkybox, createHDRSkybox, createPointLight, setAmbientLight, setFog } =
+  nova64.light;
+const { enableBloom, enableVignette, setToneMapping } = nova64.fx;
 const {
   createHologramMaterial,
   createLavaMaterial,
@@ -62,23 +64,37 @@ export function init() {
   setCameraTarget(0, 0.5, 0);
   setCameraFOV(50);
 
-  setFog(0x060612, 10, 40);
+  // Neon photo-studio HDR: a dark set ringed with light tubes
+  const sky = createHDRSkybox?.('/assets/sky/hdr/neon_photostudio_1k.hdr', {
+    intensity: 0.5,
+    blur: 0.2,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x060612, 0x1a1030));
+  else createGradientSkybox?.(0x060612, 0x1a1030);
+  setFog(0x060612, 14, 50);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
   setAmbientLight(0x222244);
   createPointLight(0xffffff, 2.0, 30, [0, 10, 8]);
   createPointLight(0xff4400, 1.0, 25, [-6, 5, -3]);
   createPointLight(0x0044ff, 1.0, 25, [6, 5, -3]);
 
-  enableBloom(1.0, 0.35, 0.45);
+  enableBloom(1.0, 0.35, 0.9);
   enableVignette(1.0, 0.8);
 
   // Three large objects showing the same material
-  sphereId = createSphere(2.0, 0xffffff, [0, 1.5, 0]);
+  sphereId = createSphere(2.0, 0xffffff, [0, 1.5, 0], 64);
   cubeId = createCube(2.2, 0xffffff, [-4.5, 1.5, -1]);
-  torusId = createTorus(1.2, 0.5, 0xffffff, [4.5, 1.5, -1]);
+  torusId = createTorus(1.2, 0.5, 0xffffff, [4.5, 1.5, -1], {
+    radialSegments: 32,
+    tubularSegments: 96,
+  });
 
-  // Floor
-  const floor = getMesh(createPlane(30, 30, 0x0a0a1e, [0, -0.5, 0]));
+  // Floor: glossy black tiles that mirror the shaders and the studio lights
+  const floorId = createPlane(30, 30, 0x0a0a1e, [0, -0.5, 0]);
+  const floor = getMesh(floorId);
   if (floor) floor.rotation.x = -Math.PI / 2;
+  setSurface?.(floorId, 'tiles', { color: 0x14141c, roughness: 0.18, scale: 6 });
 
   // Apply first preset
   applyMaterial(0);

@@ -66,7 +66,8 @@ function normalizeCubeArgs(size = 1, color = 0xffffff, position = [0, 0, 0], opt
     Number.isFinite(width) &&
     Number.isFinite(height) &&
     Number.isFinite(depth) &&
-    Number.isFinite(boxColor)
+    // rgba8() colours are BigInts: createCube(w, h, d, rgba8(...)) is a box too
+    (Number.isFinite(boxColor) || typeof boxColor === 'bigint')
   ) {
     return {
       width,
@@ -219,15 +220,15 @@ export function primitivesModule({
       const object = mesh.__threeObject ?? mesh;
       scene.remove(object);
       object.geometry?.dispose?.();
-      if (Array.isArray(object.material)) {
-        object.material.forEach(material => {
-          material?.map?.dispose?.();
-          material?.dispose?.();
-        });
-      } else {
-        object.material?.map?.dispose?.();
-        object.material?.dispose?.();
-      }
+      // Materials from the setSurface cache are shared with other meshes; the
+      // cache frees them on clearScene.
+      const release = material => {
+        if (!material || material.userData?.nova64Shared) return;
+        material.map?.dispose?.();
+        material.dispose?.();
+      };
+      if (Array.isArray(object.material)) object.material.forEach(release);
+      else release(object.material);
       meshes.delete(id);
       mixers.delete(id);
       modelAnimations.delete(id);
@@ -359,8 +360,10 @@ export function primitivesModule({
         logger.warn('createPlane: invalid height, using default');
         height = 1;
       }
+      // options.segments subdivides the plane (e.g. for displaceMesh terrain).
+      const seg = Math.max(1, Math.min(512, Math.floor(options?.segments ?? 1)));
       return createMesh(
-        gpu.createPlaneGeometry(width, height),
+        gpu.createPlaneGeometry(width, height, seg, seg),
         getCachedMaterial({ color, ...options }),
         position
       );

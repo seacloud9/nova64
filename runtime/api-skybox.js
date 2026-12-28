@@ -28,6 +28,8 @@ export function skyboxApi(gpu) {
   let _unsupportedWarned = false;
   let _envTarget = null; // WebGLCubeRenderTarget owned by createEnvironmentSkybox
   let _hdrTexture = null;
+  let _hemiRestore = null; // hemisphere fill intensity to restore when the HDR goes
+  let _skySeq = 0; // bumped by every sky change; stale HDR loads compare and bail
   let _domeEnv = false; // scene.environment was baked from a procedural dome // equirect DataTexture owned by createHDRSkybox
 
   function _supportsSkybox() {
@@ -486,6 +488,10 @@ export function skyboxApi(gpu) {
    * @param {number} [opts.blur=0]       0..1, blur the visible sky only
    * @param {number} [opts.intensity=1]  scales background + reflections
    * @param {number} [opts.rotation=0]   radians, spin the panorama
+   * @param {boolean} [opts.sunLight=false] aim the main directional light (and
+   *   its shadows) at the panorama's brightest point, tinted to its colour, so
+   *   the scene is lit from where the sky's sun actually is. The direction is
+   *   also stored on texture.userData.sunDirection.
    * @returns {Promise<object|null>} resolves with the texture once loaded
    */
   function createHDRSkybox(url, opts = {}) {
@@ -499,14 +505,29 @@ export function skyboxApi(gpu) {
       _warnUnsupportedSkybox('createHDRSkybox');
       return Promise.resolve(null);
     }
+    const seq = ++_skySeq;
     return new Promise((resolve, reject) => {
       new HDRLoader().load(
         url,
         texture => {
+          // Another sky (or a cart switch) came along while this file loaded.
+          if (seq !== _skySeq) {
+            texture.dispose();
+            resolve(null);
+            return;
+          }
           _clearSky();
           texture.mapping = THREE.EquirectangularReflectionMapping;
           _hdrTexture = texture;
           gpu.scene.background = texture;
+          // The HDR now lights the scene (image-based lighting), so the
+          // default hemisphere fill would count the sky twice and haze every
+          // surface. Dim it while the HDR is up; _clearSky restores it.
+          const hemi = gpu.lights?.hemisphere;
+          if (hemi && _hemiRestore === null) {
+            _hemiRestore = hemi.intensity;
+            hemi.intensity = Math.min(hemi.intensity, 0.08);
+          }
           const intensity = typeof opts.intensity === 'number' ? opts.intensity : 1;
           if ('backgroundBlurriness' in gpu.scene) {
             gpu.scene.backgroundBlurriness = Math.max(0, Math.min(1, opts.blur || 0));
@@ -526,12 +547,55 @@ export function skyboxApi(gpu) {
           } catch (_) {
             // Reflections are a bonus.
           }
+          if (opts.sunLight) _aimSunAtHDR(texture, opts.rotation || 0);
           resolve(texture);
         },
         undefined,
         err => reject(err)
       );
     });
+  }
+
+  // Find the brightest texel of an equirectangular HDR and point the main light
+  // there. HDRLoader data is RGBA half/float with row 0 at the top (flipY).
+  function _aimSunAtHDR(texture, rotation) {
+    const img = texture.image;
+    const data = img?.data;
+    if (!data || !img.width || !img.height) return;
+    const w = img.width;
+    const h = img.height;
+    const stride = Math.round(data.length / (w * h)) || 4;
+    const half = data instanceof Uint16Array;
+    const read = i => (half ? THREE.DataUtils.fromHalfFloat(data[i]) : data[i]);
+    let best = -1;
+    let bx = 0;
+    let by = 0;
+    // Skip the bottom 45% of the panorama: lamps on the ground are not the sun.
+    for (let y = 0; y < Math.floor(h * 0.55); y += 2) {
+      for (let x = 0; x < w; x += 2) {
+        const j = (y * w + x) * stride;
+        const lum = 0.2126 * read(j) + 0.7152 * read(j + 1) + 0.0722 * read(j + 2);
+        if (lum > best) {
+          best = lum;
+          bx = x;
+          by = y;
+        }
+      }
+    }
+    if (best <= 0) return;
+    const u = (bx + 0.5) / w;
+    const v = 1 - (by + 0.5) / h;
+    const lat = Math.max(0.12, (v - 0.5) * Math.PI); // keep the sun above the horizon
+    const lon = (u - 0.5) * Math.PI * 2 - rotation;
+    const dir = [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
+    gpu.setLightDirection?.(dir[0], dir[1], dir[2]);
+    const j = (by * w + bx) * stride;
+    const rgb = [read(j), read(j + 1), read(j + 2)];
+    const m = Math.max(...rgb) || 1;
+    // Half way to white: the sun disc is extreme; the light it casts is softer.
+    const c = rgb.map(x => Math.round((0.5 + 0.5 * (x / m)) * 255));
+    gpu.setLightColor?.((c[0] << 16) | (c[1] << 8) | c[2]);
+    texture.userData.sunDirection = dir;
   }
 
   // ── Shared procedural sky dome ───────────────────────────────────────────────
@@ -603,6 +667,7 @@ export function skyboxApi(gpu) {
   }
 
   function _clearSky() {
+    _skySeq++; // any sky change cancels an HDR file still loading
     if (_hdrTexture) {
       if (gpu.scene.background === _hdrTexture) gpu.scene.background = null;
       if ('backgroundIntensity' in gpu.scene) gpu.scene.backgroundIntensity = 1;
@@ -611,6 +676,10 @@ export function skyboxApi(gpu) {
       if (gpu.scene.environmentRotation) gpu.scene.environmentRotation.y = 0;
       _hdrTexture.dispose();
       _hdrTexture = null;
+      if (_hemiRestore !== null && gpu.lights?.hemisphere) {
+        gpu.lights.hemisphere.intensity = _hemiRestore;
+      }
+      _hemiRestore = null;
       if (!_envTarget) _restoreDefaultEnvironment();
     }
     if (_envTarget) {

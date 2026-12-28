@@ -24,6 +24,7 @@ const {
   setLightDirection,
 } = nova64.light;
 const { enableBloom } = nova64.fx;
+const surface = (...a) => nova64.scene.setSurface?.(...a);
 const { btnp } = nova64.input;
 const { sfx } = nova64.audio;
 const { t } = nova64.data;
@@ -77,18 +78,24 @@ export function init() {
   nova64.camera.setCameraFOV(70);
 
   // Dramatic dungeon lighting
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.6 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
   nova64.light.setAmbientLight(0x1a1020, 0.4);
-  nova64.light.setLightDirection(-0.3, -1, -0.5);
-  nova64.light.setLightColor(0x332244);
+  nova64.light.setLightDirection(-0.3, 1, -0.5);
+  nova64.light.setLightColor(0x6a5a88);
 
   // Deep fog
-  nova64.light.setFog(0x0a0812, 8, 28);
+  nova64.light.setFog(0x0a0812, 10, 34);
 
-  // Skybox — dark dungeon
-  nova64.light.createSolidSkybox(0x050408);
+  // Skybox — an open-roofed arena under a dark starry HDR night
+  const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/satara_night_no_lamps_1k.hdr', {
+    intensity: 1.2,
+  });
+  if (sky?.catch) sky.catch(() => nova64.light.createSolidSkybox(0x050408));
+  else nova64.light.createSolidSkybox(0x050408);
 
   // Post-processing (auto-disabled in VR)
-  nova64.fx.enableBloom(1.5, 0.3);
+  nova64.fx.enableBloom(1.2, 0.3, 0.7);
 
   // Build dungeon
   buildArena();
@@ -109,6 +116,7 @@ function buildArena() {
   // Stone floor
   floor = nova64.scene.createPlane(20, 20, C.floor, [0, 0, 0]);
   nova64.scene.rotateMesh(floor, -Math.PI / 2, 0, 0);
+  surface(floor, 'cobblestone', { color: 0x4a4a58, scale: 2 });
 
   // Arena walls (octagonal)
   const wallCount = 8;
@@ -123,6 +131,7 @@ function buildArena() {
     });
     nova64.scene.setScale(wall, 1, 1, 0.15);
     nova64.scene.rotateMesh(wall, 0, -angle + Math.PI / 2, 0);
+    surface(wall, 'brick', { color: 0x3a3442, scale: 2 });
   }
 
   // Pillars at corners
@@ -133,7 +142,9 @@ function buildArena() {
     const pillar = nova64.scene.createCylinder(0.4, 5, C.pillar, [x, 2.5, z], {
       material: 'standard',
       roughness: 0.7,
+      segments: 24,
     });
+    surface(pillar, 'stone', { color: 0x5a5a68, scale: 1.5 });
 
     // Torch on each pillar
     const torchLight = nova64.light.createPointLight(C.torchFire, 1.8, 10, [x, 4.5, z]);

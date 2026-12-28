@@ -4,15 +4,16 @@
 //        panel modals, SVG path decorations, and mouse-interactive menu navigation.
 
 const { circle, line, rect } = nova64.draw;
-const { createTorus, getMesh } = nova64.scene;
+const { createTorus, getMesh, setSurface } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog } = nova64.light;
+const { enableBloom, setToneMapping } = nova64.fx;
 const { Screen, grid, parseCanvasUI, renderCanvasUI, updateCanvasUI } = nova64.ui;
 const { arc, color } = nova64.util;
 
 const MAIN_MENU_XML = `<ui>
   <!-- ── Full-screen dark sky gradient ── -->
-  <rect x="0" y="0" width="100%" height="100%" fill="#050515" />
+  <rect x="0" y="0" width="100%" height="100%" fill="#05051590" />
 
   <!-- Subtle grid lines for depth -->
   <line x1="0"   y1="120" x2="640" y2="120" color="#ffffff08" width="1" />
@@ -142,14 +143,21 @@ export function init() {
   optionsUI = parseCanvasUI(OPTIONS_PANEL_XML);
   creditsUI = parseCanvasUI(CREDITS_PANEL_XML);
 
-  // Minimal 3D background — just a dark void with a rotating ring
-  setFog(0x020008, 5, 30);
+  // 3D background: a deep-space HDR (tinted by the menu's translucent
+  // backdrop) with a gold ring catching its starlight
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_deep_2k.hdr', { sunLight: true });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x020008, 0x0a1030));
+  else createGradientSkybox?.(0x020008, 0x0a1030);
   setAmbientLight(0x112233, 0.5);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.7, 0.4, 0.75);
   setCameraPosition(0, 0, 8);
   setCameraTarget(0, 0, 0);
 
   // Decorative ring geometry
-  const ring = createTorus(4, 0.08, 0x3344aa);
+  const ring = createTorus(4, 0.08, 0xd9b45f);
+  setSurface?.(ring, 'metal', { color: 0xd9b45f, roughness: 0.2 });
   const ringMesh = getMesh(ring);
   if (ringMesh) ringMesh.userData._ring = true;
 }

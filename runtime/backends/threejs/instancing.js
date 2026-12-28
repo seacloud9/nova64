@@ -13,6 +13,7 @@ export function instancingModule({
   getCachedMaterial,
 }) {
   const _iDummy = new THREE.Object3D();
+  const _iMatrix = new THREE.Matrix4();
 
   // --- Instancing ---
 
@@ -65,6 +66,17 @@ export function instancingModule({
     sy = 1,
     sz = 1
   ) {
+    // The libretro core's form: a 16-number column-major matrix as the third
+    // argument (carts ported from retroarch/games call it this way).
+    if (x && typeof x === 'object' && x.length >= 16) {
+      const entry = instancedMeshes.get(instancedId);
+      if (!entry || index < 0 || index >= entry.count) return false;
+      _iMatrix.fromArray(Array.from(x).slice(0, 16));
+      entry.mesh.setMatrixAt(index, _iMatrix);
+      entry.mesh.instanceMatrix.needsUpdate = true; // the core needs no finalize step
+      return true;
+    }
+
     // Delegate to GPU backend if it has its own implementation
     if (typeof gpu.setInstanceTransform === 'function') {
       return gpu.setInstanceTransform(instancedId, index, x, y, z, rx, ry, rz, sx, sy, sz);

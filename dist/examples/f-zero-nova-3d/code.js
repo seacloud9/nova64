@@ -18,8 +18,15 @@ const {
   setScale,
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { createGradientSkybox, setAmbientLight, setFog, setLightColor, setLightDirection } =
-  nova64.light;
+const {
+  createGradientSkybox,
+  createHDRSkybox,
+  setAmbientLight,
+  setFog,
+  setLightColor,
+  setLightDirection,
+} = nova64.light;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { enableBloom, enableFXAA } = nova64.fx;
 const { btn, btnp, isKeyPressed, key } = nova64.input;
 const { sfx } = nova64.audio;
@@ -101,13 +108,36 @@ export async function init() {
   console.log('🏁 F-ZERO NOVA 3D (Ultimate) — Initializing Engine...');
 
   // Consistent start/chase framing; the sky carries the scale, not an extreme FOV.
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.45, metalness: 0.2 });
   setCameraFOV(72);
   setCameraPosition(0, 7, 13);
   setCameraTarget(0, 0, -40);
-  setAmbientLight(0xa0b7ff, 1.15);
-  setLightDirection(-0.4, 1, 0.7);
+  setAmbientLight(0xa0b7ff, 0.6);
   setLightColor(0xe6f7ff);
-  setFog(C.bgFog, 260, 1100);
+  setFog(0x161c44, 300, 1200);
+  nova64.fx.setToneMapping?.('aces', 1.15);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', {
+    sunLight: true,
+    intensity: 1.1,
+  });
+  if (sky?.catch) sky.catch(() => fallbackSky());
+  else fallbackSky();
+  enableBloom(0.9, 0.6, 0.85);
+  if (typeof enableFXAA === 'function') enableFXAA();
+  nova64.post.setVignette(0.32, 0.92);
+  nova64.post.setChromatic(0.0008);
+  nova64.post.setGlitch(0);
+  buildOrbitalSky();
+
+  buildPlayerShip();
+  playerHit = createHitState({ invulnDuration: 0.5, blinkRate: 40 });
+  shake = createShake({ decay: 4 });
+  initTrack();
+  initTrackProps();
+}
+
+function fallbackSky() {
+  setLightDirection(-0.4, 1, 0.7);
   createGradientSkybox(0x09052e, 0x2346aa, {
     horizonColor: C.bgFog,
     clouds: 0.12,
@@ -120,18 +150,9 @@ export async function init() {
     sun: { dir: [0.6, 0.4, -1], color: 0xbdeaff, size: 0.35 },
   });
   nova64.light.enableSkyboxAutoAnimate(0.2);
-  enableBloom(1.35, 0.85, 0.68);
-  if (typeof enableFXAA === 'function') enableFXAA();
-  nova64.post.setVignette(0.32, 0.92);
-  nova64.post.setChromatic(0.0008);
-  nova64.post.setGlitch(0);
-  buildOrbitalSky();
+}
 
-  buildPlayerShip();
-  playerHit = createHitState({ invulnDuration: 0.5, blinkRate: 40 });
-  shake = createShake({ decay: 4 });
-  initTrack();
-
+function initTrackProps() {
   // Pre-fill track props & speed lines
   // Speed lines use GPU instancing (40 cubes → 1 instanced mesh)
   speedLineInstanceId = createInstancedMesh('cube', 40, 0xaabbff, {
@@ -164,7 +185,7 @@ function buildOrbitalSky() {
   orbitalMeshes = [];
   stationRings = [];
   const sphere = (radius, color, pos, opts = {}) => {
-    const id = nova64.scene.createSphere(radius, color, pos, { segments: 32, ...opts });
+    const id = nova64.scene.createSphere(radius, color, pos, { segments: 64, ...opts });
     orbitalMeshes.push(id);
     return id;
   };
@@ -179,7 +200,12 @@ function buildOrbitalSky() {
     return id;
   };
   const center = [-100, 135, -530];
-  sphere(125, 0x1142bc, center, { roughness: 0.9, emissive: 0x061d70, emissiveIntensity: 0.22 });
+  const giant = sphere(125, 0x1142bc, center, {
+    roughness: 0.9,
+    emissive: 0x061d70,
+    emissiveIntensity: 0.22,
+  });
+  setSurface(giant, 'marble', { color: 0x2a5ad0, roughness: 0.7, scale: 90 });
   sphere(128, 0x00baff, center, {
     transparent: true,
     opacity: 0.09,
@@ -203,7 +229,11 @@ function buildOrbitalSky() {
       [Math.PI / 2, 0, 0]
     );
   }
-  sphere(30, 0x9bc2f2, [210, 115, -600], { emissive: 0x301291, emissiveIntensity: 0.25 });
+  const moon = sphere(30, 0x9bc2f2, [210, 115, -600], {
+    emissive: 0x301291,
+    emissiveIntensity: 0.25,
+  });
+  setSurface(moon, 'rock', { color: 0x9bb2d2, scale: 22 });
   // A rotating orbital station high above the racing corridor.
   for (let i = 0; i < 3; i++) {
     const id = ring(
@@ -226,7 +256,7 @@ function updateVisualEffects(dt) {
   glitchRemaining = Math.max(0, glitchRemaining - dt);
   visualBoost += (Number(boosting) - visualBoost) * (1 - Math.exp(-dt * 9));
   nova64.fx.setGlitchIntensity(glitchRemaining > 0 ? 0.12 * (glitchRemaining / 0.22) : 0);
-  nova64.fx.setBloomStrength(1.35 + visualBoost * 0.65);
+  nova64.fx.setBloomStrength(0.9 + visualBoost * 0.6);
   nova64.post.setChromatic(0.0008 + visualBoost * 0.002);
   stationRings.forEach((id, i) =>
     setRotation(
@@ -248,16 +278,24 @@ function buildPlayerShip() {
     roughness: 0.42,
   });
   setScale(p.meshes.body, 1.0, 0.3, 2.5);
+  setSurface(p.meshes.body, 'hull', {
+    color: C.shipBody,
+    metalness: 0.5,
+    roughness: 0.35,
+    scale: 1.5,
+  });
 
   p.meshes.wingL = createCube(1.0, C.shipTrim, [p.x - 1.8, p.y, p.z + 0.5], {
     material: 'metallic',
   });
   setScale(p.meshes.wingL, 1.5, 0.18, 3.0);
+  setSurface(p.meshes.wingL, 'scratched', { color: C.shipTrim, scale: 2 });
 
   p.meshes.wingR = createCube(1.0, C.shipTrim, [p.x + 1.8, p.y, p.z + 0.5], {
     material: 'metallic',
   });
   setScale(p.meshes.wingR, 1.5, 0.18, 3.0);
+  setSurface(p.meshes.wingR, 'scratched', { color: C.shipTrim, scale: 2 });
 
   p.meshes.cockpit = createCube(1.0, C.shipCockpit, [p.x, p.y + 0.5, p.z - 0.5], {
     material: 'standard',
@@ -294,6 +332,7 @@ function initTrack() {
       roughness: 0.8,
     });
     rotateMesh(mesh, -Math.PI / 2, 0, 0);
+    setSurface(mesh, 'hex', { color, roughness: 0.3, metalness: 0.4, scale: 6 });
     g.roadSegments.push({
       mesh,
       z,
@@ -308,11 +347,13 @@ function initTrack() {
       roughness: 0.8,
     });
     setScale(wl, 1.0, 2.0, segLen);
+    setSurface(wl, 'metal', { color: C.neonWall, roughness: 0.3, scale: 2 });
     const wr = createCube(1.0, C.neonWall, [g.trackWidth / 2 + 1, 0, z], {
       material: 'standard',
       roughness: 0.8,
     });
     setScale(wr, 1.0, 2.0, segLen);
+    setSurface(wr, 'metal', { color: C.neonWall, roughness: 0.3, scale: 2 });
     g.borders.push({ wl, wr, z, len: segLen });
   }
 }
@@ -388,6 +429,7 @@ function buildRoadDetails(index, z) {
       setInstanceTransform(mesh, i, d.x, d.y, z + d.dz, 0, 0, d.rz, d.w, d.h, d.d);
     });
     finalizeInstances(mesh);
+    if (!glow) setSurface(mesh, 'hull', { color: 0xffffff, scale: 1, instanced: true });
     return { mesh, items };
   });
   return { batches };

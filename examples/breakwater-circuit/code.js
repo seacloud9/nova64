@@ -4,8 +4,22 @@ const S = nova64.scene,
   D = nova64.draw,
   I = nova64.input;
 const { setCameraPosition, setCameraTarget, setCameraFOV } = nova64.camera;
-const { createGradientSkybox, setAmbientLight, setLightDirection, setLightColor, setFog } =
-  nova64.light;
+const {
+  createGradientSkybox,
+  createHDRSkybox,
+  setAmbientLight,
+  setLightDirection,
+  setLightColor,
+  setFog,
+} = nova64.light;
+// Instanced port pieces by colour → procedural PBR surface.
+const SURFACES = {
+  0x101945: ['asphalt', { scale: 1, roughness: 0.6 }],
+  0x132b9e: ['metal', { scale: 1, roughness: 0.4 }],
+  0x111149: ['hull', { scale: 1 }],
+  0x01040a: ['metal', { scale: 1, roughness: 0.35 }],
+  0x93a4a4: ['scratched', { scale: 1 }],
+};
 const C = {
   ink: 0x01040a,
   sea: 0x00158d,
@@ -80,7 +94,9 @@ function buildPort() {
       ...orientation(p.yaw + turn, p.pitch, p.bank + roll)
     );
   };
-  add(C.sea, 100, -5, -60, 1600, 2, 1600);
+  // Glossy black harbour water mirrors the night sky.
+  const sea = box(1600, 2, 1600, C.sea, 100, -5, -60);
+  S.setSurface?.(sea, 'ice', { color: 0x02104a, roughness: 0.05, scale: 24, bump: 0.35 });
   for (let i = 0; i < course.length; i++) {
     const a = course[i],
       b = course[(i + 1) % course.length],
@@ -224,6 +240,8 @@ function buildPort() {
     });
     items.forEach((v, i) => S.setInstanceTransform(id, i, ...v));
     S.finalizeInstances(id);
+    const surf = SURFACES[color];
+    if (surf) S.setSurface?.(id, surf[0], { ...surf[1], color, instanced: true });
     batches.push(id);
   }
   ribbonMesh = S.createInstancedMesh('cube', 192, 0xffffff, {
@@ -336,16 +354,25 @@ export async function init() {
   batches.forEach(id => S.removeInstancedMesh(id));
   meshes = [];
   batches = [];
-  createGradientSkybox(0x200053, 0x001b73, {
-    horizonColor: 0x0627a5,
-    clouds: 0,
-    stars: 0.35,
-    aurora: 0.8,
-    auroraColors: [0x00ffb9, 0x6b13ff],
-    wind: 0.6,
+  S.setDefaultMaterial?.('standard', { roughness: 0.6 });
+  const auroraSky = () => {
+    createGradientSkybox(0x200053, 0x001b73, {
+      horizonColor: 0x0627a5,
+      clouds: 0,
+      stars: 0.35,
+      aurora: 0.8,
+      auroraColors: [0x00ffb9, 0x6b13ff],
+      wind: 0.6,
+    });
+    nova64.light.enableSkyboxAutoAnimate(0.35);
+  };
+  const sky = createHDRSkybox?.('/assets/sky/hdr/kloppenheim_02_puresky_1k.hdr', {
+    intensity: 0.35,
   });
-  nova64.light.enableSkyboxAutoAnimate(0.35);
-  setAmbientLight(0xc8d9ff, 1.35);
+  if (sky?.catch) sky.catch(auroraSky);
+  else auroraSky();
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  setAmbientLight(0xc8d9ff, 0.6);
   setLightDirection(-0.5, 1, 0.2);
   setLightColor(0xdcecff);
   setFog(0x0627a5, 260, 850);

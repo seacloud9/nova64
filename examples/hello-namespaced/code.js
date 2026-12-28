@@ -4,10 +4,12 @@
 // Runs against the Godot QuickJS bridge via the nova64-compat shim
 // (see godot_project/shim/nova64-compat.js).
 
-const { createCube, createSphere, createPlane, setPosition, setRotation, rotateMesh } =
+const { createCube, createSphere, createPlane, setPosition, setRotation, rotateMesh, setSurface } =
   nova64.scene;
 const { setCameraPosition, setCameraTarget, setCameraFOV } = nova64.camera;
-const { setFog, setLightDirection, createPointLight } = nova64.light;
+const { setFog, setLightDirection, createPointLight, createHDRSkybox, createGradientSkybox } =
+  nova64.light;
+const { setToneMapping, enableBloom, enableFXAA } = nova64.fx;
 const { cls, print, rgba8 } = nova64.draw;
 const { key } = nova64.input;
 
@@ -21,21 +23,43 @@ export function init() {
   setCameraPosition(0, 6, 12);
   setCameraTarget(0, 0, 0);
   setCameraFOV(60);
-  setLightDirection(-0.5, -1, -0.3);
-  setFog(0x1a1a2e, 15, 60);
+  setLightDirection(-0.5, 1, -0.3); // the light's position: up and to the side
   createPointLight(0xffffff, 1.5, [0, 8, 0]);
 
-  // Ring of cubes
-  const colors = [0xff4444, 0x44ff44, 0x4444ff, 0xffff44, 0xff44ff, 0x44ffff];
+  // HDR sky: it is also the reflection map, and sunLight aims the key light
+  // at its sun. Hosts without HDR support fall back to a gradient.
+  const sky = createHDRSkybox?.('/assets/sky/hdr/kloofendal_48d_partly_cloudy_puresky_1k.hdr', {
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x3a6ea8, 0xc8d8e8));
+  else createGradientSkybox?.(0x3a6ea8, 0xc8d8e8);
+  setFog(0xb8c8d8, 25, 90);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.3, 0.4, 3); // linear-HDR threshold: only the sun and speculars glow
+  enableFXAA?.();
+
+  // Ring of cubes, each wearing a procedural PBR surface
+  const looks = [
+    ['plastic', 0xff4444],
+    ['metal', 0x66dd66],
+    ['carbon', 0x4466ff],
+    ['scratched', 0xffdd44],
+    ['crystal', 0xff44ff],
+    ['marble', 0x44ffff],
+  ];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const cube = createCube(1.5, colors[i], [Math.cos(a) * 5, 0, Math.sin(a) * 5]);
+    const [surface, color] = looks[i];
+    const cube = createCube(1.5, color, [Math.cos(a) * 5, 0, Math.sin(a) * 5]);
+    setSurface?.(cube, surface, { color, seed: i + 1 });
     cubes.push({ mesh: cube, angle: a, speed: 1 + Math.random() });
   }
 
-  // Ground
-  const ground = createPlane(30, 30, 0x333355, [0, -1.5, 0]);
+  // Ground: worn stone tiles
+  const ground = createPlane(30, 30, 0x6a6458, [0, -1.5, 0]);
   setRotation(ground, -Math.PI / 2, 0, 0);
+  setSurface?.(ground, 'tiles', { color: 0x6a6458, roughness: 0.7, scale: 4 });
 }
 
 export function update(dt) {

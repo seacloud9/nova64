@@ -28,9 +28,25 @@ let aoOn = false;
 let shadowsOn = false;
 let lightingOn = false;
 
+// Day / dusk / night HDR skies follow the voxel day cycle (swapped only on phase change).
+const SKY_PHASES = {
+  day: ['kloofendal_48d_partly_cloudy_puresky_1k', 1],
+  dusk: ['belfast_sunset_puresky_1k', 0.7],
+  night: ['qwantani_night_puresky_1k', 0.2],
+};
+let skyPhase = null;
+function setSkyPhase(name) {
+  if (name === skyPhase) return;
+  skyPhase = name;
+  const [hdr, intensity] = SKY_PHASES[name];
+  nova64.light.createHDRSkybox?.(`/assets/sky/hdr/${hdr}.hdr`, { intensity })?.catch?.(() => {});
+}
+
 export function init() {
   setCameraPosition(0, 80, 0);
   setFog(0x87ceeb, 20, 60);
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  skyPhase = null;
   if (typeof enableVoxelTextures === 'function') enableVoxelTextures(true);
   if (typeof configureVoxelWorld === 'function') {
     configureVoxelWorld({
@@ -82,6 +98,7 @@ export function update(dt) {
   const skyG = Math.floor(10 + sunFactor * 196);
   const skyB = Math.floor(20 + sunFactor * 215);
   setFog((skyR << 16) | (skyG << 8) | skyB, 20, 60);
+  setSkyPhase(sunFactor > 0.45 ? 'day' : sunFactor > 0.08 ? 'dusk' : 'night');
 
   // Input
   const cosY = Math.cos(player.yaw);

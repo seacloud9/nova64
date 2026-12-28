@@ -36,7 +36,14 @@ const PALETTE = [
 
 export function init() {
   setCameraPosition(8, 70, 8);
-  setFog(0x87ceeb, 40, 120);
+  // Clear-sky HDR backdrop; fog matches its horizon.
+  const sky = nova64.light.createHDRSkybox?.(
+    '/assets/sky/hdr/syferfontein_0d_clear_puresky_1k.hdr',
+    { intensity: 0.9 }
+  );
+  if (sky?.catch) sky.catch(() => nova64.light.createGradientSkybox?.(0x4a8ad0, 0x87ceeb));
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  setFog(0xa8c0d8, 40, 120);
   if (typeof enableVoxelTextures === 'function') enableVoxelTextures(true);
   if (typeof configureVoxelWorld === 'function') {
     configureVoxelWorld({ renderDistance: 4, seed: 42 });

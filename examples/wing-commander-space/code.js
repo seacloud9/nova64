@@ -6,6 +6,7 @@ const { print, printCentered, rect, rgba8 } = nova64.draw;
 const { createCube, createSphere, destroyMesh, setPosition, setRotation, setScale } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
+  createHDRSkybox,
   createSkyPreset,
   enableSkyboxAutoAnimate,
   setAmbientLight,
@@ -187,15 +188,26 @@ function setupCamera() {
 
 function setupLighting() {
   // Space lighting - dim ambient with directional sun
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.5, metalness: 0.2 });
+  nova64.fx.setToneMapping?.('aces', 1.15);
   setAmbientLight(0x222244);
-  // Nebula sky dome + faint deep-space haze so distant ships fade in.
-  createSkyPreset?.('cosmos');
-  enableSkyboxAutoAnimate?.(0.3);
-  setFog(0x0a0618, 500, 1500);
   setLightColor(0xffffee);
-  setLightDirection(0.3, -0.5, -0.8);
+  setLightDirection(0.3, 0.5, -0.8);
+  // HDR nebula (procedural dome as fallback) + faint deep-space haze so distant ships fade in.
+  const fallbackSky = () => {
+    createSkyPreset?.('cosmos');
+    enableSkyboxAutoAnimate?.(0.3);
+  };
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_ember_2k.hdr', {
+    sunLight: true,
+    intensity: 0.75,
+    rotation: 4.2,
+  });
+  if (sky?.catch) sky.catch(fallbackSky);
+  else fallbackSky();
+  setFog(0x0a0618, 500, 1500);
   // Post-processing for cinematic cockpit feel
-  enableBloom(0.8, 0.4, 0.45); // Engine glow & weapon flash
+  enableBloom(0.8, 0.4, 0.8); // Engine glow & weapon flash
   enableFXAA(); // Smooth starfield
   enableVignette(1.8, 0.85); // Cockpit-style dark border
   enableChromaticAberration(0.0015); // Subtle lens dispersion
@@ -308,7 +320,7 @@ function spawnAsteroid() {
   const color = colors[Math.floor(Math.random() * colors.length)];
 
   const asteroid = {
-    mesh: createCube(size, color, [x, y, z]),
+    mesh: createSphere(0.55, color, [x, y, z], 18),
     pos: vec3(x, y, z),
     vel: vec3((Math.random() - 0.5) * speed, (Math.random() - 0.5) * speed, speed * 1.5),
     rot: vec3(Math.random() * 0.5, Math.random() * 0.5, Math.random() * 0.5),
@@ -316,7 +328,14 @@ function spawnAsteroid() {
     health: Math.floor(size * 2),
   };
 
+  // Lumpy noise-displaced rock; fixed surface options share one texture.
+  nova64.scene.displaceMesh?.(asteroid.mesh, {
+    amount: 0.16,
+    frequency: 2.2,
+    seed: (x * 7 + y) | 0,
+  });
   setScale(asteroid.mesh, size, size, size);
+  nova64.scene.setSurface?.(asteroid.mesh, 'rock', { color: 0x8a7e72, scale: 3 });
   asteroids.push(asteroid);
 }
 

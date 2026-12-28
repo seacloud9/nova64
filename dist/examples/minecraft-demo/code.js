@@ -272,9 +272,19 @@ export function init() {
   // Fog end must match render distance (3 chunks × 16 = 48 blocks)
   // Blocky toon sky (ink-outlined clouds) — horizon colour == fog colour so the
   // chunk edge melts seamlessly into the sky dome.
-  const skyColor = 0xa8dcf5;
-  createSkyPreset?.('meadow', { horizonColor: skyColor, bottom: skyColor, rainbow: 0 });
-  enableSkyboxAutoAnimate?.(0.4);
+  // Photographed HDR sky (toon preset as fallback); fog matches its horizon.
+  const skyColor = 0xb4c8da;
+  const toonSky = () => {
+    createSkyPreset?.('meadow', { horizonColor: skyColor, bottom: skyColor, rainbow: 0 });
+    enableSkyboxAutoAnimate?.(0.4);
+  };
+  const sky = nova64.light.createHDRSkybox?.(
+    '/assets/sky/hdr/kloofendal_48d_partly_cloudy_puresky_1k.hdr',
+    { intensity: 1 }
+  );
+  if (sky?.catch) sky.catch(toonSky);
+  else toonSky();
+  nova64.fx.setToneMapping?.('aces', 1.1);
   setFog(skyColor, 22, 48);
   globalThis.setClearColor?.(skyColor);
   if (typeof setVoxelDayTime === 'function') {

@@ -2,10 +2,19 @@
 // Demonstrates loading 3D models with animations and N64 PBR materials
 
 const { line, print, rect } = nova64.draw;
-const { clearScene, destroyMesh, loadModel, playAnimation, setRotation } = nova64.scene;
+const {
+  clearScene,
+  createCylinder,
+  destroyMesh,
+  loadModel,
+  playAnimation,
+  setRotation,
+  setSurface,
+} = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { createSpaceSkybox, setAmbientLight, setLightDirection } = nova64.light;
-const { enableRetroEffects } = nova64.fx;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
+  nova64.light;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { btnp, keyp } = nova64.input;
 
 let rotatingMesh = null;
@@ -39,22 +48,23 @@ let isLoading = true;
 export async function init() {
   clearScene();
 
-  if (globalThis.enableRetroEffects) {
-    enableRetroEffects({
-      bloomLength: 0.5,
-      aberrationIntensity: 0.002,
-      vignetteStrength: 0.4,
-    });
-  }
+  // Studio lighting: a softbox HDR is both the backdrop and the reflections
+  // on every model, so glTF PBR materials read the way their authors meant.
+  const sky = createHDRSkybox?.('/assets/sky/hdr/studio_small_09_1k.hdr', { blur: 0.35 });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x2a2a30, 0x8a8a90));
+  else createGradientSkybox?.(0x2a2a30, 0x8a8a90);
+  setFog?.(0x6a6a70, 18, 60);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.2, 0.4, 4); // linear-HDR threshold: only the softboxes glow
+  enableFXAA?.();
+  enableVignette?.(0.6, 0.88);
 
-  // Setup dynamic skybox
-  if (globalThis.createSpaceSkybox) {
-    createSpaceSkybox({
-      starCount: 2000,
-      nebulae: true,
-      nebulaColor: 0x1a2f4c,
-    });
-  }
+  // Turntable: a brushed-metal disc on a dark wooden base
+  const disc = createCylinder(3.2, 3.2, 0.12, 0xb8bcc4, [0, -2.06, 0]);
+  setSurface?.(disc, 'metal', { color: 0xb8bcc4, roughness: 0.3, scale: 2 });
+  const base = createCylinder(3.5, 3.7, 0.5, 0x3a2418, [0, -2.38, 0]);
+  setSurface?.(base, 'wood', { color: 0x4a2c1a, roughness: 0.4 });
 
   setCameraPosition(0, 1.5, 8);
   setCameraTarget(0, 0, 0);

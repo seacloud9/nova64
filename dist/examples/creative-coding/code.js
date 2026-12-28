@@ -23,6 +23,7 @@ const {
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
   createGradientSkybox,
+  createHDRSkybox,
   createPointLight,
   setAmbientLight,
   setFog,
@@ -53,8 +54,19 @@ let initialized = false;
 
 const SCENE_NAMES = ['Gyroscope', 'Cosmic Jellyfish', 'Particle Storm', 'Sacred Geometry'];
 
+// Each piece floats in its own procedurally generated nebula HDR.
+const SCENE_HDR = ['space_deep', 'space_violet', 'space_ember', 'space_violet'];
+function sceneSky(idx, top, bottom) {
+  const url = `/assets/sky/hdr/nova64_${SCENE_HDR[idx]}_2k.hdr`;
+  const sky = createHDRSkybox?.(url, { intensity: 0.8, rotation: idx * 1.7 });
+  if (sky?.catch) sky.catch(() => createGradientSkybox(top, bottom));
+  else createGradientSkybox(top, bottom);
+}
+
 export function init() {
   initialized = false;
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.35, metalness: 0.3 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
   setCameraFOV(65);
   buildScene(0);
 }
@@ -93,8 +105,8 @@ let gyroCore;
 function buildGyroscope() {
   setAmbientLight(0x111122, 0.2);
   setFog(0x050510, 20, 80);
-  enableBloom(2.0, 0.6, 0.2);
-  createGradientSkybox(0x020208, 0x080820, 0x0a0a30);
+  enableBloom(1.5, 0.6, 0.42);
+  sceneSky(0, 0x020208, 0x080820);
   gyroRings = [];
 
   const axes = [
@@ -141,7 +153,7 @@ function buildGyroscope() {
   }
 
   // Central core — pulsing emissive sphere
-  gyroCore = createSphere(1.5, 0xffffff, [0, 0, 0], 16, { material: 'emissive' });
+  gyroCore = createSphere(1.5, 0xffffff, [0, 0, 0], 32, { material: 'emissive' });
   meshes.push(gyroCore);
 
   // Orbiting accent spheres
@@ -262,8 +274,8 @@ let jellyVeils = [];
 function buildJellyfish() {
   setAmbientLight(0x050515, 0.15);
   setFog(0x010108, 25, 90);
-  enableBloom(2.5, 0.7, 0.15);
-  createGradientSkybox(0x000004, 0x020210, 0x040420);
+  enableBloom(1.6, 0.7, 0.5);
+  sceneSky(1, 0x000004, 0x020210);
   jellyBell = [];
   jellyTentacles = [];
   jellyOrgans = [];
@@ -283,7 +295,7 @@ function buildJellyfish() {
   }
 
   // Bell cap — large translucent sphere
-  const cap = createSphere(4, 0x6644cc, [0, 2, 0], 16, { material: 'holographic' });
+  const cap = createSphere(4, 0x6644cc, [0, 2, 0], 48, { material: 'holographic' });
   meshes.push(cap);
   setMeshOpacity(cap, 0.25);
   setScale(cap, 1, 0.6, 1);
@@ -444,8 +456,8 @@ const ATTRACTOR_COUNT = 4;
 function buildParticleStorm() {
   setAmbientLight(0x0a0a15, 0.15);
   setFog(0x020205, 30, 100);
-  enableBloom(2.2, 0.8, 0.1);
-  createGradientSkybox(0x000005, 0x050515, 0x0a0a25);
+  enableBloom(1.5, 0.8, 0.5);
+  sceneSky(2, 0x000005, 0x050515);
   stormAttractors = [];
   stormEmitters = [];
 
@@ -611,8 +623,8 @@ let sacredCenter = [];
 function buildSacredGeometry() {
   setAmbientLight(0x0f0f1a, 0.2);
   setFog(0x050510, 25, 80);
-  enableBloom(1.8, 0.5, 0.15);
-  createGradientSkybox(0x030308, 0x0a0a1e, 0x0f0f2a);
+  enableBloom(1.3, 0.5, 0.55);
+  sceneSky(3, 0x030308, 0x0a0a1e);
   sacredVertices = [];
   sacredEdges = [];
   sacredHalos = [];

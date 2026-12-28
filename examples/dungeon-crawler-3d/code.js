@@ -28,8 +28,16 @@ const {
   setScale,
 } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { createPointLight, setAmbientLight, setFog, setLightColor, setLightDirection } =
-  nova64.light;
+const {
+  createGradientSkybox,
+  createHDRSkybox,
+  createPointLight,
+  setAmbientLight,
+  setFog,
+  setLightColor,
+  setLightDirection,
+} = nova64.light;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
 const { btnp, key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
@@ -59,6 +67,9 @@ const THEMES = [
     accent: 0x6666aa,
     ambient: 0xccccee,
     torch: 0xff8833,
+    sky: ['qwantani_night_puresky_1k', 0.5],
+    walls: 'stone',
+    ground: 'cobblestone',
   },
   {
     name: 'Mossy Sewer',
@@ -68,6 +79,9 @@ const THEMES = [
     accent: 0x44aa66,
     ambient: 0x88ddaa,
     torch: 0x66ff88,
+    sky: ['kloppenheim_07_puresky_1k', 0.35],
+    walls: 'brick',
+    ground: 'stone',
   },
   {
     name: 'Bone Catacombs',
@@ -77,6 +91,9 @@ const THEMES = [
     accent: 0xccaa88,
     ambient: 0xeeddcc,
     torch: 0xffaa44,
+    sky: ['qwantani_dusk_2_puresky_1k', 0.3],
+    walls: 'rock',
+    ground: 'dirt',
   },
   {
     name: 'Frozen Depths',
@@ -86,6 +103,9 @@ const THEMES = [
     accent: 0x88bbff,
     ambient: 0xaaccff,
     torch: 0x44ccff,
+    sky: ['kloppenheim_02_puresky_1k', 0.4],
+    walls: 'ice',
+    ground: 'snow',
   },
   {
     name: 'Inferno Pits',
@@ -95,6 +115,9 @@ const THEMES = [
     accent: 0xff4422,
     ambient: 0xff8866,
     torch: 0xff3300,
+    sky: ['nova64_space_ember_2k', 0.8],
+    walls: 'rock',
+    ground: 'cobblestone',
   },
   {
     name: 'The Void',
@@ -104,6 +127,9 @@ const THEMES = [
     accent: 0xaa44ff,
     ambient: 0xcc88ff,
     torch: 0xdd55ff,
+    sky: ['nova64_space_violet_2k', 0.8],
+    walls: 'crystal',
+    ground: 'hex',
   },
 ];
 
@@ -499,11 +525,16 @@ function revealAround(cx, cy, radius) {
 function buildMapMeshes() {
   const theme = getTheme();
 
-  setAmbientLight(theme.ambient, 0.12);
-  setLightDirection(0, -1, 0.2);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.6 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  const sky = createHDRSkybox?.(`/assets/sky/hdr/${theme.sky[0]}.hdr`, { intensity: theme.sky[1] });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(theme.accent, theme.fog));
+  else createGradientSkybox?.(theme.accent, theme.fog);
+  setAmbientLight(theme.ambient, 0.55);
+  setLightDirection(0.3, 1, 0.2);
   setLightColor(theme.accent);
   setFog(theme.fog, 4, 20);
-  enableBloom(0.6, 0.3, 0.4);
+  enableBloom(0.6, 0.3, 0.7);
   enableVignette(1.2, 0.9);
 
   for (let y = 0; y < MAP_H; y++) {
@@ -535,6 +566,7 @@ function buildMapMeshes() {
             roughness: 0.9,
           });
           setScale(wallMesh, 1, 1.5, 1);
+          setSurface(wallMesh, theme.walls, { color: theme.wall, scale: 1.5 });
           mapMeshes.push(wallMesh);
           if (tile === TILE.TORCH) {
             const torchMesh = createCube(0.15, theme.torch, [wx, TILE_SIZE * 1.6, wz], {
@@ -557,6 +589,8 @@ function buildMapMeshes() {
           roughness: 1.0,
         });
         setScale(floorMesh, 1, 0.1, 1);
+        if (tile === TILE.FLOOR || floorColor === theme.floor)
+          setSurface(floorMesh, theme.ground, { color: theme.floor, scale: 2, roughness: 0.55 });
         mapMeshes.push(floorMesh);
 
         if (tile === TILE.STAIRS) {
@@ -575,6 +609,7 @@ function buildMapMeshes() {
             roughness: 0.5,
           });
           setScale(chest, 1, 0.7, 0.7);
+          setSurface(chest, 'wood', { color: 0xcc8833, scale: 0.6 });
           mapMeshes.push(chest);
           const lid = createCube(0.7, 0xffcc44, [wx, 0.6, wz], {
             material: 'emissive',

@@ -27,8 +27,16 @@
 
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { print } = nova64.draw;
-const { createPointLight, setAmbientLight, setFog, setLightColor, setLightDirection } =
-  nova64.light;
+const {
+  createGradientSkybox,
+  createHDRSkybox,
+  createPointLight,
+  setAmbientLight,
+  setFog,
+  setLightColor,
+  setLightDirection,
+} = nova64.light;
+const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
 const {
   createCone,
   createCube,
@@ -38,6 +46,8 @@ const {
   get3DStats,
   rotateMesh,
   setPosition,
+  setRotation,
+  setSurface,
 } = nova64.scene;
 
 let cube;
@@ -62,27 +72,43 @@ export function init() {
   setCameraTarget(0, 0, 0);
   setCameraFOV(70);
 
-  setAmbientLight(0x334466, 0.8);
-  setLightDirection(-1, -2, -1);
+  setAmbientLight(0x334466, 0.4);
+  setLightDirection(-1, 2, -1);
   setLightColor(0xffeedd);
 
-  setFog(0x0a0a1a, 15, 60);
+  // Golden-hour HDR: backdrop, reflections and sun (both backends load it)
+  const sky = createHDRSkybox?.('/assets/sky/hdr/industrial_sunset_puresky_1k.hdr', {
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x2a3a6a, 0xf0a060));
+  else createGradientSkybox?.(0x2a3a6a, 0xf0a060);
+  setFog(0xc89a78, 25, 90);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.4, 0.4, 2.5);
+  enableFXAA?.();
 
-  // Ground platform
-  platform = createPlane(20, 20, 0x2a2a4a, [0, -0.01, 0]);
+  // Ground platform: stone tiles
+  platform = createPlane(20, 20, 0x8a8070, [0, -0.01, 0]);
+  setRotation(platform, -Math.PI / 2, 0, 0); // planes are created upright
+  setSurface?.(platform, 'tiles', { color: 0x8a8070, scale: 4 });
 
-  // Central rotating cube (N64 blue)
+  // Central rotating cube (N64 blue), clearcoated plastic
   console.log('[babylon-demo] Created cube:', cube);
   cube = createCube(2, 0x0055ff, [0, 1, 0]);
+  setSurface?.(cube, 'plastic', { color: 0x0055ff, clearcoat: 1 });
 
-  // Orbiting sphere (warm orange)
-  sphere = createSphere(0.7, 0xff8800, [4, 1, 0], 12);
+  // Orbiting sphere (warm orange), polished copper
+  sphere = createSphere(0.7, 0xff8800, [4, 1, 0], 32);
+  setSurface?.(sphere, 'metal', { color: 0xe08a4a, roughness: 0.2 });
 
   // Tall pillar
   pillar = createCylinder(0.3, 0.3, 3, 0x888888, [-3, 1.5, -3]);
+  setSurface?.(pillar, 'marble', { color: 0xe8e4dc });
 
   // Decorative cone on top of pillar
   cone = createCone(0.5, 1, 0xff2266, [-3, 3.5, -3]);
+  setSurface?.(cone, 'crystal', { color: 0xff2266, emissive: 0xff2266 });
 
   // A dynamic point light attached to the orbiting sphere
   orbitLight = createPointLight(0xff8800, 1.5, 4, 1, 0);
@@ -124,16 +150,16 @@ export function update(dt) {
 
 export function draw() {
   // HUD overlay (2D, drawn via Canvas2D)
-  print('NOVA64 BABYLON DEMO', 12, 12, 0x88aaff, 14);
-  print(`FPS: ${fps}`, 12, 36, 0x44dd88, 12);
-  print(`Score: ${score}`, 12, 54, 0xffdd44, 12);
-  print(`Time: ${time.toFixed(1)}s`, 12, 72, 0xaaaaaa, 12);
+  print('NOVA64 BABYLON DEMO', 12, 12, 0x88aaff);
+  print(`FPS: ${fps}`, 12, 36, 0x44dd88);
+  print(`Score: ${score}`, 12, 54, 0xffdd44);
+  print(`Time: ${time.toFixed(1)}s`, 12, 72, 0xaaaaaa);
 
   // Stats
   const stats = get3DStats();
-  print(`Meshes: ${stats.meshes}`, 12, 96, 0x666688, 11);
-  print(`Backend: ${stats.backend}`, 12, 112, 0x666688, 11);
+  print(`Meshes: ${stats.meshes}`, 12, 96, 0x666688);
+  print(`Backend: ${stats.backend}`, 12, 112, 0x666688);
 
   // Credit
-  print('Babylon.js Phase 2', 12, 460, 0x444466, 11);
+  print('Babylon.js Phase 2', 12, 460, 0x444466);
 }

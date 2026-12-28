@@ -60,6 +60,7 @@ export function sceneModule(ctx) {
     // Flush material cache
     materialCache.forEach(disposeMaterial);
     materialCache.clear();
+    ctx._clearSurfaceCache?.();
 
     // Remove any remaining scene children (e.g. from loadModel / direct additions).
     // Lights are intentionally skipped — the backend's default lights (gpu.lights.*)

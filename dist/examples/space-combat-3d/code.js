@@ -9,6 +9,7 @@ const { circle, line, print, rect, rgba8 } = nova64.draw;
 const { createCube, createSphere, destroyMesh, setPosition, setRotation, setScale } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
 const {
+  createHDRSkybox,
   createSkyPreset,
   enableSkyboxAutoAnimate,
   setAmbientLight,
@@ -17,6 +18,7 @@ const {
   setLightDirection,
 } = nova64.light;
 const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { btn, isKeyDown, isKeyPressed } = nova64.input;
 const { sfx } = nova64.audio;
 const {
@@ -185,15 +187,24 @@ export async function init() {
 
   // Setup lighting
   setAmbientLight(0x333333);
-  // Nebula sky dome + faint deep-space haze so distant ships fade in.
-  createSkyPreset?.('deepspace');
-  enableSkyboxAutoAnimate?.(0.3);
-  setFog(0x0a0618, 500, 1500);
   setLightColor(0xffffff);
-  setLightDirection(0.5, -0.5, 0.5);
+  setLightDirection(0.5, 0.5, 0.5);
+  // HDR nebula (procedural dome as fallback) + faint deep-space haze so distant ships fade in.
+  const fallbackSky = () => {
+    createSkyPreset?.('deepspace');
+    enableSkyboxAutoAnimate?.(0.3);
+  };
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_deep_2k.hdr', {
+    sunLight: true,
+    intensity: 1.1,
+  });
+  if (sky?.catch) sky.catch(fallbackSky);
+  else fallbackSky();
+  setFog(0x0a0618, 500, 1500);
+  nova64.fx.setToneMapping?.('aces', 1.15);
 
   // Post-processing: cinematic space look
-  enableBloom(0.8, 0.4, 0.45);
+  enableBloom(0.8, 0.4, 0.8);
   enableFXAA();
   enableVignette(1.3, 0.9);
 
@@ -256,10 +267,22 @@ function spawnAsteroid() {
     },
     size,
     health: Math.ceil(size / 2),
-    mesh: createCube(size, 0x666666, [x, y, z]),
+    mesh: makeAsteroidMesh(size, x, y, z),
   };
 
   asteroids.push(asteroid);
+}
+
+// Lumpy noise-displaced rock instead of a grey cube.
+function makeAsteroidMesh(size, x, y, z) {
+  const mesh = createSphere(size * 0.6, 0x6a625a, [x, y, z], 18);
+  nova64.scene.displaceMesh?.(mesh, {
+    amount: size * 0.18,
+    frequency: 1.2,
+    seed: (x * 13 + z) | 0,
+  });
+  setSurface(mesh, 'rock', { color: 0x7a7066, scale: 2 }); // fixed options → one shared texture
+  return mesh;
 }
 
 function createCockpit() {
@@ -267,18 +290,22 @@ function createCockpit() {
   // Left frame
   const leftFrame = createCube(0.5, 0x333333, [-8, 0, -5]);
   setScale(leftFrame, 0.2, 8, 0.2);
+  setSurface(leftFrame, 'metal', { color: 0x4a4e58, roughness: 0.35, scale: 0.5 });
 
   // Right frame
   const rightFrame = createCube(0.5, 0x333333, [8, 0, -5]);
   setScale(rightFrame, 0.2, 8, 0.2);
+  setSurface(rightFrame, 'metal', { color: 0x4a4e58, roughness: 0.35, scale: 0.5 });
 
   // Top frame
   const topFrame = createCube(0.5, 0x333333, [0, 6, -5]);
   setScale(topFrame, 16, 0.2, 0.2);
+  setSurface(topFrame, 'metal', { color: 0x4a4e58, roughness: 0.35, scale: 0.5 });
 
   // Bottom frame (with HUD console)
   const bottomFrame = createCube(0.5, 0x222222, [0, -5, -5]);
   setScale(bottomFrame, 16, 1.5, 0.2);
+  setSurface(bottomFrame, 'circuit', { color: 0x22262e, scale: 1 });
 
   cockpitMesh = { leftFrame, rightFrame, topFrame, bottomFrame };
 }

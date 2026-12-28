@@ -11,9 +11,13 @@ import { normalizeColorToHex } from './materials.js';
 function ownMaterials(mesh) {
   if (!mesh || !mesh.material) return [];
   if (!mesh.__nova64OwnMaterial) {
-    mesh.material = Array.isArray(mesh.material)
-      ? mesh.material.map(m => m?.clone?.() ?? m)
-      : (mesh.material.clone?.() ?? mesh.material);
+    const own = m => {
+      const c = m?.clone?.() ?? m;
+      // A private copy of a shared setSurface material is this mesh's to dispose.
+      if (c !== m && c?.userData) delete c.userData.nova64Shared;
+      return c;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
     mesh.__nova64OwnMaterial = true;
   }
   return Array.isArray(mesh.material) ? mesh.material : [mesh.material];

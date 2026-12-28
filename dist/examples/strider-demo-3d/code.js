@@ -17,7 +17,9 @@ const {
   setScale,
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog, setLightDirection } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
+  nova64.light;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { enableBloom, enableVignette } = nova64.fx;
 const { key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
@@ -131,10 +133,13 @@ const THEMES = [
     name: 'ENCHANTED FOREST',
     floor: 0x3a6b3a,
     wall: 0x5a4030,
-    fog: 0x336644,
+    fog: 0x8a9a8c,
     sky: 0x88bbaa,
     treeCol: 0x2a7a2a,
     accent: 0x55cc77,
+    hdr: ['kloofendal_misty_morning_puresky_1k', 0.9],
+    ground: 'grass',
+    walls: 'rock',
   },
   {
     name: 'DARK CRYPTS',
@@ -144,24 +149,33 @@ const THEMES = [
     sky: 0x334455,
     treeCol: 0x444455,
     accent: 0x8888cc,
+    hdr: ['qwantani_night_puresky_1k', 0.3],
+    ground: 'cobblestone',
+    walls: 'stone',
   },
   {
     name: 'BURNING RUINS',
     floor: 0x4a3020,
     wall: 0x6a3a20,
-    fog: 0x442200,
+    fog: 0x5a3420,
     sky: 0x663300,
     treeCol: 0x553311,
     accent: 0xff6633,
+    hdr: ['industrial_sunset_puresky_1k', 0.6],
+    ground: 'cobblestone',
+    walls: 'brick',
   },
   {
     name: 'FROZEN WASTES',
     floor: 0x667788,
     wall: 0x8899aa,
-    fog: 0x556677,
+    fog: 0x8a96a2,
     sky: 0xaabbcc,
     treeCol: 0x99aacc,
     accent: 0x44ddff,
+    hdr: ['kloppenheim_06_puresky_1k', 0.8],
+    ground: 'snow',
+    walls: 'ice',
   },
   {
     name: 'DEMON REALM',
@@ -171,6 +185,9 @@ const THEMES = [
     sky: 0x440033,
     treeCol: 0x551133,
     accent: 0xff2266,
+    hdr: ['nova64_space_ember_2k', 0.9],
+    ground: 'rock',
+    walls: 'lava',
   },
 ];
 
@@ -193,9 +210,12 @@ export function init() {
 
   // Set up isometric camera
   setCameraFOV(45);
-  setAmbientLight(0xffffff, 0.6);
-  setLightDirection(-0.5, -1, -0.3);
-  enableBloom(0.5, 0.4, 0.4);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.6 });
+  nova64.fx.setToneMapping?.('aces', 1.05);
+  setAmbientLight(0xffffff, 0.45);
+  setLightDirection(-0.5, 1, -0.3);
+  enableBloom(0.5, 0.4, 1.6);
+  themeSky(THEMES[0]);
   enableVignette(1.1, 0.9);
   setFog(0x336644, 20, 60);
 
@@ -229,6 +249,14 @@ function startLevel() {
 
   const th = theme();
   setFog(th.fog, 15, 50);
+  themeSky(th);
+}
+
+// Each floor gets its own HDR sky; the theme's flat sky colour is the fallback.
+function themeSky(th) {
+  const sky = createHDRSkybox?.(`/assets/sky/hdr/${th.hdr[0]}.hdr`, { intensity: th.hdr[1] });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(th.sky, th.fog));
+  else createGradientSkybox?.(th.sky, th.fog);
 }
 
 // ========================================================================
@@ -365,6 +393,7 @@ function buildMapMeshes() {
   const groundSize = MAP_W * TILE;
   const gm = createPlane(groundSize, groundSize, th.floor, [groundSize / 2, 0, groundSize / 2]);
   setRotation(gm, -Math.PI / 2, 0, 0);
+  setSurface(gm, th.ground, { color: th.floor, scale: 4 });
   mapMeshes.push(gm);
 
   for (let x = 0; x < MAP_W; x++) {
@@ -377,10 +406,12 @@ function buildMapMeshes() {
         const h = 2 + Math.random() * 1.5;
         const m = createCube(TILE, th.wall, [wx, h / 2, wz]);
         setScale(m, 1, h / TILE, 1);
+        setSurface(m, th.walls, { color: th.wall, scale: TILE });
         mapMeshes.push(m);
       } else if (tile === T_TREE) {
         // Trunk
         const trunk = createCylinder(0.2, 2, 0x553311, [wx, 1, wz]);
+        setSurface(trunk, 'wood', { color: 0x553311, scale: 1 });
         treeMeshes.push(trunk);
         // Canopy
         const canopy = createSphere(1.2 + Math.random() * 0.5, th.treeCol, [
@@ -392,6 +423,7 @@ function buildMapMeshes() {
       } else if (tile === T_WATER) {
         const m = createPlane(TILE, TILE, 0x2255aa, [wx, 0.05, wz]);
         setRotation(m, -Math.PI / 2, 0, 0);
+        setSurface(m, 'ice', { color: 0x1a4a8a, roughness: 0.04, scale: TILE, bump: 0.3 });
         waterMeshes.push(m);
       } else if (tile === T_EXIT) {
         // Glowing exit portal

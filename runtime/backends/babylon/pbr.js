@@ -5,6 +5,9 @@ import { PBRMaterial } from '@babylonjs/core';
 import { warnUnsupportedBabylonFeature } from './capabilities.js';
 import { hexToColor3 } from './common.js';
 import { applyBabylonMaterialCompatibility } from './compat.js';
+import { createProceduralSurfaces } from '../../procedural-surfaces.js';
+
+const surfaces = createProceduralSurfaces();
 
 function clamp01(value, fallback) {
   if (!Number.isFinite(value)) return fallback;
@@ -159,6 +162,46 @@ export function createBabylonPbrApi(self) {
       }
 
       return true;
+    },
+
+    // Procedural texture maps are Three.js-only for now; Babylon gets the
+    // preset's colour, roughness, metalness and glow as plain PBR values so a
+    // cart that uses surfaces still looks like itself.
+    setSurface(meshId, preset, opts = {}) {
+      const d = surfaces.describe(preset, opts);
+      if (!d) return false;
+      warnUnsupportedBabylonFeature(
+        'surface-maps',
+        'setSurface: procedural texture maps are Three.js-only; Babylon uses the preset colours'
+      );
+      if (opts.instanced) return false;
+      const pbr = {
+        color: d.color,
+        roughness: d.roughness,
+        metalness: d.metalness,
+        clearcoat: d.clearcoat,
+        clearcoatRoughness: d.clearcoatRoughness,
+        sheen: d.sheen,
+      };
+      if (d.emissive !== null && d.emissive !== undefined) {
+        pbr.emissive = d.emissive;
+        pbr.emissiveIntensity = d.emissiveIntensity * 0.3;
+      }
+      return this.setPBRProperties(meshId, pbr);
+    },
+
+    getSurfacePresets() {
+      return surfaces.presetNames();
+    },
+
+    displaceMesh() {
+      warnUnsupportedBabylonFeature('displace-mesh', 'displaceMesh is Three.js-only for now');
+      return false;
+    },
+
+    // Babylon's default materials already shade with the environment.
+    setDefaultMaterial() {
+      return false;
     },
   };
 }

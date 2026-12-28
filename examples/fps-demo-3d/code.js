@@ -124,6 +124,13 @@ const MAPS = [
   ],
 ];
 
+// One HDR sky per arena: blue night, industrial dusk, violet nebula.
+const LEVEL_SKIES = [
+  ['kloppenheim_02_puresky_1k', 0.5],
+  ['industrial_sunset_puresky_1k', 0.45],
+  ['nova64_space_violet_2k', 1.0],
+];
+
 const MAT = {
   floor: { material: 'standard', color: 0x223344, roughness: 1.0 },
   wall: { material: 'standard', color: 0xdddddd, roughness: 0.8 },
@@ -156,20 +163,24 @@ let enemyLights = [];
 export function init() {
   shake = createShake({ maxIntensity: 8, decay: 0.88, noiseScale: 0.15 });
 
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.5 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  nova64.fx.enableBloom?.(0.7, 0.4, 0.9);
+  nova64.fx.enableFXAA?.();
   setFog(0x001122, 8, 60);
   setAmbientLight(0x334466, 0.4);
-  setDirectionalLight([-1, -2, -1], 0xaabbdd, 0.8);
+  setDirectionalLight([-1, 2, -1], 0xaabbdd, 0.8);
 
   floorMesh = createPlane(200, 200, 0x112233, [0, 0, 0], MAT.floor);
   setRotation(floorMesh, -Math.PI / 2, 0, 0);
-
-  // Ceiling
-  ceilingMesh = createPlane(200, 200, 0x0a0a15, [0, 9, 0], {
-    material: 'standard',
-    color: 0x0a0a15,
-    roughness: 1.0,
-  });
-  setRotation(ceilingMesh, Math.PI / 2, 0, 0);
+  nova64.scene.setSurface?.(floorMesh, 'tiles', { color: 0x2a3a4c, roughness: 0.3, scale: 4 });
+  // Open-air arena: the HDR sky replaces the old flat ceiling. Show arena 1's
+  // sky behind the title screen; each level swaps in its own.
+  nova64.light
+    .createHDRSkybox?.(`/assets/sky/hdr/${LEVEL_SKIES[0][0]}.hdr`, {
+      intensity: LEVEL_SKIES[0][1],
+    })
+    ?.catch?.(() => nova64.light.createSpaceSkybox?.());
 
   if (!mouseInit) {
     mouseInit = true;
@@ -304,6 +315,9 @@ function startGame(lvl) {
   const map = MAPS[lvl - 1];
   const SIZE = 4;
   let accentMat = lvl === 1 ? MAT.wallColor : lvl === 2 ? MAT.wall2 : MAT.wall3;
+  const [skyFile, skyI] = LEVEL_SKIES[(lvl - 1) % LEVEL_SKIES.length];
+  const sky = nova64.light.createHDRSkybox?.(`/assets/sky/hdr/${skyFile}.hdr`, { intensity: skyI });
+  if (sky?.catch) sky.catch(() => nova64.light.createSpaceSkybox?.());
 
   for (let z = 0; z < map.length; z++) {
     for (let x = 0; x < map[z].length; x++) {
@@ -316,6 +330,11 @@ function startGame(lvl) {
         let wallMat = isColor ? accentMat : MAT.wall;
         let m = createCube(SIZE, wallMat.color, [px, 3, pz], wallMat);
         setScale(m, 1, 1.5, 1);
+        nova64.scene.setSurface?.(m, isColor ? 'metal' : 'hull', {
+          color: wallMat.color,
+          roughness: isColor ? 0.3 : 0.55,
+          scale: 2,
+        });
         entities.walls.push({ m, x: px, z: pz, r: SIZE / 2 });
 
         // Add wall trim along top of colored walls

@@ -189,11 +189,16 @@ export function createBabylonInstancingApi(self) {
       const entry = self._instancedMeshes.get(instancedId);
       if (!entry || index < 0 || index >= entry.count) return false;
 
-      const matrix = Matrix.Compose(
-        new Vector3(sx, sy, sz),
-        Quaternion.RotationYawPitchRoll(ry, rx, rz),
-        new Vector3(x, y, z)
-      );
+      // The libretro core's form: a 16-number column-major matrix as the
+      // third argument. Same memory layout here (right-handed scene).
+      const matrix =
+        x && typeof x === 'object' && x.length >= 16
+          ? Matrix.FromArray(Array.from(x).slice(0, 16))
+          : Matrix.Compose(
+              new Vector3(sx, sy, sz),
+              Quaternion.RotationYawPitchRoll(ry, rx, rz),
+              new Vector3(x, y, z)
+            );
       matrix.copyToArray(entry.matrices, index * 16);
       entry.mesh.thinInstanceSetMatrixAt?.(index, matrix, false);
       entry.dirty = true;

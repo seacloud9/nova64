@@ -18,8 +18,10 @@ const {
   setScale,
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { setFog, setLightDirection } = nova64.light;
-const { enableBloom, enableDithering, enableFXAA, enablePixelation, enableVignette } = nova64.fx;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
+  nova64.light;
+const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { btnp, key, keyp } = nova64.input;
 const {
   Screen,
@@ -74,21 +76,24 @@ const BOUNCE_DAMPING = 0.8;
 const AIR_RESISTANCE = 0.995;
 
 export async function init() {
-  cls();
+  cls(rgba8(0, 0, 0, 0));
 
-  // Setup 3D scene with N64-style aesthetics
+  // PBR lab under a soft studio-like overcast sky
   setCameraPosition(0, 15, 25);
   setCameraTarget(0, 5, 0);
   setCameraFOV(60);
 
   // Setup dramatic lighting
-  setLightDirection(-0.5, -1, -0.2);
-  setFog(0x1a1a2e, 40, 120);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.3, metalness: 0.1 });
+  nova64.fx.setToneMapping?.('aces', 1.05);
+  setAmbientLight(0xc8d0e0, 0.5);
+  setLightDirection(-0.5, 1, -0.2);
+  setFog(0xa9b4bd, 50, 140);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/overcast_soil_puresky_1k.hdr', { sunLight: true });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x6688aa, 0x1a1a2e));
+  else createGradientSkybox?.(0x6688aa, 0x1a1a2e);
 
-  // Enable retro effects
-  enablePixelation(1);
-  enableDithering(true);
-  enableBloom(1.0, 0.4, 0.3);
+  enableBloom(0.5, 0.4, 2.5);
   enableFXAA();
   enableVignette(1.2, 0.9);
 
@@ -181,7 +186,7 @@ export function draw() {
 
 function drawStartScreen() {
   // Scientific gradient background
-  drawGradientRect(0, 0, 640, 360, rgba8(20, 40, 30, 230), rgba8(10, 20, 15, 245), true);
+  drawGradientRect(0, 0, 640, 360, rgba8(20, 40, 30, 110), rgba8(10, 20, 15, 190), true);
 
   // Animated title
   setFont('huge');
@@ -251,29 +256,27 @@ async function createWorld() {
   // Create ground plane
   const ground = createPlane(50, 50, 0x444466, [0, 0, 0]);
   setRotation(ground, -Math.PI / 2, 0, 0);
+  setSurface(ground, 'tiles', { color: 0x8a8ea0, roughness: 0.25, scale: 4 });
 
-  // Create invisible walls for physics boundaries
-  const wallHeight = 20;
-  const walls = [
-    createCube(1, wallHeight, 50, [-25, wallHeight / 2, 0]), // Left wall
-    createCube(1, wallHeight, 50, [25, wallHeight / 2, 0]), // Right wall
-    createCube(50, wallHeight, 1, [0, wallHeight / 2, -25]), // Back wall
-    createCube(50, wallHeight, 1, [0, wallHeight / 2, 25]), // Front wall
+  // Low curbs mark the physics boundaries.
+  const curb = [
+    [1, 50, -25, 0],
+    [1, 50, 25, 0],
+    [50, 1, 0, -25],
+    [50, 1, 0, 25],
   ];
+  for (const [w, d, x, z] of curb) {
+    setSurface(createCube(w, 0.8, d, 0x6a6e78, [x, 0.4, z]), 'concrete', { scale: 2 });
+  }
 
-  // Make walls transparent
-  walls.forEach(wall => {
-    // Note: In a real implementation, you'd set material transparency
-  });
-
-  // Add some decorative elements
+  // Brushed-steel lab pillars.
   for (let i = 0; i < 8; i++) {
-    const pillar = createCube(2, 12, 0x666688, [
+    const pillar = createCube(1.6, 12, 1.6, 0x9aa0b0, [
       (Math.random() - 0.5) * 40,
       6,
       (Math.random() - 0.5) * 40,
     ]);
-    setScale(pillar, 0.8, 1, 0.8);
+    setSurface(pillar, 'metal', { color: 0x9aa0b0, roughness: 0.3, scale: 2 });
   }
 }
 
@@ -346,11 +349,13 @@ function setupBouncingSpheres() {
   for (let i = 0; i < 12; i++) {
     const material = materials[i % materials.length];
     const sphere = createPhysicsObject({
-      mesh: createSphere(material.size, material.color, [
-        (Math.random() - 0.5) * 20,
-        5 + Math.random() * 10,
-        (Math.random() - 0.5) * 20,
-      ]),
+      mesh: createSphere(
+        material.size,
+        material.color,
+        [(Math.random() - 0.5) * 20, 5 + Math.random() * 10, (Math.random() - 0.5) * 20],
+        32,
+        { roughness: 0.15 + (i % 3) * 0.2, metalness: i % 4 === 3 ? 0.9 : 0.05 }
+      ),
       x: 0,
       y: 0,
       z: 0,
@@ -485,7 +490,7 @@ function setupCollisionCascade() {
 
   // Add initial impulse object
   const impulse = createPhysicsObject({
-    mesh: createSphere(1, 0xff4444, [-20, 5, 0]),
+    mesh: createSphere(1, 0xff4444, [-20, 5, 0], 32, { roughness: 0.2, metalness: 0.8 }),
     x: -20,
     y: 5,
     z: 0,
@@ -543,7 +548,7 @@ function sandboxSpawnObject() {
   const sy = 12 + Math.random() * 8;
   const sz = (Math.random() - 0.5) * 16;
   let mesh;
-  if (shape === 'sphere') mesh = createSphere(size, color, [sx, sy, sz]);
+  if (shape === 'sphere') mesh = createSphere(size, color, [sx, sy, sz], 24);
   else if (shape === 'cube') mesh = createCube(size, color, [sx, sy, sz]);
   else if (shape === 'cone') mesh = createCone(size, size * 2, color, [sx, sy, sz]);
   else mesh = createCylinder(size * 0.5, size * 1.5, color, [sx, sy, sz]);

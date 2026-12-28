@@ -3,9 +3,11 @@
 // Shows: progressbars, text data-binding, star rating, radar, animated elements.
 
 const { circle, line, rect } = nova64.draw;
-const { createCube, getMesh } = nova64.scene;
+const { createCube, createPlane, getMesh, setRotation, setSurface } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
+  nova64.light;
+const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
 const { parseCanvasUI, renderCanvasUI, updateCanvasUI } = nova64.ui;
 const { color } = nova64.util;
 
@@ -87,18 +89,32 @@ export function init() {
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
     const dist = 6;
-    const id = createCube(1.2, [0x3399ff, 0xff6644, 0x44ff88, 0xff33cc, 0xffcc00, 0x00ddff][i], [
-      Math.cos(angle) * dist,
-      0,
-      Math.sin(angle) * dist - 8,
-    ]);
+    const tint = [0x3399ff, 0xff6644, 0x44ff88, 0xff33cc, 0xffcc00, 0x00ddff][i];
+    const id = createCube(1.2, tint, [Math.cos(angle) * dist, 0, Math.sin(angle) * dist - 8]);
+    setSurface?.(id, ['hull', 'rust', 'circuit', 'carbon', 'metal', 'hex'][i], {
+      color: tint,
+      seed: i + 1,
+    });
     scene3D.push({ id, angle });
   }
 
+  // Deck plating under the cubes
+  const deck = createPlane(60, 60, 0x4a4e58, [0, -1.2, -8]);
+  setRotation(deck, -Math.PI / 2, 0, 0);
+  setSurface?.(deck, 'hull', { color: 0x4a4e58, scale: 10 });
+
   setCameraPosition(0, 8, 4);
   setCameraTarget(0, 0, -6);
-  setAmbientLight(0x223344, 0.8);
-  setFog(0x0a0a1a, 12, 40);
+  setAmbientLight(0x223344, 0.5);
+  setLightDirection(-0.4, 1, 0.5);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', { sunLight: true });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x05040e, 0x1a1030));
+  else createGradientSkybox?.(0x05040e, 0x1a1030);
+  setFog(0x0a0814, 14, 60);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.6, 0.4, 0.8);
+  enableFXAA?.();
 }
 
 export function update(dt) {

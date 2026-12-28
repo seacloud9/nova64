@@ -17,14 +17,27 @@ export function init() {
   nova64.camera.setCameraPosition(0, 0.7, 5.5);
   nova64.camera.setCameraTarget(0, 0.6, 0);
   if (nova64.camera.setCameraFOV) nova64.camera.setCameraFOV(55);
-  if (nova64.light.setLightDirection) nova64.light.setLightDirection(-0.3, -0.7, -0.5);
+  if (nova64.light.setLightDirection) nova64.light.setLightDirection(-0.3, 0.7, 0.5);
   if (nova64.light.setAmbient) nova64.light.setAmbient(0x404055);
 
-  // TV bezel (dark box) the screen sits inside, plus a little stand.
+  // Starry-night HDR: the sky reflects in the glossy bezel.
+  const { createHDRSkybox, createGradientSkybox } = nova64.light;
+  const sky = createHDRSkybox?.('/assets/sky/hdr/satara_night_no_lamps_1k.hdr', { intensity: 1.4 });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x0a0c1a, 0x2a2440));
+  else createGradientSkybox?.(0x0a0c1a, 0x2a2440);
+  nova64.fx?.setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  nova64.fx?.enableBloom?.(0.5, 0.4, 1.2);
+  nova64.fx?.enableVignette?.(0.9, 0.85);
+
+  // TV bezel (glossy black plastic) the screen sits inside, on a brushed stand.
+  const setSurface = nova64.scene.setSurface;
   const bezel = nova64.scene.createCube(1, 0x0a0a12, [0, 0.6, -0.08]);
   nova64.scene.setScale(bezel, 3.7, 2.3, 0.25);
+  setSurface?.(bezel, 'plastic', { color: 0x0c0c14, roughness: 0.25, clearcoat: 1 });
   const stand = nova64.scene.createCube(1, 0x141420, [0, -0.65, 0]);
   nova64.scene.setScale(stand, 0.7, 0.7, 0.7);
+  setSurface?.(stand, 'metal', { color: 0x9098a8 });
 
   // The screen: a thin box whose front face shows the video. Face UVs map each
   // face 0..1 so the whole frame lands on the front (the proven textured path).
@@ -33,8 +46,9 @@ export function init() {
   if (nova64.scene.setMeshFaceUVs) nova64.scene.setMeshFaceUVs(screenMesh, true);
 
   // Ground for a touch of depth.
-  const ground = nova64.scene.createPlane(24, 24, 0x161624, [0, -1.0, 0]);
+  const ground = nova64.scene.createPlane(24, 24, 0x3a3430, [0, -1.0, 0]);
   if (nova64.scene.setRotation) nova64.scene.setRotation(ground, -Math.PI / 2, 0, 0);
+  setSurface?.(ground, 'wood', { color: 0x5a3a24, roughness: 0.45, scale: 3 });
 
   if (nova64.video && nova64.video.loadTexture) {
     tv = nova64.video.loadTexture('/assets/sample.mp4', {

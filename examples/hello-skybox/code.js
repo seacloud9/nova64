@@ -5,17 +5,18 @@
 //            A / D     = yaw      Q / E = pitch
 
 const { print, rgba8 } = nova64.draw;
-const { createCube, createSphere, removeMesh, rotateMesh } = nova64.scene;
+const { createCube, createSphere, displaceMesh, removeMesh, rotateMesh, setSurface } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
   animateSkybox,
+  createHDRSkybox,
   createSpaceSkybox,
   setAmbientLight,
   setFog,
   setLightColor,
   setLightDirection,
 } = nova64.light;
-const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { key } = nova64.input;
 const { sfx } = nova64.audio;
 const { clamp } = nova64.util;
@@ -39,22 +40,24 @@ let crystals = [];
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 export async function init() {
-  // Deep-space skybox
-  createSpaceSkybox({
-    starCount: 3000,
-    starSize: 2.2,
-    nebulae: true,
-    nebulaColor: 0x0a0033,
-  });
+  // Deep-space HDR panorama: it lights the rocks, and its key star is the sun.
+  // Hosts without HDR keep the procedural star field.
+  const fallback = () =>
+    createSpaceSkybox({ starCount: 3000, starSize: 2.2, nebulae: true, nebulaColor: 0x0a0033 });
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_deep_2k.hdr', { sunLight: true });
+  if (sky?.catch) sky.catch(fallback);
+  else fallback();
   setFog(0x000511, 100, 500);
 
   // Cinematic lighting
-  setAmbientLight(0x202040, 1.0);
-  setLightDirection(-0.4, -1, -0.3);
+  setAmbientLight(0x202040, 0.4);
+  setLightDirection(-0.4, 1, -0.3);
   setLightColor(0xaaaaff);
 
   // Post-processing
-  enableBloom(1.0, 0.5, 0.5);
+  setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(0.9, 0.5, 0.8);
   enableFXAA();
   enableVignette(1.0, 0.85);
 
@@ -66,7 +69,13 @@ export async function init() {
     const y = (Math.random() - 0.5) * 80;
     const z = Math.sin(angle) * dist + (Math.random() - 0.5) * 60;
     const r = 2 + Math.random() * 9;
-    const mesh = createSphere(r, 0x554433, [x, y, z], 7, { material: 'standard', roughness: 0.95 });
+    const mesh = createSphere(r, 0x554433, [x, y, z], 24, {
+      material: 'standard',
+      roughness: 0.95,
+    });
+    // Lumpy, cratered rock: noise-displaced geometry plus a rock surface
+    displaceMesh?.(mesh, { amount: r * 0.22, frequency: 0.35 / r + 0.18, seed: i + 1 });
+    setSurface?.(mesh, 'rock', { color: 0x6a5a4a, seed: (i % 4) + 1, scale: 2 });
     asteroids.push({
       mesh,
       x,
@@ -80,12 +89,16 @@ export async function init() {
 
   // ── Distant planets ─────────────────────────────────────────────────────
   const planetDefs = [
-    { x: 250, y: -40, z: -300, r: 50, color: 0x3355aa },
-    { x: -400, y: 30, z: -150, r: 70, color: 0xaa3333 },
-    { x: 80, y: 60, z: 320, r: 35, color: 0x228855 },
+    { x: 250, y: -40, z: -300, r: 50, color: 0x3355aa, surface: 'marble' },
+    { x: -400, y: 30, z: -150, r: 70, color: 0x5a1e14, surface: 'lava', emissive: 0xff5a1a },
+    { x: 80, y: 60, z: 320, r: 35, color: 0x2a6a4a, surface: 'ice' },
   ];
   for (const p of planetDefs) {
-    createSphere(p.r, p.color, [p.x, p.y, p.z], 20, { material: 'standard', roughness: 0.7 });
+    const planet = createSphere(p.r, p.color, [p.x, p.y, p.z], 48, {
+      material: 'standard',
+      roughness: 0.7,
+    });
+    setSurface?.(planet, p.surface, { color: p.color, emissive: p.emissive, scale: 3 });
   }
 
   // ── Energy crystals ──────────────────────────────────────────────────────
@@ -98,6 +111,7 @@ export async function init() {
     const z = Math.sin(angle) * dist;
     const color = palette[i % palette.length];
     const mesh = createCube(2.5, color, [x, y, z], { material: 'emissive', emissive: color });
+    setSurface?.(mesh, 'crystal', { color, emissive: color, emissiveIntensity: 1.5 });
     crystals.push({ mesh, x, y, z, active: true });
   }
 

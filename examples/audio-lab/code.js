@@ -4,9 +4,12 @@
 // Press keys 1-5 to trigger different sound effects. Press B to spawn an emitter.
 
 const { print, printCentered, rect, rgba8 } = nova64.draw;
-const { createCube, createPlane, createSphere, rotateMesh, setPosition, setScale } = nova64.scene;
+const { createCube, createPlane, createSphere, rotateMesh, setPosition, setScale, setSurface } =
+  nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
+  nova64.light;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { key, keyp } = nova64.input;
 const { setVolume, sfx } = nova64.audio;
 const { createCooldown, createCooldownSet, pulse, updateCooldown, updateCooldowns, useCooldown } =
@@ -41,11 +44,22 @@ let spawnCD;
 export function init() {
   setCameraPosition(0, 6, 10);
   setCameraTarget(0, 0, 0);
-  setAmbientLight(0x334466, 1.2);
-  setFog(0x050510, 15, 40);
+  setAmbientLight(0x334466, 0.5);
+  setLightDirection(-0.3, 1, 0.4);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/satara_night_no_lamps_1k.hdr', { intensity: 1.3 });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x05060f, 0x1a2030));
+  else createGradientSkybox?.(0x05060f, 0x1a2030);
+  setFog(0x0a0c14, 18, 60);
+  setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.9, 0.45, 0.6);
+  enableFXAA?.();
+  enableVignette?.(1, 0.85);
 
-  ground = createPlane(40, 40, 0x111133, [0, 0, 0]);
+  // A wet concrete stage: the glowing emitters reflect in it
+  ground = createPlane(40, 40, 0x3a3c44, [0, 0, 0]);
   rotateMesh(ground, -Math.PI / 2, 0, 0);
+  setSurface?.(ground, 'concrete', { color: 0x3a3c44, roughness: 0.35, scale: 8 });
 
   playerMesh = createCube(0.6, 0xffffff, [0, 1, 0], { material: 'emissive', emissive: 0xffffff });
   if (typeof setVolume === 'function') setVolume(volume);

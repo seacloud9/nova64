@@ -1,5 +1,7 @@
-// HELLO 3D WORLD - Simple Nintendo 64/PlayStation style 3D demo
-// Demonstrates basic 3D rendering with GPU acceleration
+// HELLO 3D WORLD - spinning cubes, bouncing glass, physically based light
+// Demonstrates basic 3D rendering: every cube wears a procedural surface
+// (setSurface: noise-generated albedo, normal and roughness maps), the spheres
+// are refractive glass, and the sky doubles as the reflection map.
 //
 // 💡 TIP: All globals also live under the `nova64` namespace:
 //   const { createCube, setPosition, rotateMesh } = nova64.scene;
@@ -9,11 +11,28 @@
 
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { cls, drawPanel, line, print, rgba8 } = nova64.draw;
-const { enableDithering, enablePixelation } = nova64.fx;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { isKeyPressed, mouseX, mouseY } = nova64.input;
-const { setFog, setLightDirection } = nova64.light;
-const { createCube, createPlane, createSphere, get3DStats, rotateMesh, setPosition, setRotation } =
-  nova64.scene;
+const {
+  createGradientSkybox,
+  createHDRSkybox,
+  setAmbientLight,
+  setFog,
+  setLightColor,
+  setLightDirection,
+} = nova64.light;
+const {
+  createCube,
+  createCylinder,
+  createPlane,
+  createSphere,
+  get3DStats,
+  rotateMesh,
+  setPBRProperties,
+  setPosition,
+  setRotation,
+  setSurface,
+} = nova64.scene;
 const {
   centerX,
   createButton,
@@ -53,13 +72,26 @@ export async function init() {
   setCameraTarget(0, 0, 0);
   setCameraFOV(60);
 
-  // Nintendo 64 style lighting
-  setLightDirection(-0.5, -1, -0.3);
-  setFog(0x202040, 20, 100);
+  // Golden-hour HDR sky (CC0, Poly Haven). It is also the reflection map, and
+  // sunLight aims the shadow-casting sun at the panorama's real sun.
+  // setLightDirection takes where the light sits (y > 0 is above); it is the
+  // fallback for hosts without HDR skies, which get a gradient instead.
+  setLightDirection(0.15, 0.45, -1);
+  setLightColor?.(0xffd9a8);
+  setAmbientLight?.(0x6a5a78, 0.4);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/belfast_sunset_puresky_1k.hdr', {
+    sunLight: true,
+  });
+  if (!sky) createGradientSkybox?.(0x1a1050, 0xff6a2a);
+  setFog(0xd8b8a0, 45, 150); // the sky's horizon colour, so distance melts into it
 
-  // Enable retro effects
-  enablePixelation(1);
-  enableDithering(true);
+  // Filmic tone mapping, bloom only on the hottest highlights (a daytime sky
+  // is bright everywhere; a low threshold would haze the whole frame)
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.4, 0.4, 2);
+  enableFXAA?.();
+  enableVignette?.(0.3, 0.92);
 
   // Create some basic 3D objects
   createScene();
@@ -115,18 +147,26 @@ function initStartScreen() {
   );
 }
 
-function createScene() {
-  // Create stunning holographic spinning cubes with advanced materials
-  const colors = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff, 0x00ffff];
-  const emissiveColors = [0x330000, 0x003300, 0x000033, 0x333300, 0x330033, 0x003333];
+// One procedural surface per cube. The colour is passed to createCube too, so
+// hosts without setSurface still show the right palette.
+const CUBE_LOOKS = [
+  { surface: 'plastic', color: 0xe0433a },
+  { surface: 'metal', color: 0xd9b45f, roughness: 0.22 }, // brushed gold
+  { surface: 'carbon', color: 0x22252b },
+  { surface: 'crystal', color: 0x62c6ff, emissive: 0x2a7cff, emissiveIntensity: 0.6 },
+  { surface: 'marble', color: 0xece7df },
+  { surface: 'hull', color: 0x9aa4b0 },
+];
 
+function createScene() {
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
     const x = Math.cos(angle) * 8;
     const z = Math.sin(angle) * 8;
 
-    // Create cube with enhanced visual effects
-    const cube = createCube(2, colors[i], [x, 0, z]);
+    const look = CUBE_LOOKS[i];
+    const cube = createCube(2, look.color, [x, 0, z]);
+    setSurface?.(cube, look.surface, { ...look, scale: 2 });
 
     cubes.push({
       mesh: cube,
@@ -139,13 +179,25 @@ function createScene() {
     });
   }
 
-  // Create magical glowing spheres
+  // Glass marbles: refraction bends the scene behind them, thin-film
+  // iridescence adds a soap-bubble sheen.
   for (let i = 0; i < 4; i++) {
-    const sphere = createSphere(1, 0x88ddff, [
-      (Math.random() - 0.5) * 12,
-      2 + Math.random() * 4,
-      (Math.random() - 0.5) * 12,
-    ]);
+    const sphere = createSphere(
+      1,
+      0x88ddff,
+      [(Math.random() - 0.5) * 12, 2 + Math.random() * 4, (Math.random() - 0.5) * 12],
+      48
+    );
+    setPBRProperties?.(sphere, {
+      color: 0xe8f7ff,
+      transmission: 1,
+      ior: 1.5,
+      thickness: 1.2,
+      roughness: 0.04,
+      iridescence: 0.5,
+      attenuationColor: 0x88ddff,
+      attenuationDistance: 3,
+    });
 
     spheres.push({
       mesh: sphere,
@@ -159,9 +211,12 @@ function createScene() {
     });
   }
 
-  // Create stunning ground plane
-  const ground = createPlane(40, 40, 0x444466, [0, -2, 0]);
+  // Stone plaza on a wider sandy beach
+  const plaza = createCylinder(13, 13.4, 0.6, 0xa89c88, [0, -2.3, 0]);
+  setSurface?.(plaza, 'stone', { color: 0xa89c88, scale: 5 });
+  const ground = createPlane(160, 160, 0xd6b88a, [0, -2.6, 0]);
   setRotation(ground, -Math.PI / 2, 0, 0);
+  setSurface?.(ground, 'sand', { scale: 6 });
 }
 
 export function update(dt) {
@@ -219,9 +274,9 @@ export function update(dt) {
     // Simple physics
     sphere.vy -= 9.8 * dt; // gravity
 
-    // Ground bounce
-    if (sphere.y < 1) {
-      sphere.y = 1;
+    // Ground bounce (plaza top is y = -2)
+    if (sphere.y < -1) {
+      sphere.y = -1;
       sphere.vy *= -0.8;
     }
 
@@ -255,7 +310,7 @@ export function draw() {
 
   // Playing - Simple HUD
   print('🎮 HELLO 3D WORLD', 8, 8, rgba8(0, 255, 255, 255));
-  print('Nintendo 64 / PlayStation Style', 8, 24, rgba8(255, 200, 0, 255));
+  print('PBR + procedural surfaces', 8, 24, rgba8(255, 200, 0, 255));
   print(`Time: ${time.toFixed(1)}s`, 8, 40, rgba8(255, 255, 255, 255));
   print(`Objects: ${cubes.length + spheres.length + 1}`, 8, 56, rgba8(100, 255, 100, 255));
 
@@ -295,7 +350,7 @@ function drawStartScreen() {
   setFont('large');
   const pulse = Math.sin(startScreenTime * 4) * 0.3 + 0.7;
   drawTextOutline(
-    'Nintendo 64 / PlayStation Style',
+    'PBR + Procedural Surfaces',
     320,
     160,
     rgba8(255, 200, 0, Math.floor(pulse * 255)),
@@ -321,7 +376,7 @@ function drawStartScreen() {
   setFont('small');
   drawText('Experience GPU-accelerated 3D graphics with Three.js', 320, 245, uiColors.light, 1);
   drawText('Watch spinning cubes and bouncing spheres', 320, 260, uiColors.light, 1);
-  drawText('Full retro Nintendo 64 visual effects enabled', 320, 275, uiColors.light, 1);
+  drawText('Noise-generated stone, gold, carbon, crystal and glass', 320, 275, uiColors.light, 1);
 
   setFont('tiny');
   drawText('Camera rotates automatically around the scene', 320, 300, uiColors.secondary, 1);

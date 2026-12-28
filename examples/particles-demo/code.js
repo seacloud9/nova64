@@ -16,6 +16,16 @@ const {
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { createPointLight, createSolidSkybox, setAmbientLight, setFog, setPointLightPosition } =
   nova64.light;
+const surface = (...a) => nova64.scene.setSurface?.(...a);
+// Each scene sits under its own HDR sky (solid colour where HDRs aren't supported).
+function sceneSky(file, intensity, fallback, rotation = 0) {
+  const sky = nova64.light.createHDRSkybox?.(`/assets/sky/hdr/${file}.hdr`, {
+    intensity,
+    rotation,
+  });
+  if (sky?.catch) sky.catch(() => createSolidSkybox(fallback));
+  else createSolidSkybox(fallback);
+}
 const {
   burstParticles,
   createParticleSystem,
@@ -71,6 +81,8 @@ function pc(base) {
 function buildScene(idx) {
   clearSystems();
   clearScene();
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.6 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
   if (idx === 0) buildFire();
   else if (idx === 1) buildBlizzard();
   else if (idx === 2) buildForge();
@@ -86,11 +98,13 @@ function isBabylonBackend() {
 function buildFire() {
   setAmbientLight(0x331100, 0.5);
   setFog(0x0a0200, 20, 50);
-  enableBloom(2.0, 0.6, 0.2);
+  enableBloom(1.1, 0.6, 0.8);
+  sceneSky('satara_night_no_lamps_1k', 1.2, 0x0a0200);
 
   // Charred ground
   const floor = createPlane(50, 50, 0x1a0800, [0, 0, 0], { material: 'standard', roughness: 1 });
   setRotation(floor, -Math.PI / 2, 0, 0);
+  surface(floor, 'rock', { color: 0x2e2018, scale: 4 });
   propIds.push(floor);
 
   // Glowing lava pool beneath the fire
@@ -130,6 +144,7 @@ function buildFire() {
       }
     );
     setRotation(log, Math.PI / 2, a, 0);
+    surface(log, 'wood', { color: 0x3a2412, scale: 1 });
     propIds.push(log);
   }
 
@@ -275,9 +290,10 @@ function buildFire() {
 
 // ── Scene 1: Blizzard — gentle snowfall blanketing the landscape ──────────────
 function buildBlizzard() {
-  setAmbientLight(0x334466, 0.8);
-  setFog(0x223344, 25, 60);
-  enableBloom(0.6, 0.3, 0.5);
+  setAmbientLight(0x334466, 0.6);
+  setFog(0x9aa4ac, 25, 70);
+  enableBloom(0.5, 0.3, 2.5);
+  sceneSky('kloofendal_misty_morning_puresky_1k', 0.7, 0x223344);
 
   // Snowy ground
   const floor = createPlane(60, 60, 0xccddee, [0, 0, 0], {
@@ -286,6 +302,7 @@ function buildBlizzard() {
     metalness: 0.0,
   });
   setRotation(floor, -Math.PI / 2, 0, 0);
+  surface(floor, 'snow', { scale: 4 });
   propIds.push(floor);
 
   // Pine trees
@@ -442,8 +459,9 @@ function buildBlizzard() {
 // ── Scene 2: Forge — electric anvil with sparks and plasma ────────────────────
 function buildForge() {
   setAmbientLight(0x050510, 0.2);
-  setFog(0x020208, 12, 40);
-  enableBloom(2.5, 0.7, 0.15);
+  setFog(0x0a0a12, 14, 45);
+  enableBloom(1.6, 0.7, 0.6);
+  sceneSky('rooftop_night_1k', 0.25, 0x020208);
 
   const floor = createPlane(30, 30, 0x1a1a2a, [0, 0, 0], {
     material: 'standard',
@@ -451,6 +469,7 @@ function buildForge() {
     metalness: 0.6,
   });
   setRotation(floor, -Math.PI / 2, 0, 0);
+  surface(floor, 'rust', { color: 0x3a3440, scale: 3 });
   propIds.push(floor);
 
   propIds.push(
@@ -591,8 +610,8 @@ function buildGalaxy() {
   const babylon = isBabylonBackend();
   setAmbientLight(0x020208, 0.15);
   setFog(0x000004, 40, 80);
-  enableBloom(1.8, 0.6, 0.1);
-  createSolidSkybox(0x000005);
+  enableBloom(1.4, 0.6, 0.5);
+  sceneSky('nova64_space_deep_2k', 0.9, 0x000005);
 
   // Central black hole — emissive core
   const core = createSphere(babylon ? 1.45 : 0.6, babylon ? 0xffffff : 0x221144, [0, 0, 0], {
@@ -731,9 +750,10 @@ function buildGalaxy() {
 // ── Scene 4: Waterfall — cascading water with mist and rainbow spray ──────────
 function buildWaterfall() {
   const babylon = isBabylonBackend();
-  setAmbientLight(0x446655, babylon ? 0.18 : 1.2);
-  setFog(0x224433, 30, 65);
-  enableBloom(babylon ? 0.95 : 0.6, babylon ? 0.45 : 0.3, babylon ? 0.18 : 0.4);
+  setAmbientLight(0x446655, babylon ? 0.18 : 0.6);
+  setFog(0xa8b8c4, 35, 90);
+  enableBloom(babylon ? 0.95 : 0.5, babylon ? 0.45 : 0.4, babylon ? 0.18 : 2.5);
+  sceneSky('syferfontein_0d_clear_puresky_1k', 0.9, 0x224433, 1.2);
 
   // Lush green ground
   const floor = createPlane(50, 50, 0x336633, [0, 0, 0], {
@@ -741,6 +761,7 @@ function buildWaterfall() {
     roughness: 0.85,
   });
   setRotation(floor, -Math.PI / 2, 0, 0);
+  surface(floor, 'grass', { color: 0x4a7a3a, scale: 4 });
   propIds.push(floor);
 
   // Cliff face — tall and wide
@@ -763,6 +784,8 @@ function buildWaterfall() {
     createCube(3, 10, 3, 0x554433, [-5.5, 5, -5], { material: 'phong', roughness: 0.9 })
   );
   propIds.push(createCube(3, 10, 3, 0x554433, [5.5, 5, -5], { material: 'phong', roughness: 0.9 }));
+  // The cliff, ledge and side cliffs just pushed share one rock surface.
+  for (const id of propIds.slice(-4)) surface(id, 'rock', { color: 0x6a6450, scale: 3 });
 
   // Translucent water sheets give the cascade a continuous body in both backends;
   // particles add spray, foam, and sparkle on top.
@@ -812,11 +835,12 @@ function buildWaterfall() {
   ];
   for (const [rx, ry, rz] of rockSpots) {
     propIds.push(
-      createSphere(0.5 + Math.random() * 0.5, 0x445544, [rx, ry, rz], 4, {
+      createSphere(0.5 + Math.random() * 0.5, 0x445544, [rx, ry, rz], 12, {
         material: 'phong',
         roughness: 0.85,
       })
     );
+    surface(propIds[propIds.length - 1], 'rock', { color: 0x55594a, scale: 1 });
   }
 
   // --- MAIN WATERFALL: dense bright blue-white stream ---

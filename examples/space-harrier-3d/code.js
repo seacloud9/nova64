@@ -7,7 +7,6 @@ const {
   drawNoise,
   drawPanel,
   drawRadialGradient,
-  drawScanlines,
   drawStarburst,
   drawWave,
   line,
@@ -28,6 +27,7 @@ const {
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
+  createHDRSkybox,
   createSkyPreset,
   enableSkyboxAutoAnimate,
   setAmbientLight,
@@ -35,16 +35,9 @@ const {
   setLightColor,
   setLightDirection,
 } = nova64.light;
-const {
-  disableGlitch,
-  enableBloom,
-  enableDithering,
-  enableFXAA,
-  enableGlitch,
-  enablePixelation,
-  enableVignette,
-  setGlitchIntensity,
-} = nova64.fx;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
+const { disableGlitch, enableBloom, enableFXAA, enableGlitch, enableVignette, setGlitchIntensity } =
+  nova64.fx;
 const { isKeyPressed, key } = nova64.input;
 const { sfx } = nova64.audio;
 const {
@@ -140,38 +133,22 @@ export async function init() {
     setCameraFOV(70);
 
     // Vibrant alien sky and effects
-    setAmbientLight(0xffffff, 1.0);
-    setLightDirection(-0.5, -1, -0.5);
+    nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.5 });
+    nova64.fx.setToneMapping?.('aces', 1.15);
+    setAmbientLight(0xffffff, 0.6);
+    setLightDirection(-0.5, 1, -0.5);
     setLightColor(0xfff0dd);
-    // Psychedelic alien sky: violet zenith, hot-pink horizon, toon clouds.
-    // Fog uses the horizon colour so the checkerboard dissolves into the sky.
-    // Twilight alien sky: starry indigo zenith, a band of ink-outlined
-    // cel-shaded clouds hugging a hot-magenta horizon, and a big low sun.
-    createSkyPreset?.('highlands', {
-      top: 0x12043a,
-      bottom: 0xc0309c,
-      horizonColor: 0xb04ab8,
-      inkColor: 0x1a0440,
-      clouds: 0.28,
-      cloudsLow: 1,
-      cloudScale: 0.5,
-      toon: 1,
-      toonBands: 3,
-      outline: 0.8,
-      rays: 0,
-      stars: 0.8,
-      meteors: 1,
-      reflectIntensity: 0.4,
-      sun: { dir: [0.35, 0.2, -1], color: 0xff9a3a, size: 1.1 },
+    // Alien world under a violet HDR nebula; the toon sky preset is the fallback.
+    const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', {
+      intensity: 0.9,
+      rotation: 0.8,
     });
-    enableSkyboxAutoAnimate?.(1.5);
-    setFog(0xb04ab8, 40, 160);
+    if (sky?.catch) sky.catch(toonSky);
+    else toonSky();
+    setFog(0x2a1448, 40, 160);
 
-    // Retro presentation with modern shader touch
-    if (typeof enablePixelation === 'function') enablePixelation(1);
-    if (typeof enableDithering === 'function') enableDithering(true);
     // High threshold: only bullets/explosions glow, not the whole sky.
-    enableBloom(0.9, 0.45, 0.85);
+    enableBloom(0.9, 0.45, 1.4);
     enableFXAA();
     enableVignette(1.0, 0.95);
 
@@ -198,6 +175,32 @@ export async function init() {
   }
 }
 
+function toonSky() {
+  // Psychedelic alien sky: violet zenith, hot-pink horizon, toon clouds.
+  // Fog uses the horizon colour so the checkerboard dissolves into the sky.
+  // Twilight alien sky: starry indigo zenith, a band of ink-outlined
+  // cel-shaded clouds hugging a hot-magenta horizon, and a big low sun.
+  createSkyPreset?.('highlands', {
+    top: 0x12043a,
+    bottom: 0xc0309c,
+    horizonColor: 0xb04ab8,
+    inkColor: 0x1a0440,
+    clouds: 0.28,
+    cloudsLow: 1,
+    cloudScale: 0.5,
+    toon: 1,
+    toonBands: 3,
+    outline: 0.8,
+    rays: 0,
+    stars: 0.8,
+    meteors: 1,
+    reflectIntensity: 0.4,
+    sun: { dir: [0.35, 0.2, -1], color: 0xff9a3a, size: 1.1 },
+  });
+  enableSkyboxAutoAnimate?.(1.5);
+  setFog(0xb04ab8, 40, 160);
+}
+
 function createCheckeredFloor() {
   const cols = 22;
   const rows = 35;
@@ -215,6 +218,7 @@ function createCheckeredFloor() {
 
       const plane = createPlane(size, size, color, [x, y, z]);
       rotateMesh(plane, -Math.PI / 2, 0, 0);
+      setSurface(plane, 'marble', { color, roughness: 0.18, scale: size });
 
       game.gridPlanes.push({
         mesh: plane,
@@ -236,7 +240,7 @@ function createPlayer() {
   p.meshes.body = createCube(1.2, PALETTE.playerBody, [bx, by, bz]);
   setScale(p.meshes.body, 1.0, 1.3, 0.8);
 
-  p.meshes.head = createSphere(0.6, PALETTE.playerHead, [bx, by + 1.2, bz], 8);
+  p.meshes.head = createSphere(0.6, PALETTE.playerHead, [bx, by + 1.2, bz], 24);
 
   p.meshes.hair = createCube(0.7, 0x5a2d0c, [bx, by + 1.5, bz + 0.1]);
   setScale(p.meshes.hair, 1.1, 0.4, 1.1);
@@ -280,9 +284,11 @@ function spawnScenery(randomZ = false) {
     const height = 3 + Math.random() * 6;
     const trunk = createCube(1, PALETTE.treeTrunk, [x, y + height / 2, z]);
     setScale(trunk, 1, height, 1);
+    setSurface(trunk, 'wood', { color: PALETTE.treeTrunk, scale: 1.5 });
 
     // Exceptional foliage look
-    const top = createSphere(2.5 + Math.random(), PALETTE.treeLeaves, [x, y + height + 1, z], 6);
+    const top = createSphere(2.5 + Math.random(), PALETTE.treeLeaves, [x, y + height + 1, z], 16);
+    setSurface(top, 'grass', { color: PALETTE.treeLeaves, scale: 2 });
     parts.push({ mesh: trunk, oy: y + height / 2 });
     parts.push({ mesh: top, oy: y + height + 1 });
   } else {
@@ -857,11 +863,9 @@ function initStartScreen() {
 }
 
 function drawStartScreen() {
-  // Solid opaque base — guaranteed to cover the 3D scene
-  cls(rgba8(5, 0, 15, 255));
-
-  // Rich alien-world gradient layered on top
-  drawGradient(0, 0, 640, 360, rgba8(20, 5, 55, 255), rgba8(4, 0, 18, 255), 'v');
+  // Translucent alien-world gradient over the live 3D world
+  cls(rgba8(0, 0, 0, 0));
+  drawGradient(0, 0, 640, 360, rgba8(20, 5, 55, 120), rgba8(4, 0, 18, 200), 'v');
 
   // Radial spotlight glow behind title
   drawRadialGradient(320, 105, 230, rgba8(200, 60, 255, 48), rgba8(0, 0, 0, 0));
@@ -942,9 +946,6 @@ function drawStartScreen() {
   // Pulsing prompt
   const alpha = Math.floor((Math.sin(gameTime * 5) * 0.5 + 0.5) * 255);
   drawText('◆ PRESS SPACE TO LAUNCH ◆', 320, 334, rgba8(255, 160, 0, alpha), 1);
-
-  // CRT scanlines
-  drawScanlines(45, 2);
 }
 
 function initGameOverScreen() {

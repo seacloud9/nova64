@@ -9,7 +9,6 @@ const {
   drawNoise,
   drawPanel,
   drawRadialGradient,
-  drawScanlines,
   drawStarburst,
   drawWave,
   line,
@@ -30,8 +29,15 @@ const {
   setScale,
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { createSpaceSkybox, setAmbientLight, setFog, setLightColor, setLightDirection } =
-  nova64.light;
+const {
+  createHDRSkybox,
+  createSpaceSkybox,
+  setAmbientLight,
+  setFog,
+  setLightColor,
+  setLightDirection,
+} = nova64.light;
+const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
 const { btn, btnp, isKeyPressed, key } = nova64.input;
 const { sfx } = nova64.audio;
@@ -138,19 +144,28 @@ export async function init() {
   setCameraFOV(75);
 
   // Lighting — dramatic space lighting
-  setAmbientLight(0x111122, 1.2);
-  setLightDirection(-0.5, -1, -0.5);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.4, metalness: 0.3 });
+  nova64.fx.setToneMapping?.('aces', 1.15);
+  setAmbientLight(0x111122, 0.8);
+  setLightDirection(-0.5, 1, -0.5);
   setLightColor(0xffffff);
 
   // Deep space fog
-  setFog(0x020308, 50, 300);
+  setFog(0x05040c, 60, 320);
 
-  if (typeof createSpaceSkybox === 'function') {
-    createSpaceSkybox({ starCount: 3000, starSize: 2.5, nebulae: true, nebulaColor: 0x1a0044 });
-  }
+  // HDR nebula; procedural starfield where HDR skies aren't supported.
+  const spaceSky = () =>
+    createSpaceSkybox?.({ starCount: 3000, starSize: 2.5, nebulae: true, nebulaColor: 0x1a0044 });
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', {
+    sunLight: true,
+    intensity: 1.0,
+    rotation: 1.3,
+  });
+  if (sky?.catch) sky.catch(spaceSky);
+  else spaceSky();
 
   // Post-processing — cinematic space feel
-  enableBloom(1.2, 0.4, 0.4); // Intense bloom for lasers/engines
+  enableBloom(1.1, 0.4, 0.8); // Bloom for lasers/engines, not the nebula
   if (typeof enableFXAA === 'function') enableFXAA();
   if (typeof enableVignette === 'function') enableVignette(1.2, 0.92);
 
@@ -212,6 +227,19 @@ function createGridFloor() {
   }
   finalizeInstances(gridInstanceA);
   finalizeInstances(gridInstanceB);
+  // Dark hex-plated deck tiles; the instance colour tints the shared texture.
+  setSurface(gridInstanceA, 'hex', {
+    color: 0x16284a,
+    roughness: 0.35,
+    metalness: 0.4,
+    instanced: true,
+  });
+  setSurface(gridInstanceB, 'hex', {
+    color: 0x1e3664,
+    roughness: 0.35,
+    metalness: 0.4,
+    instanced: true,
+  });
 }
 
 function createArwing() {
@@ -227,9 +255,15 @@ function createArwing() {
     roughness: 0.2,
   });
   setScale(p.meshes.body, 0.8, 0.5, 2.5);
+  setSurface(p.meshes.body, 'hull', {
+    color: C.shipBody,
+    metalness: 0.6,
+    roughness: 0.3,
+    scale: 1.5,
+  });
 
   // Cockpit canopy (Glass/Holographic)
-  p.meshes.cockpit = createSphere(0.5, C.shipCockpit, [px, py + 0.4, pz + 0.8], 12, {
+  p.meshes.cockpit = createSphere(0.5, C.shipCockpit, [px, py + 0.4, pz + 0.8], 32, {
     material: 'holographic',
     transparent: true,
     opacity: 0.8,
@@ -243,12 +277,14 @@ function createArwing() {
     metalness: 0.8,
   });
   setScale(p.meshes.wingL, 2.8, 0.1, 1.8);
+  setSurface(p.meshes.wingL, 'scratched', { color: C.shipWing, scale: 2 });
 
   p.meshes.wingR = createCube(1, C.shipWing, [px + 2.2, py - 0.1, pz - 0.3], {
     material: 'metallic',
     metalness: 0.8,
   });
   setScale(p.meshes.wingR, 2.8, 0.1, 1.8);
+  setSurface(p.meshes.wingR, 'scratched', { color: C.shipWing, scale: 2 });
 
   // Engine glow pods (Emissive)
   p.meshes.engineL = createCube(0.4, C.shipEngine, [px - 1.2, py - 0.15, pz - 2.0], {
@@ -1024,8 +1060,8 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  cls(rgba8(2, 4, 16, 255));
-  drawGradient(0, 0, 640, 360, rgba8(2, 6, 20, 255), rgba8(1, 2, 8, 255), 'v');
+  cls(rgba8(0, 0, 0, 0)); // transparent: the 3D nebula shows behind the title
+  drawGradient(0, 0, 640, 360, rgba8(2, 6, 20, 110), rgba8(1, 2, 8, 200), 'v');
 
   // Intense Nebula glow
   drawRadialGradient(320, 90, 280, rgba8(0, 100, 255, 50), rgba8(0, 0, 0, 0));
@@ -1083,8 +1119,6 @@ function drawStartScreen() {
   drawText('WASD / Arrows: Steer  ◆  Space: Fire', 320, 316, uiColors.secondary, 1);
   const alpha = Math.floor((Math.sin(gameTime * 6) * 0.5 + 0.5) * 255);
   drawText('◆ PRESS SPACE TO LAUNCH ◆', 320, 335, rgba8(0, 220, 255, alpha), 1);
-
-  drawScanlines(45, 3);
 }
 
 function drawGameOverScreen() {
@@ -1106,7 +1140,6 @@ function drawGameOverScreen() {
   drawText('WAVE REACHED: ' + game.wave, 320, 255, rgba8(160, 200, 255, 200), 1);
 
   drawAllButtons();
-  drawScanlines(40, 2);
 }
 
 function drawHUD() {

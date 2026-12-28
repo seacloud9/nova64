@@ -13,7 +13,11 @@ function block(path) {
   const a = s.indexOf('// BEGIN procedural-surfaces');
   const b = s.indexOf('// END procedural-surfaces');
   assert.ok(a >= 0 && b > a, `markers missing in ${path}`);
-  return s.slice(a, b).split('\n').map(l => l.trim()).join('\n');
+  return s
+    .slice(a, b)
+    .split('\n')
+    .map(l => l.trim())
+    .join('\n');
 }
 
 // Mean absolute RGB difference between two columns (or rows) of a map.
@@ -43,10 +47,12 @@ test('every preset produces full RGBA maps with real variation', () => {
       assert.equal(g[key].length, SIZE * SIZE * 4, `${name}.${key} size`);
     }
     const lum = new Set();
-    for (let i = 0; i < g.albedo.length; i += 4 * 7) lum.add(g.albedo[i] + g.albedo[i + 1] + g.albedo[i + 2]);
+    for (let i = 0; i < g.albedo.length; i += 4 * 7)
+      lum.add(g.albedo[i] + g.albedo[i + 1] + g.albedo[i + 2]);
     assert.ok(lum.size > 8, `${name} albedo is nearly flat`);
     // Tangent-space normals point out of the surface.
-    for (let i = 2; i < g.normal.length; i += 4) assert.ok(g.normal[i] >= 128, `${name} normal z < 0`);
+    for (let i = 2; i < g.normal.length; i += 4)
+      assert.ok(g.normal[i] >= 128, `${name} normal z < 0`);
   }
 });
 
@@ -85,7 +91,10 @@ test('describe resolves preset defaults, overrides and rgba8 BigInt colours', ()
   // rgba8(255, 0, 0, 255) packs 16 bits per channel.
   const red = (0xffffn << 48n) | 0xffffn;
   const g = surfaces.generate('plastic', { size: 16, color: red });
-  assert.ok(g.albedo[0] > 200 && g.albedo[1] < 40 && g.albedo[2] < 40, 'BigInt colour should tint red');
+  assert.ok(
+    g.albedo[0] > 200 && g.albedo[1] < 40 && g.albedo[2] < 40,
+    'BigInt colour should tint red'
+  );
 });
 
 test('glowing presets carry an emissive mask, unlit ones do not', () => {

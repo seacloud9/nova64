@@ -8375,7 +8375,13 @@
           const f = n.fbm(u, v, 8, 8, 4, 0.5);
           o.h = bevel * 0.8 + (fx - 0.5) * (id - 0.5) * 0.08 + f * 0.02;
           const tileK = 0.92 + (id - 0.5) * 0.1 + f * 0.05;
-          setMix(o, { r: p.c.r * tileK, g: p.c.g * tileK, b: p.c.b * tileK }, { r: 0.42, g: 0.4, b: 0.38 }, grout, 1);
+          setMix(
+            o,
+            { r: p.c.r * tileK, g: p.c.g * tileK, b: p.c.b * tileK },
+            { r: 0.42, g: 0.4, b: 0.38 },
+            grout,
+            1
+          );
           o.rough = mix(p.roughness + f * 0.08, 0.95, grout);
           o.metal = p.metalness;
         },
@@ -8448,8 +8454,10 @@
           // 45° grain stays periodic: u±v shift by whole cycles across a tile.
           const a = n.perlin((u + v) * 64, (u - v) * 2, 64, 2);
           const b = n.perlin((u - v) * 48 + 3, (u + v) * 3, 48, 3);
-          const s1 = (1 - smooth(0.0, 0.05, Math.abs(a))) * smooth(0.1, 0.5, n.fbm(u, v, 4, 4, 2, 0.5) + 0.3);
-          const s2 = (1 - smooth(0.0, 0.04, Math.abs(b))) * smooth(0.2, 0.6, n.fbm(u, v, 5, 5, 2, 0.5) + 0.3);
+          const s1 =
+            (1 - smooth(0.0, 0.05, Math.abs(a))) * smooth(0.1, 0.5, n.fbm(u, v, 4, 4, 2, 0.5) + 0.3);
+          const s2 =
+            (1 - smooth(0.0, 0.04, Math.abs(b))) * smooth(0.2, 0.6, n.fbm(u, v, 5, 5, 2, 0.5) + 0.3);
           const scratch = clamp01(s1 + s2);
           const smudge = n.fbm(u, v, 4, 4, 4, 0.5) * 0.5 + 0.5;
           o.h = 0.6 - scratch * 0.35;
@@ -8471,9 +8479,19 @@
           const grain = n.fbm(u, v, 48, 48, 3, 0.6);
           const dark = n.fbm(u, v, 8, 8, 3, 0.5) * 0.5 + 0.5;
           o.h = 0.5 + rust * (0.25 + grain * 0.25);
-          const rustCol = { r: mix(0.36, 0.56, dark), g: mix(0.17, 0.27, dark), b: mix(0.08, 0.12, dark) };
+          const rustCol = {
+            r: mix(0.36, 0.56, dark),
+            g: mix(0.17, 0.27, dark),
+            b: mix(0.08, 0.12, dark),
+          };
           const metalK = 0.85 + grain * 0.05;
-          setMix(o, { r: p.c.r * metalK, g: p.c.g * metalK, b: p.c.b * metalK }, rustCol, rust, 1 + grain * 0.15);
+          setMix(
+            o,
+            { r: p.c.r * metalK, g: p.c.g * metalK, b: p.c.b * metalK },
+            rustCol,
+            rust,
+            1 + grain * 0.15
+          );
           o.rough = mix(p.roughness, 0.92, rust);
           o.metal = mix(p.metalness, 0.05, rust);
         },
@@ -8546,7 +8564,10 @@
           const edge = 0.5 - Math.max(ex * 0.5 + ey * 0.866, ex);
           const ci = Math.round((x - gx) * 2);
           const cj = Math.round(((y - gy) / R) * 2);
-          const id = n.hash(((ci % (cols * 2)) + cols * 2) % (cols * 2), ((cj % (rows * 2)) + rows * 2) % (rows * 2));
+          const id = n.hash(
+            ((ci % (cols * 2)) + cols * 2) % (cols * 2),
+            ((cj % (rows * 2)) + rows * 2) % (rows * 2)
+          );
           const groove = 1 - smooth(0.02, 0.05, edge);
           const bevel = smooth(0.03, 0.12, edge);
           const f = n.fbm(u, v, 8, 8, 3, 0.5);
@@ -8594,7 +8615,13 @@
           }
           o.h = 0.4 + trace * 0.35 + f * 0.04;
           const copper = { r: 0.82, g: 0.64, b: 0.3 };
-          setMix(o, { r: p.c.r * (0.9 + f * 0.2), g: p.c.g * (0.9 + f * 0.2), b: p.c.b * (0.9 + f * 0.2) }, copper, trace, 1);
+          setMix(
+            o,
+            { r: p.c.r * (0.9 + f * 0.2), g: p.c.g * (0.9 + f * 0.2), b: p.c.b * (0.9 + f * 0.2) },
+            copper,
+            trace,
+            1
+          );
           o.rough = mix(p.roughness, 0.25, trace);
           o.metal = mix(p.metalness, 1, trace);
           o.e = trace;
@@ -8621,7 +8648,12 @@
           const across = horiz ? fy : fx;
           const along = horiz ? fx : fy;
           const tow = Math.sin(Math.PI * across);
-          const fibre = n.perlin(horiz ? u * 4 : u * 256, horiz ? v * 256 : v * 4, horiz ? 4 : 256, horiz ? 256 : 4);
+          const fibre = n.perlin(
+            horiz ? u * 4 : u * 256,
+            horiz ? v * 256 : v * 4,
+            horiz ? 4 : 256,
+            horiz ? 256 : 4
+          );
           o.h = tow * 0.6 + Math.sin(Math.PI * along) * 0.15;
           setRGB(o, p.c, 0.7 + tow * 0.5 + fibre * 0.15 + (horiz ? 0.12 : 0));
           o.rough = p.roughness + fibre * 0.1;
@@ -8844,7 +8876,10 @@
       const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
       return {
         preset: name,
-        color: typeof opts.color === 'number' || typeof opts.color === 'bigint' ? opts.color : preset.color,
+        color:
+          typeof opts.color === 'number' || typeof opts.color === 'bigint'
+            ? opts.color
+            : preset.color,
         roughness: clamp01(num(opts.roughness, preset.roughness ?? 0.6)),
         metalness: clamp01(num(opts.metalness, preset.metalness ?? 0)),
         bump: Math.max(0, num(opts.bump, preset.bump ?? 1)),
@@ -8866,7 +8901,8 @@
     //   emissive emission mask (white × strength) or null when the preset is unlit
     function generate(name, opts = {}) {
       const preset = PRESETS[name];
-      if (!preset) throw new Error(`unknown surface preset "${name}" (try: ${presetNames().join(', ')})`);
+      if (!preset)
+        throw new Error(`unknown surface preset "${name}" (try: ${presetNames().join(', ')})`);
       const d = describe(name, opts);
       const S = d.size;
       const noise = makeNoise(d.seed);

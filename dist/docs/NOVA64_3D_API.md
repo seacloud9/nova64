@@ -386,12 +386,12 @@ Bundled skies live in `public/assets/sky/hdr/` (see `CREDITS.md` there): dayligh
 **Tuning.** Photo HDRs are exposure-normalised: a night sky is about as bright on
 average as a noon sky. Set the mood with `intensity`:
 
-| Sky | `intensity` | Bloom threshold |
-| --- | --- | --- |
-| Daylight / overcast | 0.8–1 | 2.5–4 |
-| Sunset / dusk | 0.5–0.8 | 1.5–3 |
-| Night photo skies | 0.15–0.4 (`satara_night_no_lamps` 1–1.5) | 0.7–1.2 |
-| Generated nebulae | 0.8–1.2 | 0.8–1.4 |
+| Sky                 | `intensity`                              | Bloom threshold |
+| ------------------- | ---------------------------------------- | --------------- |
+| Daylight / overcast | 0.8–1                                    | 2.5–4           |
+| Sunset / dusk       | 0.5–0.8                                  | 1.5–3           |
+| Night photo skies   | 0.15–0.4 (`satara_night_no_lamps` 1–1.5) | 0.7–1.2         |
+| Generated nebulae   | 0.8–1.2                                  | 0.8–1.4         |
 
 Bloom runs on linear HDR values before tone mapping, so its threshold is in
 linear units. With a bright sky behind the scene, a threshold below 1 blooms the

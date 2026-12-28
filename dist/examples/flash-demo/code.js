@@ -13,9 +13,7 @@ const {
   drawScanlines,
   line,
   print,
-  printCentered,
   pset,
-  rect,
   rectfill,
   rgba8,
   screenHeight,
@@ -25,7 +23,16 @@ const {
 const { burstEmitter2D, clearEmitter2D, createEmitter2D, drawEmitter2D, updateEmitter2D } =
   nova64.fx;
 const { key, keyp } = nova64.input;
-const { addChild, createContainer, createGraphicsNode, createTextNode, drawStage } = nova64.ui;
+const {
+  addChild,
+  createContainer,
+  createGraphicsNode,
+  createTextNode,
+  drawStage,
+  clearButtons,
+  createButton,
+  updateAllButtons,
+} = nova64.ui;
 const { createTween, killAllTweens, updateTweens } = nova64.tween;
 const { color } = nova64.util;
 
@@ -73,6 +80,19 @@ function _cleanupScene() {
   }
 }
 
+function _header(name, note) {
+  print(name, 15, 13, 0x0a0e1c, 2); // shadow, for the bright scenes
+  print(name, 14, 12, 0xffffff, 2);
+  rectfill(12, 30, note.length * 6 + 6, 11, 0x141a30);
+  print(note, 14, 32, 0xb8c4e0);
+}
+
+function _step(dir) {
+  if (_navCD > 0 || _fadeDir !== 0) return;
+  _startFade((_si + dir + SCENES.length) % SCENES.length);
+  _navCD = 0.35;
+}
+
 function _launchScene(idx) {
   _cleanupScene();
   _si = idx;
@@ -89,6 +109,9 @@ export function init() {
   H = typeof screenHeight === 'function' ? screenHeight() : 360;
   CX = W >> 1;
   CY = H >> 1;
+  clearButtons();
+  createButton(0, H - 36, 110, 36, '', () => _step(-1));
+  createButton(W - 120, H - 36, 120, 36, '', () => _step(1));
   _si = 0;
   _st = { t: 0 };
   SCENES[0].init(_st);
@@ -99,16 +122,11 @@ export function update(dt) {
   _st.t += dt;
   _navCD = Math.max(0, _navCD - dt);
 
-  if (_navCD <= 0 && _fadeDir === 0) {
-    if (keyp('Space') || keyp('Enter') || keyp('ArrowRight')) {
-      _startFade((_si + 1) % SCENES.length);
-      _navCD = 0.35;
-    }
-    if (keyp('ArrowLeft')) {
-      _startFade((_si - 1 + SCENES.length) % SCENES.length);
-      _navCD = 0.35;
-    }
-  }
+  // Arrow keys belong to the platformer while it is on screen
+  const arrows = SCENES[_si].name !== 'PLATFORMER';
+  if (keyp('Space') || keyp('Enter') || (arrows && keyp('ArrowRight'))) _step(1);
+  else if (arrows && keyp('ArrowLeft')) _step(-1);
+  updateAllButtons();
 
   if (_fadeDir === 1) {
     _fade += dt * 700;
@@ -131,10 +149,14 @@ export function update(dt) {
 export function draw() {
   SCENES[_si].draw(_st);
 
-  // Bottom HUD strip
-  rectfill(0, H - 14, W, 14, rgba8(0, 0, 0, 200));
-  print(`${_si + 1}/${SCENES.length}  ${SCENES[_si].name}`, 4, H - 11, 0x667788);
-  print('◄ SPACE ►', W - 54, H - 11, 0x445566);
+  // Bottom strip: one dot per scene, and where to press
+  rectfill(0, H - 20, W, 20, 0x080a14);
+  SCENES.forEach((_, i) => {
+    const on = i === _si;
+    rectfill(CX - 60 + i * 12, H - 12, on ? 8 : 4, 4, on ? 0xffcc44 : 0x4a5678);
+  });
+  print('< PREVIOUS', 12, H - 14, 0xb8c4e0);
+  print('SPACE  NEXT >', W - 90, H - 14, 0xb8c4e0);
 
   // Fade cover
   if (_fade > 0) {
@@ -150,17 +172,17 @@ const _S1C = [0xff4466, 0xff8844, 0xffcc44, 0x44ff88, 0x44aaff, 0xaa44ff];
 
 function s1_init(s) {
   s.balls = _S1C.map((color, i) => {
-    const r = 11 + (i % 3) * 3;
+    const r = 24 + (i % 3) * 5;
     const tw = createTween({
-      from: -r * 2,
-      to: H - r * 2 - 12,
-      duration: 0.52 + i * 0.07,
+      from: 60 - r,
+      to: H - r * 2 - 44,
+      duration: 1 + i * 0.07,
       ease: 'easeOutBounce',
       loop: 'pingpong',
     });
     tw.pause();
     _trackTimeout(setTimeout(() => tw.play(), i * 115));
-    return { x: 28 + (i / 5) * (W - 56), r, color, tw };
+    return { x: 60 + (i / 5) * (W - 120), r, color, tw };
   });
 }
 
@@ -169,29 +191,28 @@ function s1_update(s, dt) {
 }
 
 function s1_draw(s) {
-  cls(0x0a0a1a);
-  rectfill(0, H - 12, W, 12, 0x1e2f40);
-  line(0, H - 12, W, H - 12, 0x3a5060);
+  cls(0x17142e);
+  rectfill(0, H - 44, W, 44, 0x2a2450);
+  line(0, H - 44, W, H - 44, 0x5a4c94);
 
   for (const b of s.balls) {
     const y = b.tw.value ?? -b.r * 2;
     const cy = (y + b.r) | 0;
-    const yNorm = Math.max(0, Math.min(1, (y + b.r * 2) / (H - 12)));
+    const yNorm = Math.max(0, Math.min(1, (y + b.r * 2) / (H - 44)));
 
     // Shadow on ground
     const sw = Math.max(2, (b.r * 2 * (0.2 + 0.8 * yNorm)) | 0);
-    circle(b.x | 0, H - 7, sw >> 1, rgba8(0, 10, 20, 160), true);
+    rectfill(b.x - (sw >> 1), H - 40, sw, 3, 0x15112a);
 
     // Ball body
     circle(b.x | 0, cy, b.r, b.color, true);
 
     // Specular highlight
     const sr = Math.max(1, (b.r / 3) | 0);
-    circle((b.x - b.r * 0.35) | 0, (cy - b.r * 0.32) | 0, sr, rgba8(255, 255, 255, 200), true);
+    circle((b.x - b.r * 0.35) | 0, (cy - b.r * 0.32) | 0, sr, rgba8(255, 255, 255, 255), true);
   }
 
-  print('TWEEN BOUNCE', 4, 4, 0x888888);
-  print('hype-style createTween  easeOutBounce  pingpong', 4, 12, 0x445566);
+  _header('TWEEN BOUNCE', 'hype-style createTween  easeOutBounce  pingpong');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -213,7 +234,7 @@ function s2_init(s) {
 
 function _s2_launch(s) {
   const x = 30 + Math.random() * (W - 60);
-  const y = 18 + Math.random() * (H * 0.52);
+  const y = 60 + Math.random() * (H * 0.35);
   const tint = _S2C[s.launched % _S2C.length];
   s.launched++;
   const em = createEmitter2D({
@@ -221,17 +242,18 @@ function _s2_launch(s) {
     y,
     tint,
     blendMode: 'lighter',
-    maxParticles: 90,
+    maxParticles: 170,
     emitRate: 0,
-    speed: [12, 80],
+    speed: [30, 190],
+    friction: 0.6,
     angle: [-Math.PI, Math.PI],
-    life: [0.5, 1.4],
-    scale: [0.5, 2.5],
+    life: [0.7, 1.9],
+    scale: [0.4, 1.1],
     fadeOut: true,
     scaleDown: true,
     gravity: 32,
   });
-  burstEmitter2D(em, 75);
+  burstEmitter2D(em, 160);
   s.emitters.push(em); // raw — for _cleanupScene
   s._fw.push({ em, life: 2.8 }); // wrapper — for lifetime tracking
 }
@@ -262,13 +284,16 @@ function s2_draw(s) {
   }
   // City silhouette
   for (let bx = 0; bx < W; bx += 18) {
-    const bh = 15 + ((bx * 13) % 28);
-    rectfill(bx, H - 30 - bh, 14, bh, 0x0c0c1c);
+    const bh = 24 + ((bx * bx * 13 + bx * 5) % 61);
+    rectfill(bx, H - 30 - bh, 15, bh, 0x15152c);
+    for (let k = 0; k < bh / 8 - 1; k++) {
+      if ((bx * 7 + k * 5) % 11 < 4)
+        rectfill(bx + 3 + ((k * 5) % 8), H - 26 - bh + k * 8, 3, 3, 0xffd98a);
+    }
   }
-  rectfill(0, H - 30, W, 30, 0x090916);
+  rectfill(0, H - 30, W, 30, 0x0d0d1c);
   for (const fw of s._fw) drawEmitter2D(fw.em);
-  print('FIREWORKS', 4, 4, 0x888888);
-  print('createEmitter2D  burstEmitter2D  BM.ADD', 4, 12, 0x445566);
+  _header('FIREWORKS', 'createEmitter2D  burstEmitter2D  BM.ADD');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -334,8 +359,7 @@ function s3_draw(s) {
     ctx.fill();
   });
 
-  print('AURORA', 4, 4, 0xffffff);
-  print('withBlend(screen)  animated gradient bands', 4, 12, 0x334455);
+  _header('AURORA', 'withBlend(screen)  animated gradient bands');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -349,7 +373,7 @@ const _S4L = [
   { text: '> CALIBRATING PIXEL CLOCK...', col: 0xaaddff },
   { text: '', col: 0 },
   { text: 'ALL SYSTEMS NOMINAL.', col: 0xffcc44 },
-  { text: 'INSERT CART OR PRESS SPACE →', col: 0xffffff },
+  { text: 'INSERT CART OR PRESS SPACE', col: 0xffffff },
 ];
 
 function s4_init(s) {
@@ -388,16 +412,14 @@ function s4_update(s, dt) {
 }
 
 function s4_draw(s) {
-  cls(0x030608);
-  drawScanlines(55, 2);
-  rect(3, 3, W - 6, H - 6, 0x1a4a1a);
-  rectfill(6, 6, W - 12, 13, 0x0d2a0d);
-  print('▒▒ NOVA64 TERMINAL ▒▒', 10, 9, 0x44aa44);
-
+  for (let y = 0; y < H; y += 3) {
+    rectfill(0, y, W, 2, 0x06160d);
+    rectfill(0, y + 2, W, 1, 0x030a06);
+  }
   for (let i = 0; i < _S4L.length; i++) {
     const ln = _S4L[i];
     if (!ln.text) continue;
-    print(s.shown[i], 14, 26 + i * 15, ln.col);
+    print(s.shown[i], 40, 86 + i * 30, ln.col, 2);
   }
 
   // Blinking cursor
@@ -410,13 +432,12 @@ function s4_draw(s) {
       }
     }
     if (lastI >= 0) {
-      const cx = 14 + s.shown[lastI].length * 6;
-      const cy = 26 + lastI * 15 - 1;
-      rectfill(cx, cy, 5, 9, 0x44ff88);
+      const cx = 40 + s.shown[lastI].length * 12;
+      const cy = 86 + lastI * 30 - 1;
+      rectfill(cx, cy, 10, 16, 0x44ff88);
     }
   }
-  print('TYPEWRITER', 4, 4, 0x224422);
-  print('hype-style createTween  onUpdate  drawScanlines', 4, 12, 0x1a3a1a);
+  _header('TYPEWRITER', 'hype-style createTween with onUpdate');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -433,12 +454,9 @@ function s5_init(s) {
     const node = createGraphicsNode((ctx, n) => {
       if (n.alpha <= 0.02 || n.scaleX <= 0.02) return;
       ctx.save();
-      ctx.globalAlpha = n.alpha;
-      ctx.translate(n.x, n.y);
-      ctx.scale(n.scaleX, n.scaleY);
       ctx.shadowColor = `#${col.toString(16).padStart(6, '0')}`;
       ctx.shadowBlur = 18;
-      ctx.font = 'bold 36px monospace';
+      ctx.font = '900 84px sans-serif';
       ctx.fillStyle = `#${col.toString(16).padStart(6, '0')}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -449,7 +467,7 @@ function s5_init(s) {
       ctx.strokeText(ch, 0, 0);
       ctx.restore();
     });
-    node.x = W / 2 - _S5L.length * 22 + i * 44;
+    node.x = W / 2 - _S5L.length * 40 + 40 + i * 80;
     node.y = CY - 8;
     node.alpha = 0;
     node.scaleX = 0.1;
@@ -481,17 +499,15 @@ function s5_update(s, dt) {
 }
 
 function s5_draw(s) {
-  cls(0x08080f);
-  for (let i = 0; i < 60; i++) pset((i * 137 + 3) % W, (i * 91 + 7) % H, 0x14143a);
+  for (let y = 0; y < H; y += 6) {
+    const v = 1 - Math.abs(y - CY) / CY;
+    rectfill(0, y, W, 6, ((10 + v * 24) << 16) | ((9 + v * 10) << 8) | (22 + v * 46));
+  }
+  for (let i = 0; i < 60; i++) pset((i * 137 + 3) % W, (i * 91 + 7) % H, 0x8a86c8);
   drawStage(s.root);
-  printCentered(
-    'ULTIMATE 3D FANTASY CONSOLE',
-    CX,
-    CY + 28,
-    rgba8(200, 200, 220, Math.floor(s.tag.alpha * 180))
-  );
-  print('LOGO REVEAL', 4, 4, 0x333355);
-  print('Stage graphicsNode + tweenTo easeOutElastic  stagger', 4, 12, 0x22223a);
+  const v = Math.max(0, Math.min(230, s.tag.alpha * 230)) | 0;
+  if (v > 60) print('ULTIMATE 3D FANTASY CONSOLE', CX - 162, CY + 56, (v << 16) | (v << 8) | v, 2);
+  _header('LOGO REVEAL', 'Stage graphicsNode + tweenTo easeOutElastic  stagger');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -499,10 +515,10 @@ function s5_draw(s) {
 // Stage graphicsNode with tweenTo on _flip (-1→1) driving render width
 // ══════════════════════════════════════════════════════════════════════════════
 const _S6S = ['♠', '♥', '♦', '♣'];
-const _S6SC = [0xffffff, 0xff4444, 0xff4444, 0xffffff];
+const _S6SC = [0x1a2036, 0xd8263c, 0xd8263c, 0x1a2036];
 const _S6V = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const _CW = 40,
-  _CH = 58;
+const _CW = 66,
+  _CH = 94;
 
 function _s6Card(val, suit, sc, cx, cy) {
   const node = createGraphicsNode((ctx, n) => {
@@ -511,26 +527,30 @@ function _s6Card(val, suit, sc, cx, cy) {
     if (aw < 0.5) return;
 
     ctx.save();
-    ctx.translate(n.x, n.y);
     ctx.shadowColor = 'rgba(0,0,0,0.35)';
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 3;
 
-    ctx.fillStyle = flip >= 0 ? '#fffef0' : '#1a3a7a';
-    ctx.strokeStyle = '#888';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = flip >= 0 ? '#fffdf2' : '#223f9a';
     ctx.beginPath();
-    ctx.rect(-aw / 2, -_CH / 2, aw, _CH);
+    ctx.roundRect(-aw / 2, -_CH / 2, aw, _CH, 6);
     ctx.fill();
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
 
-    if (flip >= 0 && aw > _CW * 0.35) {
-      ctx.font = `bold ${Math.floor(10 * Math.abs(flip))}px monospace`;
+    // Print narrows with the card as it turns
+    ctx.scale(aw / _CW, 1);
+    if (flip >= 0) {
       ctx.fillStyle = `#${sc.toString(16).padStart(6, '0')}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(val + suit, 0, 0);
+      ctx.font = '40px serif';
+      ctx.fillText(suit, 0, 6);
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText(val, -_CW / 2 + 14, -_CH / 2 + 15);
+    } else {
+      ctx.strokeStyle = '#f4d58a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-_CW / 2 + 6, -_CH / 2 + 6, _CW - 12, _CH - 12);
     }
     ctx.restore();
   });
@@ -545,7 +565,7 @@ function s6_init(s) {
   const cols = 7,
     rows = 2;
   const sx = CX - ((cols - 1) * (_CW + 8)) / 2;
-  const sy = CY - ((rows - 1) * (_CH + 12)) / 2;
+  const sy = CY + 14 - ((rows - 1) * (_CH + 12)) / 2;
   let idx = 0;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++, idx++) {
@@ -571,11 +591,12 @@ function s6_update(s, dt) {
 }
 
 function s6_draw(s) {
-  cls(0x2a5530);
-  for (let y2 = 0; y2 < H; y2 += 20) line(0, y2, W, y2, 0x264c2b);
+  for (let y = 0; y < H; y += 6) {
+    const k = 1 - (Math.abs(y - CY) / CY) * 0.45;
+    rectfill(0, y, W, 6, ((18 * k) << 16) | ((104 * k) << 8) | (74 * k));
+  }
   drawStage(s.root);
-  print('CARD FLIP', 4, 4, 0x88aa88);
-  print('Stage graphicsNode + tweenTo easeInOutBack', 4, 12, 0x4a7a50);
+  _header('CARD FLIP', 'Stage graphicsNode + tweenTo easeInOutBack');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -583,7 +604,8 @@ function s6_draw(s) {
 // createEmitter2D following mouse, spark bursts on fast movement
 // ══════════════════════════════════════════════════════════════════════════════
 let _s7MX = 0,
-  _s7MY = 0;
+  _s7MY = 0,
+  _s7Moved = false;
 const _S7TC = [0xff4466, 0x44aaff, 0xaa44ff, 0x44ff88, 0xffcc44];
 
 function _s7BindMouse() {
@@ -591,6 +613,7 @@ function _s7BindMouse() {
   if (!canvas || canvas._s7) return;
   canvas._s7 = true;
   const toLocal = e => {
+    _s7Moved = true;
     const r = canvas.getBoundingClientRect();
     _s7MX = (e.clientX - r.left) * (W / canvas.clientWidth);
     _s7MY = (e.clientY - r.top) * (H / canvas.clientHeight);
@@ -670,9 +693,11 @@ function s7_update(s, dt) {
   updateEmitter2D(s.spark, dt);
 
   // Auto-orbit when idle
-  if (spd < 3) {
-    _s7MX = CX + Math.cos(s.t * 1.1) * 85;
-    _s7MY = CY + Math.sin(s.t * 0.9) * 52;
+  s.idle = _s7Moved ? 0 : (s.idle ?? 9) + dt;
+  _s7Moved = false;
+  if (s.idle > 1.5) {
+    _s7MX = CX + Math.cos(s.t * 1.1) * 190;
+    _s7MY = CY + Math.sin(s.t * 2.2) * 90;
   }
 }
 
@@ -682,13 +707,7 @@ function s7_draw(s) {
   for (let y2 = 0; y2 < H; y2 += 40) line(0, y2, W, y2, 0x0c1222);
   drawEmitter2D(s.trail);
   drawEmitter2D(s.spark);
-  const mx = _s7MX | 0,
-    my = _s7MY | 0;
-  line(mx - 8, my, mx + 8, my, rgba8(255, 255, 255, 80));
-  line(mx, my - 8, mx, my + 8, rgba8(255, 255, 255, 80));
-  print('PARTICLE TRAIL', 4, 4, 0x888888);
-  print('createEmitter2D  BM.ADD  mouse follow', 4, 12, 0x445566);
-  print('Move your mouse!', CX - 48, CY + 65, 0x445566);
+  _header('PARTICLE TRAIL', 'Move the mouse or drag a finger');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -783,16 +802,22 @@ function s8_update(s, dt) {
 }
 
 function s8_draw(s) {
-  cls(0x87ceeb);
+  // The map is 240 px tall: stand it on the bottom strip and fill in the sky
+  const oy = H - 20 - _MR * _TH;
+  for (let y = 0; y < H; y += 6) {
+    const t = y / H;
+    rectfill(0, y, W, 6, ((90 + t * 150) << 16) | ((165 + t * 55) << 8) | (235 - t * 25));
+  }
+  circle(520, 84, 26, 0xfff6d0, true);
 
   // Parallax mountains
   for (let mx = 0; mx < _MC * _TW + 40; mx += 60) {
     const px = (mx - s.camX * 0.3) | 0;
     if (px < -70 || px > W + 10) continue;
     for (let i = 0; i < 60; i++) {
-      const mh = 36 + ((mx * 7) % 24);
+      const mh = 90 + ((mx * 7) % 60);
       const fh = (mh * Math.max(0, 1 - Math.abs(i - 30) / 30)) | 0;
-      if (fh > 0) rectfill(px + i, H - _MR * _TH - fh, 1, fh, 0x8aabb8);
+      if (fh > 0) rectfill(px + i, H - 20 - fh, 1, fh, mx % 120 ? 0x86a6c4 : 0x9ab8d0);
     }
   }
 
@@ -802,7 +827,7 @@ function s8_draw(s) {
     for (let tx = 0; tx < _MC; tx++) {
       if (!s.map[ty][tx]) continue;
       const wx = tx * _TW - cx,
-        wy = ty * _TH;
+        wy = ty * _TH + oy;
       if (wx < -_TW || wx > W) continue;
       rectfill(wx, wy, _TW, _TH, 0x5a8a3a);
       rectfill(wx, wy, _TW, 4, 0x78c850);
@@ -812,25 +837,24 @@ function s8_draw(s) {
 
   // Player
   const ppx = (s.px - cx) | 0,
-    ppy = s.py | 0;
+    ppy = (s.py + oy) | 0;
   rectfill(ppx, ppy, 10, 16, 0xff8844);
   rectfill(ppx + 2, ppy + 2, 4, 4, 0xffd0a0);
   pset(ppx + 3, ppy + 4, 0x000000);
 
   // Goal flag
   const gx = _MC * _TW - 30 - cx;
-  line(gx, _MR * _TH - _TH, gx, _MR * _TH - _TH - 28, 0xeeeeff);
-  rectfill(gx + 1, _MR * _TH - _TH - 28, 14, 10, 0xff4444);
+  line(gx, oy + _MR * _TH - _TH, gx, oy + _MR * _TH - _TH - 28, 0xeeeeff);
+  rectfill(gx + 1, oy + _MR * _TH - _TH - 28, 14, 10, 0xff4444);
 
-  print('PLATFORMER', 4, 4, 0x223344);
-  print('arrows/WASD  W/Up=jump  (Space=next scene)', 4, 12, 0x4a6a44);
+  _header('PLATFORMER', 'Arrows or WASD to run, UP or W to jump');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // S9 — STAGE MENU
 // createTextNode + tweenTo slide-in + animated selection cursor
 // ══════════════════════════════════════════════════════════════════════════════
-const _S9I = ['▶  START GAME', '⚙  OPTIONS', '🏆  SCORES', 'ℹ  ABOUT'];
+const _S9I = ['Start game', 'Options', 'Scores', 'About'];
 const _S9CN = [0xffffff, 0xaaddff, 0xaaddff, 0xaaddff];
 const _S9CH = [0xffcc44, 0x44ffaa, 0xff88cc, 0x88aaff];
 
@@ -840,31 +864,32 @@ function s9_init(s) {
   s.selCD = 0;
 
   // Cursor highlight bar
-  s.cursor = createGraphicsNode((ctx, n) => {
+  s.cursor = createGraphicsNode(ctx => {
     ctx.save();
-    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = '#26406e';
+    ctx.fillRect(0, 0, 300, 36);
     ctx.fillStyle = '#ffcc44';
-    ctx.fillRect(n.x, n.y, W - 54, 24);
+    ctx.fillRect(0, 0, 5, 36);
     ctx.restore();
   });
   s.cursor.x = 44;
-  s.cursor.y = 70 + s.sel * 32 - 3;
+  s.cursor.y = 134 + s.sel * 44 - 8;
   addChild(s.root, s.cursor);
 
   // Menu items
   s.items = _S9I.map((text, i) => {
     const node = createTextNode(text, {
-      font: 'bold 13px monospace',
+      font: 'bold 20px sans-serif',
       fill: `#${_S9CN[i].toString(16).padStart(6, '0')}`,
       align: 'left',
     });
     node.x = -W;
-    node.y = 70 + i * 32;
+    node.y = 134 + i * 44;
     addChild(s.root, node);
     _trackTimeout(
       setTimeout(
         () => {
-          node.tweenTo({ x: 48 }, 0.5, { ease: 'easeOutBack' });
+          node.tweenTo({ x: 68 }, 0.5, { ease: 'easeOutBack' });
         },
         280 + i * 85
       )
@@ -880,7 +905,7 @@ function s9_update(s, dt) {
   if ((up || down) && s.selCD <= 0) {
     s.selCD = 0.16;
     s.sel = (s.sel + (up ? -1 : 1) + _S9I.length) % _S9I.length;
-    s.cursor.tweenTo({ y: 70 + s.sel * 32 - 3 }, 0.18, { ease: 'easeOutCubic' });
+    s.cursor.tweenTo({ y: 134 + s.sel * 44 - 8 }, 0.18, { ease: 'easeOutCubic' });
   }
   s.items.forEach((nd, i) => {
     const col = i === s.sel ? _S9CH[i] : _S9CN[i];
@@ -891,21 +916,16 @@ function s9_update(s, dt) {
 function s9_draw(s) {
   cls(0x0d1a2e);
   for (let i = 0; i < 18; i++) pset(((_gT * 12 + i * 137) | 0) % W, (i * 83) % H, 0x1a2a3a);
-  rectfill(0, 0, W, 42, rgba8(0, 0, 0, 110));
-  printCentered('NOVA  64', CX, 12, 0xffcc44);
-  printCentered('ULTIMATE 3D FANTASY CONSOLE', CX, 27, 0x445566);
+  print('NOVA 64', 44, 78, 0xffcc44, 4);
   drawStage(s.root);
-  rectfill(0, H - 20, W, 20, rgba8(0, 0, 0, 150));
-  printCentered('[↑↓] Navigate   [SPACE] Next Scene', CX, H - 12, 0x334455);
-  print('STAGE MENU', 4, 4, 0x223344);
-  print('createTextNode + tweenTo slide-in + cursor', 4, 12, 0x1a2a3a);
+  _header('STAGE MENU', 'Text nodes slide in; UP and DOWN move the cursor');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // S10 — ANALOGUE CLOCK
 // Pure framebuffer drawing; hands driven by real system time
 // ══════════════════════════════════════════════════════════════════════════════
-const _CR = 82;
+const _CR = 118;
 
 function s10_init(s) {
   const now = new Date();
@@ -921,7 +941,9 @@ function s10_draw(s) {
   const sec = tot % 60;
   const min = (tot / 60) % 60;
   const hr = (tot / 3600) % 12;
-  cls(0x1a1a2e);
+  cls(0x1a1a34);
+  circle(CX, CY, _CR + 12, 0xd8a45c, true);
+  circle(CX, CY, _CR + 6, 0x10182c, true);
 
   // Tick marks
   for (let d = 0; d < 360; d += 6) {
@@ -936,8 +958,6 @@ function s10_draw(s) {
       major ? 0xffffff : 0x445566
     );
   }
-  circle(CX, CY, _CR, 0x334455, false);
-  circle(CX, CY, _CR - 5, 0x223344, false);
 
   // Hand drawing helper
   function hand(angle, len, thick, col) {
@@ -964,10 +984,9 @@ function s10_draw(s) {
   const hh = String(Math.floor(hr)).padStart(2, '0');
   const mm = String(Math.floor(min)).padStart(2, '0');
   const ss = String(Math.floor(sec)).padStart(2, '0');
-  printCentered(`${hh}:${mm}:${ss}`, CX, CY + _CR + 14, 0xaaddff);
+  print(`${hh}:${mm}:${ss}`, 14, 300, 0xaaddff, 3);
 
-  print('CLOCK', 4, 4, 0x445566);
-  print('analogue hands  smooth interpolation  real time', 4, 12, 0x2a3a4a);
+  _header('CLOCK', 'Smooth hands driven by the real time');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════

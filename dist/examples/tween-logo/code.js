@@ -2,8 +2,8 @@
 // Shows: createTween (nova-style on stage nodes), easeInOutBack stagger,
 //        easeOutElastic, chain tweens with onComplete, screen flash
 
-const { cls, line, print, printCentered, pset, rectfill, screenHeight, screenWidth } = nova64.draw;
-const { Screen, addChild, createContainer, createGraphicsNode, drawStage, grid } = nova64.ui;
+const { print, rectfill, screenHeight, screenWidth } = nova64.draw;
+const { addChild, createContainer, createGraphicsNode, drawStage } = nova64.ui;
 const { createTween, updateTweens } = nova64.tween;
 
 let W = 640,
@@ -12,6 +12,7 @@ let W = 640,
 const LETTERS = ['N', 'O', 'V', 'A', '6', '4'];
 const LETTER_COLORS = [0xff4466, 0xff8844, 0xffcc44, 0x44ff88, 0x44aaff, 0xaa44ff];
 
+const STEP = 88; // space between letters
 let nodes = [];
 let flashAlpha = 0;
 let root;
@@ -23,21 +24,18 @@ export function init() {
   W = typeof screenWidth === 'function' ? screenWidth() : 640;
   H = typeof screenHeight === 'function' ? screenHeight() : 360;
   root = createContainer();
+  nodes = [];
 
-  const totalW = LETTERS.length * 44;
-  const startX = (W - totalW) / 2 + 20;
+  const totalW = LETTERS.length * STEP;
+  const startX = (W - totalW) / 2 + STEP / 2;
 
   LETTERS.forEach((ch, i) => {
-    const node = createGraphicsNode((ctx, n) => {
+    const node = createGraphicsNode(ctx => {
       ctx.save();
-      ctx.globalAlpha = n.alpha;
-      ctx.translate(n.x, n.y);
-      ctx.scale(n.scaleX, n.scaleY);
-
       // Glow
       ctx.shadowColor = `#${LETTER_COLORS[i].toString(16).padStart(6, '0')}`;
-      ctx.shadowBlur = 18;
-      ctx.font = 'bold 38px monospace';
+      ctx.shadowBlur = 30;
+      ctx.font = '900 96px sans-serif';
       ctx.fillStyle = `#${LETTER_COLORS[i].toString(16).padStart(6, '0')}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -46,13 +44,13 @@ export function init() {
       // Outline
       ctx.shadowBlur = 0;
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
       ctx.strokeText(ch, 0, 0);
       ctx.restore();
     });
 
-    node.x = startX + i * 44;
-    node.y = H / 2 - 20;
+    node.x = startX + i * STEP;
+    node.y = H / 2 - 24;
     node.alpha = 0;
     node.scaleX = 0.1;
     node.scaleY = 0.1;
@@ -100,15 +98,15 @@ export function update(dt) {
     setTimeout(
       () => {
         nodes.forEach((node, i) => {
-          const totalW = nodes.length * 44;
-          const startX = (W - totalW) / 2 + 20;
-          node.x = startX + i * 44;
+          const totalW = nodes.length * STEP;
+          const startX = (W - totalW) / 2 + STEP / 2;
+          node.x = startX + i * STEP;
           node.y = H / 2 + 80;
           node.alpha = 0;
           node.scaleX = 0.1;
           node.scaleY = 0.1;
           setTimeout(() => {
-            createTween(node, { alpha: 1, y: H / 2 - 20, scaleX: 1, scaleY: 1 }, 0.6, {
+            createTween(node, { alpha: 1, y: H / 2 - 24, scaleX: 1, scaleY: 1 }, 0.6, {
               ease: 'easeOutElastic',
             });
           }, i * 100);
@@ -120,37 +118,42 @@ export function update(dt) {
 }
 
 export function draw() {
-  cls(0x08080f);
-
-  // Starfield
-  for (let i = 0; i < 60; i++) {
-    const sx = (i * 137 + 7) % W;
-    const sy = (i * 91 + 3) % H;
-    const b = 0.4 + 0.6 * Math.abs(Math.sin(time * 1.8 + i * 0.7));
-    const c = Math.floor(b * 200);
-    pset(sx, sy, (c << 16) | (c << 8) | c);
+  // Flash: the backdrop itself brightens, so the letters stay readable
+  const glow = Math.round(flashAlpha * 120);
+  for (let y = 0; y < H; y += 6) {
+    const d = Math.abs(y - H / 2) / (H / 2);
+    const v = 1 - d * d;
+    rectfill(
+      0,
+      y,
+      W,
+      6,
+      ((8 + v * 22 + glow) << 16) | ((8 + v * 10 + glow) << 8) | (20 + v * 44 + glow)
+    );
   }
 
-  // Subtle grid lines
-  for (let x = 0; x < W; x += 32) line(x, 0, x, H, 0x111122);
-  for (let y = 0; y < H; y += 32) line(0, y, W, y, 0x111122);
+  // Drifting stars
+  for (let i = 0; i < 90; i++) {
+    const sx = (i * 137 + time * (4 + (i % 5) * 4)) % W;
+    const sy = (i * 91 + 3) % H;
+    const c = Math.floor((0.4 + 0.6 * Math.abs(Math.sin(time * 1.8 + i * 0.7))) * 220);
+    const size = i % 9 === 0 ? 2 : 1;
+    rectfill(sx, sy, size, size, (c << 16) | (c << 8) | Math.min(255, c + 30));
+  }
+
+  // The stripes under the logo spread out as the last letter lands
+  const reveal = Math.max(0, Math.min(1, nodes[nodes.length - 1]?.alpha ?? 0));
+  LETTER_COLORS.forEach((c, i) => {
+    const w = reveal * (420 - i * 36);
+    rectfill((W - w) / 2, H / 2 + 44 + i * 4, w, 2, c);
+  });
 
   drawStage(root);
 
-  // Screen flash
-  if (flashAlpha > 0) {
-    const a = Math.floor(flashAlpha * 255);
-    rectfill(0, 0, W, H, (a << 24) | 0xffffff);
+  if (reveal > 0.5) {
+    const v = Math.floor((reveal - 0.5) * 2 * 235);
+    const tag = 'ULTIMATE 3D FANTASY CONSOLE';
+    print(tag, (W - tag.length * 12) / 2, H / 2 + 82, (v << 16) | (v << 8) | v, 2);
   }
-
-  // Tagline — fades in after reveal
-  const tAlpha = nodes[nodes.length - 1]?.alpha ?? 0;
-  if (tAlpha > 0.5) {
-    const ta = Math.floor((tAlpha - 0.5) * 2 * 200);
-    const col = (ta << 16) | (ta << 8) | ta;
-    printCentered('ULTIMATE  3D  FANTASY  CONSOLE', H / 2 + 20, col);
-  }
-
-  print('TWEEN LOGO', 4, 4, 0xffffff);
-  print('Nova-style createTween • easeOutElastic • stagger', 4, H - 12, 0x778899);
+  print('Tweened letters: easeOutElastic in, easeInBack out', 16, H - 20, 0x8c98c0);
 }

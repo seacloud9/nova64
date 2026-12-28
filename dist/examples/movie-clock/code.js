@@ -1,16 +1,16 @@
 // movie-clock — analogue clock animated with createMovieClip
 // Shows: createMovieClip, gotoAndStop, drawGraphicsNode, print, clean 60fps draw
 
-const { circle, cls, line, print, printCentered, screenHeight, screenWidth } = nova64.draw;
+const { line, print, screenHeight, screenWidth, rect } = nova64.draw;
 const { createMovieClip, gotoAndStop } = nova64.ui;
-const { color, ellipse } = nova64.util;
+const { color } = nova64.util;
 const { ellipsefill } = nova64.util;
 
 let W = 640,
   H = 360;
 let CX = W / 2,
   CY = H / 2;
-const RADIUS = 120;
+const RADIUS = 136;
 
 let time = 0; // accumulated real seconds (used as wall-clock starting from now)
 
@@ -20,21 +20,23 @@ let secondClip;
 let minuteClip;
 let hourClip;
 
-// Helper: draw a clock hand from center at angle θ, length l, color c
-function _hand(angle, length, color) {
-  const cos = Math.cos(angle - Math.PI / 2);
-  const sin = Math.sin(angle - Math.PI / 2);
-  line(CX - cos * 10, CY - sin * 10, CX + cos * length, CY + sin * length, color);
+// A clock hand: a tapered blade from just behind the centre out to `length`.
+function _hand(angle, length, width, color) {
+  const dx = Math.sin(angle);
+  const dy = -Math.cos(angle);
+  for (let o = -width; o <= width; o += 0.5) {
+    line(
+      Math.round(CX - dx * 16 - dy * o),
+      Math.round(CY - dy * 16 + dx * o),
+      Math.round(CX + dx * length - dy * o * 0.35),
+      Math.round(CY + dy * length + dx * o * 0.35),
+      color
+    );
+  }
 }
 
-function _makeDialFrames(count, drawFn) {
-  // Build frames as draw functions (pass a canvas-drawing fn per frame)
-  const frames = [];
-  for (let i = 0; i < count; i++) {
-    // Frames are functions — each frame we'll call the draw function with index
-    frames.push(() => drawFn(i));
-  }
-  return frames;
+function _disc(r, color) {
+  ellipsefill(CX, CY, r, r, color);
 }
 
 export function init() {
@@ -88,60 +90,78 @@ export function update(dt) {
 }
 
 export function draw() {
-  cls(0x1a1a2e);
+  // Evening gradient behind the clock
+  for (let y = 0; y < H; y += 4) {
+    const t = y / H;
+    const r = Math.round(14 + t * 34);
+    const g = Math.round(18 + t * 16);
+    const b = Math.round(44 + t * 34);
+    rect(0, y, W, 4, (r << 16) | (g << 8) | b, true);
+  }
 
-  // Outer ring
-  for (let d = 0; d < 360; d += 6) {
-    const a = (d * Math.PI) / 180;
-    const isMajor = d % 30 === 0;
-    const r1 = RADIUS - (isMajor ? 14 : 7);
-    const r2 = RADIUS;
-    const col = isMajor ? 0xffffff : 0x445566;
-    line(
-      CX + Math.cos(a) * r1,
-      CY + Math.sin(a) * r1,
-      CX + Math.cos(a) * r2,
-      CY + Math.sin(a) * r2,
-      col
+  // Brass rim, then the face
+  for (let i = 0; i < 12; i++) {
+    const shine = 1 - Math.abs(i - 4) / 9;
+    const c = v => Math.round(v * (0.35 + shine * 0.65));
+    _disc(RADIUS + 20 - i, (c(236) << 16) | (c(180) << 8) | c(96));
+  }
+  _disc(RADIUS + 8, 0x0c1220);
+  _disc(RADIUS + 4, 0x18233c);
+  _disc(RADIUS * 0.62, 0x1d2a48);
+
+  // Seconds sweep around the edge as a lit arc of ticks
+  const smoothSec = time % 60;
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    const isMajor = i % 5 === 0;
+    const lit = i <= smoothSec;
+    const r1 = RADIUS - (isMajor ? 12 : 6);
+    const col = isMajor ? 0xfff2d8 : lit ? 0xff8a5c : 0x4a5c84;
+    for (const o of isMajor ? [-0.012, 0, 0.012] : [0]) {
+      line(
+        Math.round(CX + Math.sin(a + o) * r1),
+        Math.round(CY - Math.cos(a + o) * r1),
+        Math.round(CX + Math.sin(a + o) * RADIUS),
+        Math.round(CY - Math.cos(a + o) * RADIUS),
+        col
+      );
+    }
+  }
+  for (let h = 1; h <= 12; h++) {
+    const a = (h / 12) * Math.PI * 2;
+    const text = String(h);
+    print(
+      text,
+      Math.round(CX + Math.sin(a) * (RADIUS - 27) - text.length * 6 + 1),
+      Math.round(CY - Math.cos(a) * (RADIUS - 27) - 7),
+      0xfff2d8,
+      2
     );
   }
 
-  // Clock face circle
-  ellipse(CX, CY, RADIUS * 2, RADIUS * 2, 0x334455);
-  ellipse(CX, CY, RADIUS * 2 - 4, RADIUS * 2 - 4, 0x223344);
-
-  // Derive exact angles from accumulated time for smooth sub-second interpolation
-  const smoothSec = time % 60;
+  // Smooth angles come from the running time, not the clip frames
   const smoothMin = (time / 60) % 60;
   const smoothHr = (time / 3600) % 12;
+  _hand((smoothHr / 12) * Math.PI * 2, RADIUS * 0.5, 4, 0xfff2d8);
+  _hand((smoothMin / 60) * Math.PI * 2, RADIUS * 0.78, 3, 0xa8d8ff);
+  _hand((smoothSec / 60) * Math.PI * 2, RADIUS * 0.9, 1, 0xff5a4c);
+  _disc(8, 0xff5a4c);
+  _disc(3, 0xfff2d8);
 
-  const secAngle = (smoothSec / 60) * Math.PI * 2;
-  const minAngle = (smoothMin / 60) * Math.PI * 2;
-  const hrAngle = (smoothHr / 12) * Math.PI * 2;
-
-  // Hour hand
-  _hand(hrAngle, RADIUS * 0.5, 0xffffff);
-  // Minute hand
-  _hand(minAngle, RADIUS * 0.75, 0xaaddff);
-  // Second hand
-  _hand(secAngle, RADIUS * 0.88, 0xff4444);
-
-  // Center dot
-  ellipsefill(CX, CY, 8, 8, 0xff4444);
-  ellipsefill(CX, CY, 4, 4, 0xffffff);
-
-  // MovieClip Frame labels as readout
-  const secFrame = secondClip.frame;
-  const minFrame = minuteClip.frame;
-  const hrFrame = hourClip.frame;
-  const hh = String(hourClip.frame).padStart(2, '0');
-  const mm = String(minuteClip.frame).padStart(2, '0');
-  const ss = String(secondClip.frame).padStart(2, '0');
-
-  print('MOVIE CLOCK', 4, 4, 0xffffff);
-  printCentered(`${hh}:${mm}:${ss}`, CX, CY + RADIUS + 14, 0xaaddff);
-  print('createMovieClip • gotoAndStop • labels', 4, H - 12, 0x778899);
+  // The movie clips hold the same time as whole frames
+  const two = clip => String(clip.frame).padStart(2, '0');
+  print('MOVIE CLOCK', 16, 16, 0xffffff, 2);
+  print('Three movie clips keep time', 16, 38, 0xa8b4d8);
+  const clips = [
+    ['HOUR', hourClip, 12, 0xfff2d8],
+    ['MINUTE', minuteClip, 60, 0xa8d8ff],
+    ['SECOND', secondClip, 60, 0xff5a4c],
+  ];
+  clips.forEach(([label, clip, frames, col], i) => {
+    const y = 266 + i * 28;
+    print(label, 16, y, 0xa8b4d8);
+    print(two(clip), 64, y - 4, col, 2);
+    rect(16, y + 12, 72, 3, 0x26304e, true);
+    rect(16, y + 12, Math.max(2, (72 * clip.frame) / (frames - 1)), 3, col, true);
+  });
 }
-
-// Override built-in line/ellipse: proxy through the stage ctx when available
-// (standard api.js line(), ellipsefill(), etc. already exist in the global scope)

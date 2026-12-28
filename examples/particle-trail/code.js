@@ -1,14 +1,15 @@
 // particle-trail — Mouse-following particle trail using createEmitter2D
 // Shows: createEmitter2D, following pointer/touch, color gradients, BM.ADD
 
-const { BM, cls, line, print, screenHeight, screenWidth } = nova64.draw;
+const { BM, line, print, screenHeight, screenWidth, rectfill } = nova64.draw;
 const { burstEmitter2D, createEmitter2D, drawEmitter2D, updateEmitter2D } = nova64.fx;
 const { color } = nova64.util;
 
 let W = 640,
   H = 360;
 
-let trailEmitter;
+let trails = [];
+let idle = 9; // seconds since the pointer last moved
 let sparkEmitter;
 let mouseX = W / 2;
 let mouseY = H / 2;
@@ -27,6 +28,7 @@ function _setupPointer() {
   canvas.addEventListener(
     'mousemove',
     e => {
+      idle = 0;
       const r = rect();
       mouseX = (e.clientX - r.left) * scaleX();
       mouseY = (e.clientY - r.top) * scaleY();
@@ -37,6 +39,7 @@ function _setupPointer() {
   canvas.addEventListener(
     'touchmove',
     e => {
+      idle = 0;
       const r = rect();
       const t = e.touches[0];
       mouseX = (t.clientX - r.left) * scaleX();
@@ -46,101 +49,100 @@ function _setupPointer() {
   );
 }
 
+// One soft trail in three colours plus hot sparks. The emitters draw light on
+// light, so where the colours overlap they burn towards white.
+function makeTrail(tint, speed, scale) {
+  return createEmitter2D({
+    blendMode: 'lighter',
+    x: mouseX,
+    y: mouseY,
+    emitRate: 0,
+    maxParticles: 260,
+    life: [0.5, 1.4],
+    speed: [4, speed],
+    angle: [-Math.PI, Math.PI],
+    gravity: -18,
+    friction: 0.5,
+    scale,
+    scaleDown: true,
+    alpha: 0.2,
+    tint,
+  });
+}
+
 export function init() {
   W = typeof screenWidth === 'function' ? screenWidth() : 640;
   H = typeof screenHeight === 'function' ? screenHeight() : 360;
   _setupPointer();
 
-  trailEmitter = createEmitter2D({
-    blendMode: 'add',
-    x: mouseX,
-    y: mouseY,
-    rate: 80, // 80 per second when mouse moves
-    maxParticles: 400,
-    life: 0.6,
-    lifeVariance: 0.2,
-    speed: 18,
-    speedVariance: 10,
-    angle: 0,
-    angleVariance: Math.PI, // all directions
-    gravity: -15,
-    startSize: 6,
-    endSize: 1,
-    startAlpha: 0.85,
-    endAlpha: 0,
-    colors: [0xffffff, 0xaaddff, 0x44aaff, 0x6644ff],
-  });
-
+  trails = [
+    makeTrail(0x6a3cff, 46, [2.2, 4.4]),
+    makeTrail(0x18a0ff, 28, [1.6, 3.4]),
+    makeTrail(0xff4fa0, 18, [0.8, 2]),
+  ];
   sparkEmitter = createEmitter2D({
-    blendMode: 'add',
+    blendMode: 'lighter',
     x: mouseX,
     y: mouseY,
-    rate: 0,
-    maxParticles: 60,
-    life: 0.4,
-    lifeVariance: 0.15,
-    speed: 55,
-    speedVariance: 30,
-    angle: 0,
-    angleVariance: Math.PI,
-    gravity: 80,
-    startSize: 4,
-    endSize: 0,
-    startAlpha: 1,
-    endAlpha: 0,
-    colors: [0xffcc44, 0xff8844, 0xff4444],
+    emitRate: 0,
+    maxParticles: 120,
+    life: [0.3, 0.8],
+    speed: [60, 190],
+    angle: [-Math.PI, Math.PI],
+    gravity: 160,
+    scale: [0.3, 0.7],
+    scaleDown: true,
+    tint: 0xffd070,
   });
 }
 
 export function update(dt) {
   time += dt;
+  idle += dt;
 
-  // Move speed for emission rate scaling
+  // Nobody at the pointer: trace a looping figure so the screen is never empty
+  if (idle > 1.5) {
+    const follow = Math.min(1, dt * 6);
+    mouseX += (W / 2 + Math.sin(time * 1.1) * W * 0.36 - mouseX) * follow;
+    mouseY += (H / 2 + Math.sin(time * 2.2 + 0.6) * H * 0.3 - mouseY) * follow;
+  }
+
   const dx = mouseX - prevX;
   const dy = mouseY - prevY;
-  const spd = Math.sqrt(dx * dx + dy * dy) / dt;
+  const spd = Math.hypot(dx, dy) / Math.max(dt, 0.001);
+
+  // Spread new particles along the path just travelled, so fast moves leave a line
+  const steps = Math.max(1, Math.min(8, Math.ceil(Math.hypot(dx, dy) / 6)));
+  for (let i = 1; i <= steps; i++) {
+    for (const e of trails) {
+      e.x = prevX + (dx * i) / steps;
+      e.y = prevY + (dy * i) / steps;
+      burstEmitter2D(e, 1);
+    }
+  }
+  sparkEmitter.x = mouseX;
+  sparkEmitter.y = mouseY;
+  if (spd > 100 && Math.random() < 0.3) burstEmitter2D(sparkEmitter, 3);
+  if (spd > 900) burstEmitter2D(sparkEmitter, 4);
   prevX = mouseX;
   prevY = mouseY;
 
-  // Update emitter positions
-  trailEmitter.x = mouseX;
-  trailEmitter.y = mouseY;
-  sparkEmitter.x = mouseX;
-  sparkEmitter.y = mouseY;
-
-  // Scale emission rate by movement speed
-  trailEmitter.rate = Math.min(200, spd * 0.5);
-
-  // Occasional spark burst when moving fast
-  if (spd > 100 && Math.random() < 0.15) {
-    burstEmitter2D(sparkEmitter, (8 + 0) | (Math.random() * 12));
-  }
-
-  updateEmitter2D(trailEmitter, dt);
+  for (const e of trails) updateEmitter2D(e, dt);
   updateEmitter2D(sparkEmitter, dt);
-
-  // Idle drift — use tween to gently move target
-  if (spd < 2) {
-    mouseX += Math.sin(time * 1.3) * 0.5;
-    mouseY += Math.cos(time * 1.1) * 0.5;
-  }
 }
 
 export function draw() {
-  // Dark fade-trail for motion blur effect
-  cls(0x050510);
+  // Night gradient with a faint grid
+  for (let y = 0; y < H; y += 6) {
+    const t = y / H;
+    rectfill(0, y, W, 6, ((6 + t * 12) << 16) | ((6 + t * 6) << 8) | (20 + t * 22));
+  }
+  for (let x = 0; x < W; x += 40) line(x, 0, x, H, 0x141a34);
+  for (let y = 0; y < H; y += 40) line(0, y, W, y, 0x141a34);
 
-  // Grid
-  for (let x = 0; x < W; x += 40) line(x, 0, x, H, 0x0d1a2a);
-  for (let y = 0; y < H; y += 40) line(0, y, W, y, 0x0d1a2a);
-
-  drawEmitter2D(trailEmitter);
+  for (const e of trails) drawEmitter2D(e);
   drawEmitter2D(sparkEmitter);
 
-  // Crosshair at pointer
-  line(mouseX - 8, mouseY, mouseX + 8, mouseY, 0xffffff44);
-  line(mouseX, mouseY - 8, mouseX, mouseY + 8, 0xffffff44);
-
-  print('PARTICLE TRAIL', 4, 4, 0xffffff);
-  print('Move your mouse! createEmitter2D • BM.ADD', 4, H - 12, 0x778899);
+  print('PARTICLE TRAIL', 16, 14, 0xffffff, 2);
+  print('Move the mouse or drag a finger', 16, H - 22, 0xa8b4d8);
 }

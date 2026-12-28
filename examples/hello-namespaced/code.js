@@ -10,7 +10,7 @@ const { setCameraPosition, setCameraTarget, setCameraFOV } = nova64.camera;
 const { setFog, setLightDirection, createPointLight, createHDRSkybox, createGradientSkybox } =
   nova64.light;
 const { setToneMapping, enableBloom, enableFXAA } = nova64.fx;
-const { cls, print, rgba8 } = nova64.draw;
+const { cls, print, rgba8, rect } = nova64.draw;
 const { key } = nova64.input;
 
 let cubes = [];
@@ -78,7 +78,9 @@ export function update(dt) {
 }
 
 export function draw() {
-  print('HELLO NAMESPACED', 8, 8, rgba8(0, 255, 255, 255));
-  print('nova64.scene / nova64.camera / ...', 8, 24, rgba8(200, 200, 200, 200));
-  print(`Cubes: ${cubes.length}  Time: ${time.toFixed(1)}s`, 8, 40, rgba8(100, 255, 100, 255));
+  // A dark strip behind the text keeps it readable over the bright scene
+  rect(0, 0, 640, 32, rgba8(8, 10, 24, 205), true);
+  print('HELLO NAMESPACED', 12, 9, 0xffffff, 2);
+  print(`${cubes.length} cubes   ${time.toFixed(1)}s`, 236, 13, 0x8fe3ff);
+  print('nova64.scene, nova64.camera ...', 440, 13, 0xffd27a);
 }

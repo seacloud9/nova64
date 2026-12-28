@@ -2,7 +2,7 @@
 // Showcases advanced 3D features: dynamic lighting, particle systems, procedural generation
 
 // Game state management
-const { cls, drawPanel, drawProgressBar, print, rect, rgba8 } = nova64.draw;
+const { cls, drawPanel, print, rect, rgba8 } = nova64.draw;
 const {
   createAdvancedCube,
   createAdvancedSphere,
@@ -11,7 +11,6 @@ const {
   createPlane,
   createSphere,
   finalizeInstances,
-  get3DStats,
   getPosition,
   removeMesh,
   rotateMesh,
@@ -1033,79 +1032,40 @@ export function draw() {
   else if (dayPhase < 0.5) timeOfDay = 'Dawn';
   else if (dayPhase > 0.8) timeOfDay = 'Dusk';
 
-  // Title and info
-  print('🏰 MYSTICAL REALM 3D', 8, 8, rgba8(255, 215, 0, 255));
-  print('Nintendo 64 / PlayStation Fantasy World', 8, 24, rgba8(200, 150, 255, 255));
-
-  // Game stats
-  const collectedCrystals = world.crystals.filter(c => c.collected).length;
-  print(`Time: ${timeOfDay} | Weather: ${world.weather.type}`, 8, 50, rgba8(150, 200, 255, 255));
-  print(
-    `Crystals: ${collectedCrystals}/${world.crystals.length}`,
-    8,
-    66,
-    rgba8(255, 200, 100, 255)
-  );
-  const caughtCount = world.creatures.filter(c => c.caught).length;
-  print(`Creatures: ${caughtCount}/${world.creatures.length}`, 8, 82, rgba8(255, 150, 255, 255));
-  print(
-    `Position: ${player.x.toFixed(1)}, ${player.y.toFixed(1)}, ${player.z.toFixed(1)}`,
-    8,
-    98,
-    rgba8(100, 255, 150, 255)
-  );
-
-  // 3D stats
-  const stats = get3DStats();
-  if (stats && stats.render) {
-    print(
-      `3D Objects: ${world.terrain.length + world.crystals.length + world.creatures.length}`,
-      8,
-      114,
-      rgba8(150, 150, 255, 255)
-    );
-    print(
-      `GPU: ${stats.renderer || 'Three.js'} | Effects: Bloom+Dither+Pixel`,
-      8,
-      130,
-      rgba8(150, 150, 255, 255)
-    );
-  }
-
-  // Magic charge indicator
-  print('Magic:', 8, 148, rgba8(255, 100, 255, 255));
+  // Health and magic
+  const caught = world.creatures.filter(c => c.caught).length;
+  const found = world.crystals.filter(c => c.collected).length;
+  const health = player.health / player.maxHealth;
+  const hpColor = health > 0.5 ? 0x5fdc7a : health > 0.25 ? 0xffc24a : 0xff5a4c;
+  rect(12, 12, 196, 50, rgba8(18, 10, 36, 210), true);
+  print('HEALTH', 22, 21, 0xcfc4ea);
+  rect(72, 21, 124, 8, 0x3a2c58, true);
+  rect(72, 21, Math.max(0, Math.round(124 * health)), 8, hpColor, true);
+  print('MAGIC', 22, 42, 0xcfc4ea);
   for (let i = 0; i < player.maxMagicCharges; i++) {
-    const filled = i < player.magicCharges;
-    print(
-      filled ? '✦' : '✧',
-      60 + i * 18,
-      148,
-      filled ? rgba8(255, 100, 255, 255) : rgba8(100, 50, 100, 180)
-    );
+    rect(72 + i * 16, 41, 11, 9, i < player.magicCharges ? 0xe07aff : 0x3a2c58, true);
   }
 
-  // Controls
-  print('WASD: Move | Space: Jump | E: Magic Bolt', 8, 300, rgba8(200, 200, 200, 180));
-  print('Stun creatures with magic, walk into them to catch!', 8, 316, rgba8(255, 255, 100, 200));
-  print('Collect all crystals + catch all creatures to win!', 8, 332, rgba8(100, 255, 100, 180));
+  // Quest progress
+  rect(432, 12, 196, 50, rgba8(18, 10, 36, 210), true);
+  [
+    ['CRYSTALS', found, world.crystals.length, 0xffd56a],
+    ['CREATURES', caught, world.creatures.length, 0xff9ae0],
+  ].forEach(([label, n, of, color], i) => {
+    const y = 21 + i * 21;
+    print(label, 442, y, 0xcfc4ea);
+    rect(504, y, 72, 8, 0x3a2c58, true);
+    rect(504, y, Math.round((72 * n) / Math.max(1, of)), 8, color, true);
+    print(`${n}/${of}`, 584, y, 0xffffff);
+  });
 
-  // Weather indicator
-  if (world.weather.type === 'storm') {
-    print('⚡ STORM APPROACHING ⚡', 200, 8, rgba8(255, 255, 0, 255));
-  } else if (world.weather.type === 'mystical') {
-    print('✨ Mystical energies swirl... ✨', 200, 8, rgba8(255, 100, 255, 255));
+  // The sky, and the goal for the first few seconds
+  const sky = { storm: 'A storm is close', mystical: 'Magic swirls in the air' };
+  print(sky[world.weather.type] || timeOfDay, 222, 21, 0xffffff);
+  if (playTime < 12) {
+    rect(130, 322, 380, 26, rgba8(18, 10, 36, 210), true);
+    print('E stuns a creature. Then walk into it to catch it.', 172, 331, 0xffe9a8);
   }
-
-  // Health bar
-  const healthPct = player.health / player.maxHealth;
-  const hpColor =
-    healthPct > 0.5
-      ? rgba8(50, 200, 50, 255)
-      : healthPct > 0.25
-        ? rgba8(220, 180, 30, 255)
-        : rgba8(200, 40, 40, 255);
-  drawProgressBar(16, 168, 160, 10, healthPct, hpColor, rgba8(20, 10, 30, 220));
-  print(`HP ${player.health}/${player.maxHealth}`, 16, 158, rgba8(255, 200, 255, 220));
 }
 
 function drawStartScreen() {

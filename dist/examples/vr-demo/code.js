@@ -2,11 +2,8 @@
 // Drop cubes and spheres in a virtual room, grab them with controllers.
 
 const { print } = nova64.draw;
-const { createCube, createPlane, createSphere, rotateMesh } = nova64.scene;
-const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { createGradientSkybox, createPointLight, setAmbientLight, setFog } = nova64.light;
+const { createGradientSkybox } = nova64.light;
 const { rotate } = nova64.util;
-const { enableVR, getXRControllers, isXRActive } = nova64.xr;
 
 let objects = [];
 let floor;
@@ -103,12 +100,14 @@ export function update(dt) {
 }
 
 export function draw() {
-  nova64.draw.print('Nova64 VR Demo', 10, 10, 0x00ccff);
-  if (!nova64.xr.isXRActive()) {
-    nova64.draw.print('Click "Enter VR" to start', 10, 30, 0xaaaaaa);
-    nova64.draw.print('Or view the 3D scene on screen', 10, 50, 0xaaaaaa);
-  } else {
-    nova64.draw.print('Trigger = spawn cube', 10, 30, 0x88ff88);
-  }
-  nova64.draw.print(`Objects: ${objects.length}`, 10, 70, 0xffcc00);
+  const { print, rect, rgba8 } = nova64.draw;
+  rect(0, 0, 640, 32, rgba8(8, 10, 24, 205), true);
+  print('VR DEMO', 12, 9, 0xffffff, 2);
+  print(
+    nova64.xr.isXRActive() ? 'Pull the trigger to add a cube' : 'Press Enter VR, or watch it here',
+    116,
+    13,
+    0x8fe3ff
+  );
+  print(`${objects.length} objects`, 560, 13, 0xffd27a);
 }

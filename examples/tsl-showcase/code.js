@@ -191,7 +191,7 @@ function setupGalaxy() {
     opacityOverLife: [0, 1, 0],
   });
 
-  enableBloom(1.6, 0.5, 0.5);
+  enableBloom(0.6, 0.35, 1);
   enableVignette(1.0, 0.75);
 }
 
@@ -336,7 +336,7 @@ function setupTornado() {
     rotationSpeed: 4,
   });
 
-  enableBloom(1.6, 0.5, 0.6);
+  enableBloom(0.25, 0.3, 1.8);
   enableVignette(1.2, 0.7);
 }
 

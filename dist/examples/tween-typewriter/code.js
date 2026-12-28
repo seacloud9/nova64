@@ -2,8 +2,8 @@
 // Shows: hype-style createTween (scalar), easeLinear, onUpdate callback,
 //        createContainer, createTextNode, tweenTo, cursor animation
 
-const { cls, line, print, printCentered, rect, rectfill, screenHeight, screenWidth } = nova64.draw;
-const { Screen, addChild, createContainer, createTextNode, drawStage } = nova64.ui;
+const { line, print, rectfill, screenHeight, screenWidth } = nova64.draw;
+const { addChild, createContainer, createTextNode, drawStage } = nova64.ui;
 const { createTween } = nova64.tween;
 const { t } = nova64.data;
 
@@ -34,17 +34,19 @@ export function init() {
   W = typeof screenWidth === 'function' ? screenWidth() : 640;
   H = typeof screenHeight === 'function' ? screenHeight() : 360;
   root = createContainer();
+  lineNodes = [];
+  lineTweens = [];
   displayTexts = LINES.map(() => '');
 
   LINES.forEach((line, i) => {
     // Text node starts empty
     const tn = createTextNode('', {
-      font: '10px monospace',
+      font: 'bold 20px monospace',
       fill: `#${line.color.toString(16).padStart(6, '0')}`,
       align: 'left',
     });
-    tn.x = 14;
-    tn.y = 28 + i * 16;
+    tn.x = 40;
+    tn.y = 74 + i * 30;
     tn.alpha = 0;
     addChild(root, tn);
     lineNodes.push(tn);
@@ -98,20 +100,16 @@ export function update(dt) {
 }
 
 export function draw() {
-  cls(0x030608);
-
-  // Scanlines
-  for (let y = 0; y < H; y += 2) {
-    rectfill(0, y, W, 1, 0x00000033);
+  // A phosphor tube: brighter in the middle, with dark gaps between the lines
+  for (let y = 0; y < H; y += 3) {
+    const v = 1 - Math.abs(y - H / 2) / H;
+    rectfill(0, y, W, 2, ((6 * v) << 16) | ((34 * v) << 8) | (24 * v));
+    rectfill(0, y + 2, W, 1, 0x020806);
   }
 
-  // Screen border
-  rect(2, 2, W - 4, H - 4, 0x224422);
-  rect(4, 4, W - 8, H - 8, 0x112211);
-
-  // Header bar
-  rectfill(6, 6, W - 12, 14, 0x112211);
-  print('▒▒▒ NOVA64 BOOT TERMINAL ▒▒▒', 8, 9, 0x44aa44);
+  // Title bar
+  rectfill(0, 0, W, 36, 0x0f3a22);
+  print('NOVA64 BOOT TERMINAL', 16, 11, 0x9dffc0, 2);
 
   drawStage(root);
 
@@ -123,19 +121,15 @@ export function draw() {
   if (showCursor && lastActive >= 0) {
     const ln = lineNodes[lastActive];
     const txt = ln.text ?? '';
-    const cx = ln.x + txt.length * 6.02; // monospace ~6px per char at 10px
-    const cy = ln.y - 1;
-    rectfill(cx, cy, 6, 10, 0x44ff88);
+    const cx = ln.x + txt.length * 12.04; // monospace: about 12 px per letter at 20 px
+    rectfill(cx + 2, ln.y - 1, 11, 20, 0x44ff88);
   }
 
   // Bottom prompt
   const allDone =
     lineTweens.length >= LINES.filter(l => l.text).length && lineTweens.every(t => t.done);
   if (allDone) {
-    const b = 0.5 + 0.5 * Math.sin(time * 4);
-    const c = Math.floor(b * 255);
-    printCentered('[ PRESS START OR INSERT CART ]', H - 14, (c << 8) | 0);
+    const g = Math.floor(150 + 100 * Math.sin(time * 4));
+    print('READY', W - 76, 11, (g << 8) | 0x40, 2);
   }
-
-  print('TWEEN TYPEWRITER', 4, H - 12, 0x224422);
 }

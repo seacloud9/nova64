@@ -1,7 +1,7 @@
 // 🎮 MagicaVoxel .VOX Model Viewer for Nova64
 // Demonstrates loading and displaying .vox files as 3D meshes
 
-const { print } = nova64.draw;
+const { print, rect, rgba8 } = nova64.draw;
 const { clearScene, createCylinder, loadVoxModel, rotateMesh, setSurface } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
 const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
@@ -74,15 +74,8 @@ export function update(dt) {
 }
 
 export function draw() {
-  // Title
-  print('VOX Model Viewer', 10, 10, 0x00ccff);
-  print('MagicaVoxel .vox Format', 10, 24, 0x8888cc);
-
-  if (isLoading) {
-    print('Loading...', 10, 50, 0xffff00);
-  } else {
-    print('Model: ' + modelInfo, 10, 50, 0xffffff);
-    print('Format: MagicaVoxel .vox', 10, 64, 0xaaaaaa);
-    print('API: loadVoxModel()', 10, 78, 0xaaaaaa);
-  }
+  rect(0, 0, 640, 32, rgba8(8, 10, 24, 205), true);
+  print('VOX MODEL VIEWER', 12, 9, 0xffffff, 2);
+  print(isLoading ? 'Loading...' : modelInfo, 236, 13, 0x8fe3ff);
+  print('loadVoxModel()', 544, 13, 0xffd27a);
 }

@@ -40,22 +40,22 @@ export async function init() {
   console.log('🎨 Nova64 UI System Demo - Loading...');
 
   // Create demo panels
-  demo.panel1 = nova64.ui.createPanel(20, 20, 280, 200, {
+  demo.panel1 = nova64.ui.createPanel(20, 64, 290, 164, {
     title: 'Player Stats',
     borderColor: uiColors.primary,
     shadow: true,
     gradient: true,
   });
 
-  demo.panel2 = nova64.ui.createPanel(320, 20, 300, 150, {
-    title: 'Control Panel',
+  demo.panel2 = nova64.ui.createPanel(330, 64, 290, 164, {
+    title: 'Score and fonts',
     borderColor: uiColors.success,
     shadow: true,
     bgColor: nova64.draw.rgba8(20, 40, 60, 220),
   });
 
-  demo.panel3 = nova64.ui.createPanel(20, 240, 600, 100, {
-    title: 'Button Showcase',
+  demo.panel3 = nova64.ui.createPanel(20, 240, 600, 84, {
+    title: 'Buttons',
     borderColor: uiColors.warning,
     shadow: true,
   });
@@ -64,7 +64,7 @@ export async function init() {
   demo.buttons.push(
     nova64.ui.createButton(
       40,
-      270,
+      276,
       120,
       35,
       'PRIMARY',
@@ -79,7 +79,7 @@ export async function init() {
   demo.buttons.push(
     nova64.ui.createButton(
       170,
-      270,
+      276,
       120,
       35,
       'SUCCESS',
@@ -94,7 +94,7 @@ export async function init() {
   demo.buttons.push(
     nova64.ui.createButton(
       300,
-      270,
+      276,
       120,
       35,
       'WARNING',
@@ -109,7 +109,7 @@ export async function init() {
   demo.buttons.push(
     nova64.ui.createButton(
       430,
-      270,
+      276,
       120,
       35,
       'DANGER',
@@ -124,7 +124,7 @@ export async function init() {
   demo.buttons.push(
     nova64.ui.createButton(
       560,
-      270,
+      276,
       50,
       35,
       'X',
@@ -198,7 +198,8 @@ export function draw() {
     true
   );
 
-  // Draw all panels
+  // Draw all panels. Their titles use the current font, so set it first.
+  nova64.ui.setFont('normal');
   nova64.ui.drawAllPanels();
 
   // ============================================
@@ -210,36 +211,36 @@ export function draw() {
   nova64.ui.setTextBaseline('top');
 
   // Health bar
-  nova64.ui.drawText('HEALTH', 40, 50, uiColors.danger, 1);
-  nova64.ui.uiProgressBar(40, 70, 240, 20, demo.health, 100, {
+  nova64.ui.drawText('HEALTH', 36, 94, uiColors.danger, 1);
+  nova64.ui.uiProgressBar(36, 110, 200, 18, demo.health, 100, {
     fillColor:
       demo.health > 50 ? uiColors.success : demo.health > 25 ? uiColors.warning : uiColors.danger,
     showText: true,
   });
 
   // Mana bar
-  nova64.ui.drawText('MANA', 40, 100, uiColors.primary, 1);
-  nova64.ui.uiProgressBar(40, 120, 240, 20, demo.mana, 100, {
+  nova64.ui.drawText('MANA', 36, 138, uiColors.primary, 1);
+  nova64.ui.uiProgressBar(36, 154, 200, 18, demo.mana, 100, {
     fillColor: uiColors.primary,
     showText: true,
   });
 
   // Experience bar
-  nova64.ui.drawText('EXPERIENCE', 40, 150, uiColors.warning, 1);
-  nova64.ui.uiProgressBar(40, 170, 240, 20, demo.exp, demo.maxExp, {
+  nova64.ui.drawText('EXPERIENCE', 36, 182, uiColors.warning, 1);
+  nova64.ui.uiProgressBar(36, 198, 200, 18, demo.exp, demo.maxExp, {
     fillColor: uiColors.warning,
     showText: true,
   });
 
   // Level indicator
-  nova64.ui.setFont('large');
+  nova64.ui.setFont('normal');
   nova64.ui.setTextAlign('center');
   nova64.ui.setTextBaseline('middle');
   const level = Math.floor(demo.exp / 1000) + 1;
   nova64.ui.drawTextShadow(
     'LVL ' + level,
-    280,
-    200,
+    274,
+    150,
     uiColors.white,
     nova64.draw.rgba8(0, 0, 0, 200),
     3,
@@ -259,8 +260,8 @@ export function draw() {
   const scoreText = 'SCORE: ' + demo.score.toString().padStart(8, '0');
   nova64.ui.drawTextOutline(
     scoreText,
-    340,
-    50,
+    346,
+    92,
     uiColors.warning,
     nova64.draw.rgba8(0, 0, 0, 255),
     1
@@ -271,15 +272,15 @@ export function draw() {
   const minutes = Math.floor(demo.time / 60);
   const seconds = Math.floor(demo.time % 60);
   const timeText = `TIME: ${minutes}:${seconds.toString().padStart(2, '0')}`;
-  nova64.ui.drawText(timeText, 340, 90, uiColors.light, 1);
+  nova64.ui.drawText(timeText, 346, 120, uiColors.light, 1);
 
   // Status indicators
-  nova64.ui.drawText('STATUS: ACTIVE', 340, 115, uiColors.success, 1);
+  nova64.ui.drawText('ACTIVE', 362, 140, uiColors.success, 1);
 
   // Pulsing indicator
   const pulse = Math.sin(demo.time * 3) * 0.5 + 0.5;
   const pulseColor = nova64.draw.rgba8(0, 255, 0, Math.floor(pulse * 255));
-  nova64.draw.circle(560, 125, 5, pulseColor, true);
+  nova64.draw.circle(351, 146, 4, pulseColor, true);
 
   // ============================================
   // Panel 3: Buttons
@@ -294,7 +295,7 @@ export function draw() {
   nova64.ui.setFont('huge');
   nova64.ui.setTextAlign('center');
   nova64.ui.setTextBaseline('top');
-  const titleY = 5 + Math.sin(demo.time * 2) * 2;
+  const titleY = 6;
   nova64.ui.drawTextOutline(
     'NOVA64 UI SYSTEM',
     320,
@@ -314,7 +315,7 @@ export function draw() {
   nova64.ui.drawText(
     'ARROW KEYS: Move Cursor  |  SPACE: Click  |  Buttons: Test UI',
     320,
-    355,
+    348,
     nova64.draw.rgba8(200, 200, 200, 255),
     1
   );
@@ -354,29 +355,21 @@ export function draw() {
   }
 
   // ============================================
-  // Font Showcase (bottom right)
+  // Font sizes
   // ============================================
 
-  nova64.ui.setTextAlign('right');
-  nova64.ui.setTextBaseline('bottom');
-
-  let fontY = 340;
-  nova64.ui.setFont('tiny');
-  nova64.ui.drawText('Tiny Font', 630, fontY, uiColors.light, 1);
-  fontY -= 10;
-
-  nova64.ui.setFont('small');
-  nova64.ui.drawText('Small Font', 630, fontY, uiColors.light, 1);
-  fontY -= 12;
-
-  nova64.ui.setFont('normal');
-  nova64.ui.drawText('Normal Font', 630, fontY, uiColors.light, 1);
-  fontY -= 14;
-
-  nova64.ui.setFont('large');
-  nova64.ui.drawText('Large Font', 630, fontY, uiColors.light, 1);
-  fontY -= 18;
-
-  nova64.ui.setFont('huge');
-  nova64.ui.drawText('Huge Font', 630, fontY, uiColors.light, 1);
+  nova64.ui.setTextAlign('left');
+  nova64.ui.setTextBaseline('top');
+  let fontY = 122;
+  for (const [font, step] of [
+    ['tiny', 12],
+    ['small', 13],
+    ['normal', 15],
+    ['large', 22],
+    ['huge', 0],
+  ]) {
+    nova64.ui.setFont(font);
+    nova64.ui.drawText(font.toUpperCase(), 520, fontY, uiColors.light, 1);
+    fontY += step;
+  }
 }

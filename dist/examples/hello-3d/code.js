@@ -6,11 +6,11 @@
 // 💡 TIP: All globals also live under the `nova64` namespace:
 //   const { createCube, setPosition, rotateMesh } = nova64.scene;
 //   const { setCameraPosition, setCameraTarget } = nova64.camera;
-//   const { print, rgba8, cls } = nova64.draw;
+//   const { print, rgba8, cls, rect } = nova64.draw;
 //   const { isKeyPressed } = nova64.input;
 
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { cls, print, rgba8 } = nova64.draw;
+const { cls, print, rect, rgba8 } = nova64.draw;
 const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { isKeyPressed } = nova64.input;
 const {
@@ -26,7 +26,6 @@ const {
   createCylinder,
   createPlane,
   createSphere,
-  get3DStats,
   rotateMesh,
   setPBRProperties,
   setPosition,
@@ -256,21 +255,12 @@ export function draw() {
     return;
   }
 
-  // Playing - Simple HUD
-  print('🎮 HELLO 3D WORLD', 8, 8, rgba8(0, 255, 255, 255));
-  print('PBR + procedural surfaces', 8, 24, rgba8(255, 200, 0, 255));
-  print(`Time: ${time.toFixed(1)}s`, 8, 40, rgba8(255, 255, 255, 255));
-  print(`Objects: ${cubes.length + spheres.length + 1}`, 8, 56, rgba8(100, 255, 100, 255));
-
-  // 3D Stats
-  const stats = get3DStats();
-  if (stats && stats.render) {
-    print(`3D Meshes: ${stats.meshes || 0}`, 8, 72, rgba8(150, 150, 255, 255));
-    print(`GPU: ${stats.renderer || 'Three.js'}`, 8, 88, rgba8(150, 150, 255, 255));
-  }
-
-  print('WASD: Move camera manually', 8, 320, rgba8(200, 200, 200, 200));
-  print('Full GPU 3D acceleration with Three.js!', 8, 340, rgba8(100, 255, 100, 180));
+  // A dark strip behind the text keeps it readable over the bright desert
+  rect(0, 0, 640, 32, rgba8(8, 10, 24, 205), true);
+  print('HELLO 3D WORLD', 12, 9, 0xffffff, 2);
+  const objects = cubes.length + spheres.length + 1;
+  print(`${objects} objects   ${time.toFixed(1)}s`, 214, 13, 0x8fe3ff);
+  print('WASD to look around', 508, 13, 0xffd27a);
 }
 
 function drawStartScreen() {

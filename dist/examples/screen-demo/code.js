@@ -1,7 +1,7 @@
 // Nova64 Screen Management System Demo
 // Demonstrates the new screen management API for creating multi-screen games
 
-const { cls, line, print, rgba8 } = nova64.draw;
+const { cls, line, print, rgba8, rect } = nova64.draw;
 const { createCube, destroyMesh, setPosition, setRotation, setSurface } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { createGradientSkybox, createHDRSkybox, setFog } = nova64.light;
@@ -124,10 +124,11 @@ export async function init() {
     },
 
     draw() {
-      print(`Level: ${this.level}`, 10, 10, rgba8(255, 255, 255));
-      print(`Score: ${this.score}`, 10, 30, rgba8(255, 255, 255));
-      print(`Time: ${Math.floor(this.time)}s`, 10, 50, rgba8(255, 255, 255));
-      print('Press M for Menu', W - 120, 10, rgba8(200, 200, 200));
+      rect(0, 0, W, 32, rgba8(18, 12, 32, 210), true);
+      print(`SCORE ${this.score}`, 12, 9, rgba8(255, 255, 255), 2);
+      print(`Level ${this.level}`, 236, 13, rgba8(255, 210, 150));
+      print(`${Math.floor(this.time)}s`, 310, 13, rgba8(255, 210, 150));
+      print('M for the menu', W - 98, 13, rgba8(214, 206, 230));
 
       // Crosshair
       const centerX = W / 2,

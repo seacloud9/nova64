@@ -442,7 +442,7 @@ export async function init() {
   // bloom picks up the emissive signs and windows, not the lit walls.
   setToneMapping?.('aces', 1);
   nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
-  enableBloom(1.1, 0.45, 0.82);
+  enableBloom(0.6, 0.35, 1.15);
   enableFXAA();
   enableChromaticAberration(0.0025); // Cyberpunk lens distortion
   enableVignette(1.2, 0.85);

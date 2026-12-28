@@ -1,12 +1,11 @@
 // CRYSTAL CATHEDRAL 3D - Ultimate Nintendo 64/PlayStation visual showcase
 // Demonstrates the most advanced graphics features: holographic materials, dynamic lighting, atmospheric effects
 
-const { circle, cls, print, rgba8 } = nova64.draw;
+const { circle, cls, print, rgba8, rect } = nova64.draw;
 const {
   createAdvancedCube,
   createAdvancedSphere,
   createPlane,
-  get3DStats,
   rotateMesh,
   setPosition,
   setRotation,
@@ -525,80 +524,19 @@ export function draw() {
     return;
   }
 
-  // Viewing - Atmospheric UI with dynamic colors
-  const titleColor = hslToHex((time * 50) % 360, 80, 70);
-  const accentColor = hslToHex((time * 30 + 180) % 360, 70, 60);
-
-  print('🏛️ CRYSTAL CATHEDRAL', 8, 8, titleColor);
-  print('Ultimate Nintendo 64 / PlayStation Graphics Showcase', 8, 24, accentColor);
-
-  // Atmosphere info
-  const moodNames = ['Mystical', 'Ethereal', 'Transcendent', 'Divine', 'Cosmic'];
-  const currentMood = moodNames[Math.floor(atmosphereIntensity * moodNames.length)];
+  // One caption; the cathedral does the rest
+  const moods = ['Mystical', 'Ethereal', 'Transcendent', 'Divine', 'Cosmic'];
+  const mood = moods[Math.min(moods.length - 1, Math.floor(atmosphereIntensity * moods.length))];
+  const crystals = cathedral.floatingElements.length + cathedral.crystals.length + 1;
+  rect(0, 324, 640, 36, rgba8(10, 10, 30, 190), true);
+  rect(0, 324, Math.round(640 * Math.min(1, atmosphereIntensity)), 2, 0x8cdcff, true);
+  print('CRYSTAL CATHEDRAL', 14, 335, 0xffffff, 2);
   print(
-    `Atmosphere: ${currentMood} | Intensity: ${(atmosphereIntensity * 100).toFixed(0)}%`,
-    8,
-    50,
-    rgba8(200, 150, 255, 255)
+    `${mood} light   ${crystals} crystals   ${cathedral.pillars.length} pillars`,
+    392,
+    340,
+    0xb8d8ff
   );
-
-  // Crystal count
-  const totalCrystals = cathedral.floatingElements.length + cathedral.crystals.length + 1;
-  print(
-    `Sacred Crystals: ${totalCrystals} | Pillars: ${cathedral.pillars.length}`,
-    8,
-    66,
-    rgba8(150, 200, 255, 255)
-  );
-
-  // Visual effects status
-  print(
-    'Effects: Holographic + Bloom + Motion + Dynamic Lighting',
-    8,
-    82,
-    rgba8(255, 200, 100, 255)
-  );
-
-  // Advanced 3D stats
-  const stats = get3DStats();
-  if (stats && stats.render) {
-    const objectCount =
-      cathedral.pillars.length * 2 +
-      cathedral.floatingElements.length +
-      cathedral.crystals.length +
-      10;
-    print(`3D Objects: ${objectCount} | GPU: Three.js Advanced`, 8, 108, rgba8(150, 150, 255, 255));
-    print(
-      `Shadows: Ultra | Materials: Holographic | Lighting: Dynamic`,
-      8,
-      124,
-      rgba8(150, 150, 255, 255)
-    );
-  }
-
-  // Experience description
-  print(
-    'Witness the ultimate fusion of retro and modern 3D graphics!',
-    8,
-    300,
-    rgba8(255, 255, 100, 200)
-  );
-  print(
-    'Nintendo 64/PlayStation aesthetics with cutting-edge effects!',
-    8,
-    316,
-    rgba8(100, 255, 255, 180)
-  );
-  print(
-    'Camera automatically orbits - sit back and enjoy the show!',
-    8,
-    332,
-    rgba8(100, 255, 100, 160)
-  );
-
-  // Dynamic status indicators
-  const pulseAlpha = Math.floor((Math.sin(time * 8) + 1) * 127 + 128);
-  print('🔮 TRANSCENDENT EXPERIENCE ACTIVE 🔮', 200, 8, rgba8(255, 100, 255, pulseAlpha));
 }
 
 function drawStartScreen() {

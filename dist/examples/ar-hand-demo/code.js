@@ -108,30 +108,20 @@ export function update(dt) {
 }
 
 export function draw() {
-  nova64.draw.print('AR Hand Tracking', 10, 10, 0x00ffcc);
+  const { print, rect, rgba8 } = nova64.draw;
+  const hands = trackingError ? [] : nova64.input.getHandLandmarks();
+  const gestures = hands.length ? nova64.input.getHandGesture().filter(Boolean) : [];
 
-  if (trackingError) {
-    nova64.draw.print('Camera or hand tracking unavailable', 10, 35, 0xffcc00);
-    nova64.draw.print('Demo scene is running without AR input', 10, 55, 0xaaaaaa);
-    nova64.draw.print(`Particles: ${particles.length}`, 10, 115, 0xaaaaaa);
-    return;
-  }
+  rect(0, 0, 640, 32, rgba8(8, 10, 24, 205), true);
+  print('AR HANDS', 12, 9, 0xffffff, 2);
+  let status = 'Show your hand to the camera';
+  if (trackingError) status = 'No camera found, so the scene plays by itself';
+  else if (hands.length) status = `${hands.length} in view. Pinch to add orbs`;
+  print(status, 128, 13, trackingError ? 0xffc48a : 0x8fe3ff);
+  print(`${particles.length} orbs`, 568, 13, 0xffd27a);
 
-  const hands = nova64.input.getHandLandmarks();
-  if (hands.length === 0) {
-    nova64.draw.print('Show your hand to the camera...', 10, 35, 0xffcc00);
-  } else {
-    nova64.draw.print(`Hands detected: ${hands.length}`, 10, 35, 0x88ff88);
-
-    const gestures = nova64.input.getHandGesture();
-    for (let i = 0; i < gestures.length; i++) {
-      if (gestures[i]) {
-        nova64.draw.print(`Hand ${i + 1}: ${gestures[i].name}`, 10, 55 + i * 20, 0xffffff);
-      }
-    }
-
-    nova64.draw.print('Pinch to spawn orbs!', 10, 95, 0xff88ff);
-  }
-
-  nova64.draw.print(`Particles: ${particles.length}`, 10, 115, 0xaaaaaa);
+  gestures.forEach((g, i) => {
+    rect(12, 40 + i * 22, 150, 18, rgba8(8, 10, 24, 205), true);
+    print(`Hand ${i + 1}: ${g.name}`, 20, 46 + i * 22, 0xffffff);
+  });
 }

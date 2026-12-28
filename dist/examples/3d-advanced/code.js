@@ -7,7 +7,6 @@ const {
   createCube,
   createSphere,
   destroyMesh,
-  get3DStats,
   getPosition,
   rotateMesh,
   setPosition,
@@ -560,51 +559,37 @@ export function draw() {
   // DON'T call cls() here - it clears the 3D scene!
   // The 3D scene is automatically rendered by the GPU
 
-  // Epic space battle HUD (2D overlay on top of 3D scene)
-  const hudColor = rgba8(0, 255, 100, 255);
-  const warningColor = rgba8(255, 50, 50, 255);
-  const infoColor = rgba8(100, 200, 255, 255);
-
   // Battle status
-  print('GALACTIC BATTLE COMMAND', 8, 8, hudColor);
-
-  const battlePhase = Math.floor(time / 10) % 3;
-  const phases = ['ENGAGEMENT', 'HEAVY COMBAT', 'CRITICAL PHASE'];
-  print(`STATUS: ${phases[battlePhase]}`, 8, 24, battlePhase === 2 ? warningColor : hudColor);
-
-  // Fleet status
-  const blueFleet = capitalShips.filter(s => s.faction === 'blue').length;
-  const redFleet = capitalShips.filter(s => s.faction === 'red').length;
-  print(`BLUE FLEET: ${blueFleet} SHIPS`, 8, 40, rgba8(100, 150, 255, 255));
-  print(`RED FLEET: ${redFleet} SHIPS`, 8, 56, rgba8(255, 100, 150, 255));
-
-  // Fighter status
-  const activeFighters = fighters.length;
-  print(`FIGHTERS: ${activeFighters} ACTIVE`, 8, 72, rgba8(255, 255, 100, 255));
-
-  // Battle intensity
-  const intensity = Math.floor(battleIntensity * 100);
-  const intensityColor =
-    intensity > 70 ? warningColor : intensity > 40 ? rgba8(255, 200, 0, 255) : hudColor;
-  print(`INTENSITY: ${intensity}%`, 8, 88, intensityColor);
+  const phase = Math.floor(time / 10) % 3;
+  const count = side => capitalShips.filter(ship => ship.faction === side).length;
+  rect(12, 12, 212, 74, rgba8(8, 12, 30, 200), true);
+  rect(12, 12, 3, 74, 0xff8e5c, true);
+  print(['ENGAGEMENT', 'HEAVY COMBAT', 'CRITICAL PHASE'][phase], 24, 20, 0xffffff, 2);
+  print(`BLUE FLEET ${count('blue')}`, 24, 42, 0x7aa8ff);
+  print(`RED FLEET ${count('red')}`, 122, 42, 0xff7a96);
+  print(`FIGHTERS ${fighters.length}`, 24, 56, 0xffe07a);
+  print('INTENSITY', 24, 70, 0xb8c4e4);
+  rect(84, 71, 128, 5, 0x26304e, true);
+  rect(84, 71, Math.round(128 * Math.min(1, battleIntensity)), 5, 0xff8e5c, true);
 
   // Tactical display (mini radar)
-  const radarX = 220,
-    radarY = 20,
+  const hudColor = 0x5fe0a0;
+  const radarX = 548,
+    radarY = 12,
     radarSize = 80;
-  rect(radarX, radarY, radarSize, radarSize, rgba8(0, 50, 0, 150), true);
+  rect(radarX, radarY, radarSize, radarSize, rgba8(4, 30, 22, 210), true);
   rect(radarX, radarY, radarSize, radarSize, hudColor, false);
 
   // Grid lines
   for (let i = 1; i < 4; i++) {
     const gridPos = radarX + (radarSize / 4) * i;
-    line(gridPos, radarY, gridPos, radarY + radarSize, rgba8(0, 100, 0, 100));
+    line(gridPos, radarY, gridPos, radarY + radarSize, rgba8(30, 90, 66, 255));
     line(
       radarX,
       radarY + (radarSize / 4) * i,
       radarX + radarSize,
       radarY + (radarSize / 4) * i,
-      rgba8(0, 100, 0, 100)
+      rgba8(30, 90, 66, 255)
     );
   }
 
@@ -622,24 +607,7 @@ export function draw() {
   const sweepAngle = time * 2;
   const sweepX = radarX + radarSize / 2 + (Math.cos(sweepAngle) * radarSize) / 2;
   const sweepY = radarY + radarSize / 2 + (Math.sin(sweepAngle) * radarSize) / 2;
-  line(radarX + radarSize / 2, radarY + radarSize / 2, sweepX, sweepY, rgba8(0, 255, 0, 150));
-
-  // Performance stats
-  if (typeof get3DStats === 'function') {
-    const stats = get3DStats();
-    if (stats.render) {
-      print(`OBJECTS: ${stats.render.geometries}`, 8, 120, infoColor);
-      print(`TRIANGLES: ${stats.render.triangles}`, 8, 136, infoColor);
-      print(`DRAW CALLS: ${stats.render.calls}`, 8, 152, infoColor);
-    }
-  }
-
-  // Mission briefing
-  print('MISSION: Secure the sector', 8, 172, rgba8(255, 255, 255, 200));
-
-  // Stardate
-  const stardate = (2387 + time * 0.1).toFixed(1);
-  print(`STARDATE: ${stardate}`, 200, 172, rgba8(200, 200, 200, 200));
+  line(radarX + radarSize / 2, radarY + radarSize / 2, sweepX, sweepY, hudColor);
 }
 
 function drawStartScreen() {

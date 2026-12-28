@@ -1,7 +1,7 @@
 // 🎮 GLB Model Showcase for Nova64
 // Demonstrates loading 3D models with animations and N64 PBR materials
 
-const { line, print, rect } = nova64.draw;
+const { print, rect, rgba8 } = nova64.draw;
 const {
   clearScene,
   createCylinder,
@@ -114,18 +114,13 @@ export function update(dt) {
 
 export function draw() {
   if (isLoading) {
-    print('LOADING ASSET.GLB...', 120, 150, 0xffff00);
+    rect(0, 156, 640, 40, rgba8(8, 10, 24, 225), true);
+    print('LOADING MODEL', 242, 168, 0xffffff, 2);
     return;
   }
 
-  // Draw cool text HUD overlays on the 3D container
-  print('✨ N64 3D MODEL LOADER ✨', 20, 20, 0xffffff);
-
-  const mName = models[currentModelIndex].name;
-  print(`Model: ${mName}`, 20, 50, 0x00ffff);
-  print('Press Space/Z to switch models', 20, 70, 0x88ccff);
-
-  // Custom bounding UI elements
-  rect(15, 15, 280, 80, 0xffffff);
-  line(18, 40, 280, 40, 0x444444);
+  rect(0, 0, 640, 32, rgba8(8, 10, 24, 205), true);
+  print('MODEL VIEWER', 12, 9, 0xffffff, 2);
+  print(models[currentModelIndex].name, 176, 13, 0x8fe3ff);
+  print('SPACE for the next model', 484, 13, 0xffd27a);
 }

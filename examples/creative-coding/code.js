@@ -105,7 +105,7 @@ let gyroCore;
 function buildGyroscope() {
   setAmbientLight(0x111122, 0.2);
   setFog(0x050510, 20, 80);
-  enableBloom(1.5, 0.6, 0.42);
+  enableBloom(0.6, 0.4, 0.95);
   sceneSky(0, 0x020208, 0x080820);
   gyroRings = [];
 
@@ -274,7 +274,7 @@ let jellyVeils = [];
 function buildJellyfish() {
   setAmbientLight(0x050515, 0.15);
   setFog(0x010108, 25, 90);
-  enableBloom(1.6, 0.7, 0.5);
+  enableBloom(0.8, 0.5, 0.8);
   sceneSky(1, 0x000004, 0x020210);
   jellyBell = [];
   jellyTentacles = [];
@@ -456,7 +456,7 @@ const ATTRACTOR_COUNT = 4;
 function buildParticleStorm() {
   setAmbientLight(0x0a0a15, 0.15);
   setFog(0x020205, 30, 100);
-  enableBloom(1.5, 0.8, 0.5);
+  enableBloom(0.4, 0.4, 1.3);
   sceneSky(2, 0x000005, 0x050515);
   stormAttractors = [];
   stormEmitters = [];
@@ -623,7 +623,7 @@ let sacredCenter = [];
 function buildSacredGeometry() {
   setAmbientLight(0x0f0f1a, 0.2);
   setFog(0x050510, 25, 80);
-  enableBloom(1.3, 0.5, 0.55);
+  enableBloom(0.8, 0.45, 0.8);
   sceneSky(3, 0x030308, 0x0a0a1e);
   sacredVertices = [];
   sacredEdges = [];

@@ -9282,7 +9282,7 @@
         for (let x = 0; x < W; x += 4) {
           const k = clamp01(1 - x / 470);
           const a = 225 * appear * k * (2 - k);
-          if (a > 1) h.rect(x, 0, 4, 312, col(shade, a), true);
+          if (a > 1) h.rect(x, 0, 4, touch ? H : 312, col(shade, a), true);
         }
       }
       if (!touch) {
@@ -9359,7 +9359,7 @@
       // Control hints as key caps. Phones show the matching on-screen buttons.
       const hints = (o.hints || [])
         .map(p => [touch ? TOUCH_KEYS[p[0]] : p[0], p[1]])
-        .filter(p => p[0]);
+        .filter((p, i, all) => p[0] && all.findIndex(q => q[0] === p[0]) === i);
       if (hints.length) {
         const widths = hints.map(p => textW(p[0], 1) + 10 + 6 + textW(p[1], 1));
         const gap = 18;

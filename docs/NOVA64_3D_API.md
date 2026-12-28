@@ -218,7 +218,10 @@ nova64.light.setFog(0x003366, 10, 50); // Blue distance fog
 
 #### `setLightDirection(x, y, z)`
 
-Sets the main directional light direction.
+Places the main directional light at (x, y, z), shining toward the origin. Only the
+direction matters: the vector is normalised so the shadow camera always covers the
+scene. Keep `y` positive. A negative `y` lights every mesh from underneath, so tops
+go dark and floors look black.
 
 ```js
 nova64.light.setLightDirection(1, 1, 0.5); // Light from upper-right

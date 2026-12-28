@@ -376,7 +376,12 @@ export class GpuThreeJS {
 
   setLightDirection(x, y, z) {
     if (this.mainLight) {
-      this.mainLight.position.set(x, y, z);
+      // The vector says where the light sits relative to the origin it aims at;
+      // only its direction matters. Carts usually pass unit-length vectors,
+      // which put the shadow camera ~1 unit from the origin and clipped the
+      // shadows of anything taller, so keep the direction at a fixed distance.
+      const len = Math.hypot(x, y, z);
+      if (len > 1e-6) this.mainLight.position.set((x / len) * 60, (y / len) * 60, (z / len) * 60);
     }
   }
 

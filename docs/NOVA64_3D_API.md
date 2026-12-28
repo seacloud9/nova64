@@ -344,6 +344,60 @@ nova64.scene.setSurface?.(land, 'grass', { scale: 5 });
 
 Three.js only for now; other backends return `false` and leave the mesh as is.
 
+### HDR Skies
+
+#### `createHDRSkybox(url, options?)` (async)
+
+Load an equirectangular `.hdr` as the background and as the scene's image-based
+lighting. Returns a promise, so give it a fallback for hosts without HDR support:
+
+```js
+const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/venice_sunset_1k.hdr', {
+  sunLight: true,
+});
+if (sky?.catch) sky.catch(() => nova64.light.createGradientSkybox?.(0x3a4a7a, 0xf4a060));
+else nova64.light.createGradientSkybox?.(0x3a4a7a, 0xf4a060);
+nova64.fx.setToneMapping?.('aces', 1);
+```
+
+- `options.intensity`: scales both the visible sky and its lighting (default 1)
+- `options.rotation`: turn the sky around the Y axis (radians)
+- `options.blur`: 0–1 background blur, useful for studio HDRs
+- `options.sunLight: true`: aim the main light at the HDR's brightest point (the
+  sun), kept above the horizon. Skip it if the cart moves the light every frame
+  or replaces it with `setDirectionalLight`
+
+While an HDR is up the hemisphere fill light is dimmed, because the sky already
+lights the scene. Calling any other sky function, or loading another HDR, cancels
+an HDR that is still downloading.
+
+Bundled skies live in `public/assets/sky/hdr/` (see `CREDITS.md` there): daylight
+(`kloofendal_48d_partly_cloudy_puresky_1k`, `syferfontein_0d_clear_puresky_1k`,
+`kloofendal_misty_morning_puresky_1k`, `overcast_soil_puresky_1k`,
+`kloppenheim_06_puresky_1k`, `wasteland_clouds_puresky_1k`), sunsets
+(`belfast_sunset_puresky_1k`, `industrial_sunset_puresky_1k`, `venice_sunset_1k`,
+`qwantani_dusk_2_puresky_1k`), night (`qwantani_night_puresky_1k`,
+`kloppenheim_02_puresky_1k`, `kloppenheim_07_puresky_1k`, `satara_night_no_lamps_1k`,
+`rooftop_night_1k`, `shanghai_bund_1k`), studios (`studio_small_09_1k`,
+`neon_photostudio_1k`) and three generated nebulae (`nova64_space_deep_2k`,
+`nova64_space_violet_2k`, `nova64_space_ember_2k`, made by
+`scripts/gen-space-hdr.mjs`).
+
+**Tuning.** Photo HDRs are exposure-normalised: a night sky is about as bright on
+average as a noon sky. Set the mood with `intensity`:
+
+| Sky | `intensity` | Bloom threshold |
+| --- | --- | --- |
+| Daylight / overcast | 0.8–1 | 2.5–4 |
+| Sunset / dusk | 0.5–0.8 | 1.5–3 |
+| Night photo skies | 0.15–0.4 (`satara_night_no_lamps` 1–1.5) | 0.7–1.2 |
+| Generated nebulae | 0.8–1.2 | 0.8–1.4 |
+
+Bloom runs on linear HDR values before tone mapping, so its threshold is in
+linear units. With a bright sky behind the scene, a threshold below 1 blooms the
+whole sky into a white haze. Match `setFog`'s colour to the sky's horizon so
+distant geometry melts into it.
+
 ### Advanced Features
 
 #### `raycastFromCamera(x, y)`

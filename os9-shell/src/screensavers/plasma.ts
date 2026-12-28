@@ -1,76 +1,60 @@
-// Classic plasma effect screensaver — sine-based color cycling
-import type { ScreensaverHack } from './types';
+// Plasma: the classic sum of sines, folded over itself and lit like poured enamel.
+import * as THREE from 'three';
+import { ThreeSaver } from './stage';
 
-class Plasma implements ScreensaverHack {
+const PLASMA = `
+  uniform float uSeed;
+
+  float field(vec2 p) {
+    float t = uTime * 0.16 + uSeed;
+    // Bend the space first, so the bands flow instead of forming rings.
+    p += 0.42 * vec2(sin(p.y * 1.7 + t), cos(p.x * 1.5 - t * 0.8));
+    p += 0.24 * vec2(sin(p.y * 3.1 - t * 1.3), cos(p.x * 2.7 + t * 1.1));
+    float v = sin(p.x * 1.9 + t) + sin(p.y * 1.6 - t * 0.7) + sin((p.x + p.y) * 1.3 + t * 0.5);
+    vec2 c = p - vec2(sin(t * 0.4), cos(t * 0.3)) * 0.7;
+    return (v + sin(sqrt(dot(c, c) + 0.2) * 3.4 - t * 1.4)) * 0.25;
+  }
+  // Four enamels, each a loop through four colours: ember, lagoon, orchid, aurora.
+  vec3 mood(float n, float v) {
+    vec3 a, b, c, d;
+    if (n < 1.0) { a = vec3(0.05, 0.02, 0.13); b = vec3(0.72, 0.08, 0.3); c = vec3(1.0, 0.45, 0.16); d = vec3(1.0, 0.85, 0.55); }
+    else if (n < 2.0) { a = vec3(0.01, 0.05, 0.2); b = vec3(0.02, 0.36, 0.7); c = vec3(0.1, 0.82, 0.78); d = vec3(0.98, 0.9, 0.66); }
+    else if (n < 3.0) { a = vec3(0.09, 0.03, 0.3); b = vec3(0.45, 0.16, 0.88); c = vec3(1.0, 0.34, 0.62); d = vec3(1.0, 0.76, 0.6); }
+    else { a = vec3(0.02, 0.07, 0.16); b = vec3(0.03, 0.5, 0.46); c = vec3(0.45, 0.88, 0.5); d = vec3(0.42, 0.28, 0.9); }
+    float t = fract(v) * 4.0, k = smoothstep(0.0, 1.0, fract(t));
+    return t < 1.0 ? mix(a, b, k) : t < 2.0 ? mix(b, c, k) : t < 3.0 ? mix(c, d, k) : mix(d, a, k);
+  }
+  vec3 paint(vec2 uv, vec2 p) {
+    float v = field(p);
+    vec2 e = vec2(0.012, 0.0);
+    vec2 slope = vec2(field(p + e.xy) - v, field(p + e.yx) - v) / e.x;
+    float bands = v * 1.7 + uTime * 0.02;
+
+    float m = mod(uTime / 22.0 + uSeed, 4.0);
+    float next = smoothstep(0.75, 1.0, fract(m));
+    vec3 colour = mix(mood(m, bands), mood(mod(m + 1.0, 4.0), bands), next);
+    colour = pow(colour, vec3(2.0));
+
+    vec3 normal = normalize(vec3(-slope * 0.62, 1.0));
+    vec3 light = normalize(vec3(-0.5, 0.75, 0.75));
+    colour *= 0.35 + 1.0 * max(dot(normal, light), 0.0);
+    float sheen = pow(max(reflect(-light, normal).z, 0.0), 26.0);
+    float rim = pow(1.0 - normal.z, 1.6);
+    colour += sheen * 0.42 + rim * colour * 1.3;
+    return colour * (1.0 - 0.55 * dot(uv - 0.5, uv - 0.5));
+  }`;
+
+class Plasma extends ThreeSaver {
   id = 'plasma';
   name = 'Plasma';
   category = 'classic' as const;
+  protected toneMapping = THREE.NoToneMapping;
 
-  private ctx: CanvasRenderingContext2D | null = null;
-  private w = 0;
-  private h = 0;
-  private imgData: ImageData | null = null;
-  // Render at lower resolution for performance, then scale up
-  private scale = 4;
-
-  init(canvas: HTMLCanvasElement, width: number, height: number) {
-    this.ctx = canvas.getContext('2d')!;
-    this.w = width;
-    this.h = height;
-    this.ctx.imageSmoothingEnabled = false;
-    const sw = Math.ceil(width / this.scale);
-    const sh = Math.ceil(height / this.scale);
-    this.imgData = this.ctx.createImageData(sw, sh);
+  protected build() {
+    this.addBackdrop(PLASMA, { uSeed: { value: Math.random() * 40 } });
   }
 
-  draw(time: number, _dt: number) {
-    const ctx = this.ctx;
-    const img = this.imgData;
-    if (!ctx || !img) return;
-
-    const t = time * 0.001;
-    const sw = img.width;
-    const sh = img.height;
-    const data = img.data;
-
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        const v1 = Math.sin(x * 0.05 + t);
-        const v2 = Math.sin(y * 0.05 + t * 0.7);
-        const v3 = Math.sin((x * 0.05 + y * 0.05) + t * 0.5);
-        const v4 = Math.sin(Math.sqrt(
-          (x - sw / 2) * (x - sw / 2) + (y - sh / 2) * (y - sh / 2)
-        ) * 0.1 - t);
-
-        const v = (v1 + v2 + v3 + v4) * 0.25; // -1 to 1
-
-        const idx = (y * sw + x) * 4;
-        data[idx] = Math.floor((Math.sin(v * Math.PI) * 0.5 + 0.5) * 255);
-        data[idx + 1] = Math.floor((Math.sin(v * Math.PI + 2.094) * 0.5 + 0.5) * 255);
-        data[idx + 2] = Math.floor((Math.sin(v * Math.PI + 4.189) * 0.5 + 0.5) * 255);
-        data[idx + 3] = 255;
-      }
-    }
-
-    ctx.putImageData(img, 0, 0);
-    // Scale up to fill canvas
-    ctx.drawImage(ctx.canvas, 0, 0, sw, sh, 0, 0, this.w, this.h);
-  }
-
-  resize(width: number, height: number) {
-    this.w = width;
-    this.h = height;
-    if (this.ctx) {
-      const sw = Math.ceil(width / this.scale);
-      const sh = Math.ceil(height / this.scale);
-      this.imgData = this.ctx.createImageData(sw, sh);
-    }
-  }
-
-  destroy() {
-    this.ctx = null;
-    this.imgData = null;
-  }
+  protected frame() {}
 }
 
 export const plasma = new Plasma();

@@ -1,449 +1,277 @@
+// Queens 3D: eight queens looking for a square where none can take another.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import type { ScreensaverHack } from './types';
+import { ThreeSaver, between, paintTexture, softDot } from './stage';
 
-class Queens3D implements ScreensaverHack {
+const N = 8;
+const TILE = 1;
+const DUST = 220;
+const CELEBRATION = 9;
+
+const ROOM = `
+  vec3 paint(vec2 uv, vec2 p) {
+    float t = uTime * 0.05;
+    vec3 colour = mix(vec3(0.004, 0.004, 0.012), vec3(0.03, 0.022, 0.07), smoothstep(1.5, 0.0, length(p - vec2(0.0, 0.25))));
+    colour += vec3(0.09, 0.03, 0.12) * exp(-length(p - vec2(-1.1 + 0.3 * sin(t), 0.5)) * 1.7);
+    colour += vec3(0.015, 0.06, 0.12) * exp(-length(p - vec2(1.2, 0.3 + 0.3 * cos(t))) * 1.6);
+    return colour;
+  }`;
+
+/** Half the outline of a chess queen, from the base up. */
+const PROFILE: [number, number][] = [
+  [0, 0], [0.36, 0], [0.38, 0.04], [0.37, 0.1], [0.31, 0.13], [0.31, 0.17], [0.33, 0.2], [0.29, 0.25], [0.2, 0.33], [0.145, 0.48], [0.12, 0.68],
+  [0.115, 0.86], [0.2, 0.9], [0.205, 0.94], [0.14, 0.97], [0.165, 1.02], [0.17, 1.05], [0.135, 1.08], [0.16, 1.18], [0.235, 1.32], [0.2, 1.33], [0.15, 1.28], [0, 1.27],
+];
+
+const centre = (n: number) => (n - (N - 1) / 2) * TILE;
+
+class Queens3D extends ThreeSaver {
   id = 'queens';
   name = 'Queens 3D';
   category = 'gl' as const;
+  protected fov = 32;
+  protected glow = { strength: 0.35, radius: 0.6, threshold: 0.9 };
 
-  private renderer!: THREE.WebGLRenderer;
-  private scene!: THREE.Scene;
-  private camera!: THREE.PerspectiveCamera;
-  private composer!: EffectComposer;
-  
-  private w = 0;
-  private h = 0;
-  private N = 8;
-  private queens: number[] = []; // queens[row] = col, -1 = unplaced
-  private currentRow = 0;
-  private currentCol = 0;
-  
-  private time = 0;
-  private stepTimer = 0;
-  private stepInterval = 2.5; // Very slow, relaxed steps
-  private solved = false;
-  private solvedPause = 0;
-  private conflicts: [number, number][] = [];
-  private placing = true;
+  // Solver: each row tries its columns in its own random order, so every solution differs.
+  private order: number[][] = [];
+  private tried: number[] = [];
+  private placed: number[] = [];
+  private row = 0;
+  private steps = 0;
+  private wait = 0;
+  private solvedAt = -1;
 
-  // 3D Objects
-  private boardGroup!: THREE.Group;
-  private queenMeshes: (THREE.Mesh | null)[] = [];
-  private tileMeshes: THREE.Mesh[][] = [];
-  private conflictLight!: THREE.PointLight;
-  private rowHighlightLight!: THREE.PointLight;
-  
-  // Laser Trails
-  private trails: { [row: number]: { mesh: THREE.Mesh, life: number }[] } = {};
+  private queens: { real: THREE.Group; mirror: THREE.Group; material: THREE.MeshPhysicalMaterial; x: number; lift: number }[] = [];
+  private beams: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private lamps!: THREE.InstancedMesh;
+  private heat: THREE.Color[] = [];
+  private spot!: THREE.SpotLight;
 
-  private baseColorDark = 0x111118;
-  private baseColorLight = 0x333344;
-  private scanningColor = 0x3b82f6;
-
-  init(canvas: HTMLCanvasElement, width: number, height: number) {
-    this.w = width;
-    this.h = height;
-    
-    // Setup Three.js
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setSize(this.w, this.h);
-    this.renderer.setPixelRatio(window.devicePixelRatio);
+  protected build() {
+    this.queens = [];
+    this.beams = [];
+    this.heat = Array.from({ length: N * N }, () => new THREE.Color(0, 0, 0));
+    this.addBackdrop(ROOM);
+    this.addStudio('#0c0c16', [
+      { colour: '#ffffff', power: 9, size: [6, 2], at: [0, 8, 2] },
+      { colour: '#fff1dc', power: 6, size: [1, 9], at: [-7, 3, 5] },
+      { colour: '#dfe8ff', power: 5, size: [1, 9], at: [7, 3, 4] },
+      { colour: '#b45cff', power: 4, size: [4, 5], at: [-8, 2, -5] },
+      { colour: '#2fb8ff', power: 4, size: [4, 5], at: [8, 2, -5] },
+    ]);
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.spot = new THREE.SpotLight('#fff2de', 260, 40, 0.5, 0.7);
+    this.spot.position.set(4, 12, 5);
+    this.spot.castShadow = true;
+    this.spot.shadow.mapSize.set(1024, 1024);
+    this.spot.shadow.bias = -0.0008;
+    this.scene.add(this.spot);
 
-    this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x050510, 0.01);
-    this.renderer.setClearColor(0x050510, 1);
-
-    this.camera = new THREE.PerspectiveCamera(45, this.w / this.h, 1, 1000);
-    this.camera.position.set(0, 40, 50);
-    this.camera.lookAt(0, 0, 0);
-
-    // Post-Processing (Bloom)
-    const renderScene = new RenderPass(this.scene, this.camera);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 1.5, 0.4, 0.85);
-    bloomPass.threshold = 0.2;
-    bloomPass.strength = 1.2;
-    bloomPass.radius = 0.5;
-
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(renderScene);
-    this.composer.addPass(bloomPass);
-
-    // Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
-    this.scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xaabbff, 0.8);
-    dirLight.position.set(20, 50, 20);
-    dirLight.castShadow = true;
-    this.scene.add(dirLight);
-
-    this.conflictLight = new THREE.PointLight(0xff0044, 0, 40);
-    this.scene.add(this.conflictLight);
-    
-    this.rowHighlightLight = new THREE.PointLight(this.scanningColor, 1, 40);
-    this.scene.add(this.rowHighlightLight);
-
-    this.buildSkybox();
     this.buildBoard();
+    this.buildQueens();
+    this.buildDust();
     this.reset();
   }
 
-  private buildSkybox() {
-    // Generate beautiful starfield / nebula points
-    const starGeo = new THREE.BufferGeometry();
-    const starPos = [];
-    const starColors = [];
-    for(let i=0; i<1500; i++) {
-        const r = 100 + Math.random() * 100;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos((Math.random() * 2) - 1);
-        const x = r * Math.sin(phi) * Math.cos(theta);
-        const y = r * Math.sin(phi) * Math.sin(theta);
-        const z = r * Math.cos(phi);
-        starPos.push(x, y, z);
-        
-        // Nebula colors (purples, blues, pinks)
-        const hue = 0.6 + Math.random() * 0.3;
-        const color = new THREE.Color().setHSL(hue, 0.8, 0.8);
-        starColors.push(color.r, color.g, color.b);
+  private buildBoard() {
+    // Slightly see-through lacquer over mirrored pieces gives a true reflection.
+    const tile = new THREE.BoxGeometry(TILE * 0.965, 0.16, TILE * 0.965);
+    for (const dark of [true, false]) {
+      const veins = paintTexture(512, 512, (ctx) => {
+        ctx.fillStyle = dark ? '#0b0b13' : '#6f6b80';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 26; i++) {
+          ctx.strokeStyle = `rgba(${dark ? '150,130,220' : '255,250,255'},${between(0.05, 0.28)})`;
+          ctx.lineWidth = between(0.6, 3);
+          ctx.beginPath();
+          let [x, y] = [Math.random() * 512, Math.random() * 512];
+          ctx.moveTo(x, y);
+          for (let k = 0; k < 9; k++) ctx.lineTo((x += between(-20, 70)), (y += between(-50, 60)));
+          ctx.stroke();
+        }
+      });
+      const material = new THREE.MeshPhysicalMaterial({ map: veins, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: dark ? 0.7 : 0.84, envMapIntensity: 0.55 });
+      const cells = Array.from({ length: N * N }, (_, i) => i).filter((i) => ((i % N) + Math.floor(i / N)) % 2 === (dark ? 1 : 0));
+      const mesh = new THREE.InstancedMesh(tile, material, cells.length);
+      cells.forEach((i, k) => mesh.setMatrixAt(k, new THREE.Matrix4().makeRotationY((Math.floor(Math.random() * 4) * Math.PI) / 2).setPosition(centre(i % N), -0.08, centre(Math.floor(i / N)))));
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
     }
-    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
-    starGeo.setAttribute('color', new THREE.Float32BufferAttribute(starColors, 3));
-    const starMat = new THREE.PointsMaterial({ size: 1.5, vertexColors: true, transparent: true, opacity: 0.8 });
-    const stars = new THREE.Points(starGeo, starMat);
-    this.scene.add(stars);
+    const gold = new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 1, roughness: 0.22 });
+    const half = (N * TILE) / 2;
+    // The plinth also hides the mirrored pieces from anywhere but above.
+    const plinth = new THREE.MeshPhysicalMaterial({ color: '#0a0a12', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 0.5 });
+    for (let i = 0; i < 4; i++) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(N * TILE + 0.36, 0.26, 0.16), gold);
+      rail.rotation.y = (i * Math.PI) / 2;
+      rail.position.set(Math.sin(rail.rotation.y) * (half + 0.1), -0.1, Math.cos(rail.rotation.y) * (half + 0.1));
+      const side = new THREE.Mesh(new THREE.BoxGeometry(N * TILE + 0.3, 2.2, 0.1), plinth);
+      side.rotation.y = rail.rotation.y;
+      side.position.set(rail.position.x, -1.3, rail.position.z);
+      this.scene.add(rail, side);
+    }
+
+    // Light from inside the squares: blue while trying, red under attack, gold when solved.
+    this.lamps = new THREE.InstancedMesh(new THREE.PlaneGeometry(TILE * 0.93, TILE * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), N * N);
+    this.heat.forEach((colour, i) => {
+      this.lamps.setMatrixAt(i, new THREE.Matrix4().setPosition(centre(i % N), 0.006, centre(Math.floor(i / N))));
+      this.lamps.setColorAt(i, colour);
+    });
+    this.scene.add(this.lamps);
   }
 
-  private buildBoard() {
-    this.boardGroup = new THREE.Group();
-    this.scene.add(this.boardGroup);
-
-    const tileSize = 4;
-    const boardSize = tileSize * this.N;
-    const offset = -boardSize / 2 + tileSize / 2;
-
-    // Procedural Marble Texture (Canvas)
-    const marbleSize = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = marbleSize;
-    canvas.height = marbleSize;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, marbleSize, marbleSize);
-    for(let i=0; i<100; i++) {
-        ctx.beginPath();
-        ctx.moveTo(Math.random() * marbleSize, Math.random() * marbleSize);
-        ctx.lineTo(Math.random() * marbleSize, Math.random() * marbleSize);
-        ctx.strokeStyle = `rgba(0,0,0,${Math.random() * 0.1})`;
-        ctx.lineWidth = Math.random() * 3;
-        ctx.stroke();
-    }
-    const marbleTex = new THREE.CanvasTexture(canvas);
-    marbleTex.wrapS = THREE.RepeatWrapping;
-    marbleTex.wrapT = THREE.RepeatWrapping;
-
-    const geo = new THREE.BoxGeometry(tileSize * 0.95, 1, tileSize * 0.95);
-    // Highly reflective physical material
-    const matDark = new THREE.MeshPhysicalMaterial({ 
-        color: this.baseColorDark, 
-        roughness: 0.05, 
-        metalness: 0.1,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.1,
-        map: marbleTex
-    });
-    const matLight = new THREE.MeshPhysicalMaterial({ 
-        color: this.baseColorLight, 
-        roughness: 0.05, 
-        metalness: 0.1,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.1,
-        map: marbleTex
-    });
-
-    for (let r = 0; r < this.N; r++) {
-      this.tileMeshes[r] = [];
-      for (let c = 0; c < this.N; c++) {
-        const isDark = (r + c) % 2 === 1;
-        const mesh = new THREE.Mesh(geo, isDark ? matDark : matLight);
-        mesh.position.set(c * tileSize + offset, 0, r * tileSize + offset);
-        mesh.receiveShadow = true;
-        this.boardGroup.add(mesh);
-        this.tileMeshes[r].push(mesh);
+  private buildQueens() {
+    const body = new THREE.LatheGeometry(new THREE.SplineCurve(PROFILE.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(90), 48);
+    const ball = new THREE.SphereGeometry(1, 20, 16);
+    for (let i = 0; i < N; i++) {
+      const material = new THREE.MeshPhysicalMaterial({ metalness: 1, roughness: 0.13, clearcoat: 1, transparent: true });
+      const real = new THREE.Group();
+      const stem = new THREE.Mesh(body, material);
+      const orb = new THREE.Mesh(ball, material);
+      orb.scale.setScalar(0.085);
+      orb.position.y = 1.4;
+      real.add(stem, orb);
+      for (let k = 0; k < 9; k++) {
+        const pearl = new THREE.Mesh(ball, material);
+        pearl.scale.setScalar(0.042);
+        pearl.position.set(Math.cos((k / 9) * Math.PI * 2) * 0.222, 1.345, Math.sin((k / 9) * Math.PI * 2) * 0.222);
+        real.add(pearl);
       }
+      real.children.forEach((child) => (child.castShadow = true));
+      const mirror = real.clone();
+      mirror.children.forEach((child) => (child.castShadow = false));
+      mirror.scale.y = -1;
+      this.scene.add(real, mirror);
+      this.queens.push({ real, mirror, material, x: 0, lift: 1 });
+
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2450').multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      beam.visible = false;
+      this.scene.add(beam);
+      this.beams.push(beam);
     }
+  }
 
-    // Base of the board
-    const baseGeo = new THREE.BoxGeometry(boardSize + 2, 2, boardSize + 2);
-    const baseMat = new THREE.MeshStandardMaterial({ color: 0x11111a, roughness: 0.8 });
-    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.position.y = -1.5;
-    baseMesh.receiveShadow = true;
-    this.boardGroup.add(baseMesh);
+  private buildDust() {
+    const spots = Array.from({ length: DUST * 3 }, (_, i) => (i % 3 === 1 ? between(0, 6) : between(-7, 7)));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+    this.scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({ map: softDot(), color: '#8f86c8', size: 0.045, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+  }
 
-    // Glowing Queens
-    const queenGeo = new THREE.CylinderGeometry(0.1, 1.2, 4, 16);
-    const headGeo = new THREE.SphereGeometry(0.8, 16, 16);
-    headGeo.translate(0, 2.5, 0);
-    
-    // High emissive for bloom
-    const matQueen = new THREE.MeshStandardMaterial({ 
-      color: 0x000000, 
-      roughness: 0.2, 
-      metalness: 0.8,
-      emissive: 0x88bbff, // Glows blue/white
-      emissiveIntensity: 2.0
-    });
-
-    for (let i = 0; i < this.N; i++) {
-      const qGroup = new THREE.Group();
-      
-      const body = new THREE.Mesh(queenGeo, matQueen);
-      body.castShadow = true;
-      qGroup.add(body);
-      
-      const head = new THREE.Mesh(headGeo, matQueen);
-      head.castShadow = true;
-      qGroup.add(head);
-
-      qGroup.visible = false;
-      this.scene.add(qGroup);
-      this.queenMeshes[i] = qGroup as any as THREE.Mesh; 
-      this.trails[i] = [];
-    }
+  protected layout() {
+    // Portrait screens need to stand further back to fit the board.
+    this.camera.userData.distance = 15.2 * Math.max(1, 1.25 / this.aspect.value);
   }
 
   private reset() {
-    this.queens = Array(this.N).fill(-1);
-    this.currentRow = 0;
-    this.currentCol = 0;
-    this.solved = false;
-    this.solvedPause = 0;
-    this.conflicts = [];
-    this.placing = true;
-    
-    this.queenMeshes.forEach(q => { if (q) q.visible = false; });
-    this.conflictLight.intensity = 0;
-
-    // Clear trails
-    for (const row in this.trails) {
-        this.trails[row].forEach(t => {
-            this.scene.remove(t.mesh);
-            t.mesh.geometry.dispose();
-            (t.mesh.material as THREE.Material).dispose();
-        });
-        this.trails[row] = [];
-    }
-  }
-
-  private isSafe(row: number, col: number): boolean {
-    this.conflicts = [];
-    let safe = true;
-    for (let r = 0; r < row; r++) {
-      const c = this.queens[r];
-      if (c === -1) continue;
-      if (c === col || Math.abs(c - col) === Math.abs(r - row)) {
-        this.conflicts.push([r, c]);
-        safe = false;
-      }
-    }
-    return safe;
-  }
-
-  private step() {
-    if (this.solved) {
-      this.solvedPause += this.stepInterval;
-      if (this.solvedPause > 5) this.reset();
-      return;
-    }
-    if (this.currentRow >= this.N) {
-      this.solved = true;
-      this.conflicts = [];
-      return;
-    }
-    if (this.currentRow < 0) {
-      this.reset();
-      return;
-    }
-
-    if (this.placing) {
-      if (this.currentCol >= this.N) {
-        this.queens[this.currentRow] = -1;
-        this.currentRow--;
-        if (this.currentRow >= 0) {
-          this.currentCol = this.queens[this.currentRow] + 1;
-          this.queens[this.currentRow] = -1;
-        }
-        return;
-      }
-      if (this.isSafe(this.currentRow, this.currentCol)) {
-        this.queens[this.currentRow] = this.currentCol;
-        this.currentRow++;
-        this.currentCol = 0;
-      } else {
-        this.currentCol++;
-      }
-    }
-  }
-
-  private spawnTrail(row: number, pos: THREE.Vector3) {
-      const trailMat = new THREE.MeshBasicMaterial({
-          color: 0x4488ff,
-          transparent: true,
-          opacity: 0.8,
-          blending: THREE.AdditiveBlending
-      });
-      const trailGeo = new THREE.SphereGeometry(0.5, 8, 8);
-      const mesh = new THREE.Mesh(trailGeo, trailMat);
-      mesh.position.copy(pos);
-      this.scene.add(mesh);
-      this.trails[row].push({ mesh, life: 1.0 });
-  }
-
-  draw(_time: number, dt: number) {
-    if (!this.renderer || !this.composer) return;
-
-    this.time += dt;
-
-    this.stepTimer += dt;
-    while (this.stepTimer >= this.stepInterval) {
-      this.stepTimer -= this.stepInterval;
-      this.step();
-    }
-
-    this.boardGroup.rotation.y = this.time * 0.1;
-    
-    const tileSize = 4;
-    const boardSize = tileSize * this.N;
-    const offset = -boardSize / 2 + tileSize / 2;
-
-    for (let r = 0; r < this.N; r++) {
-      const q = this.queenMeshes[r];
-      if (!q) continue;
-
-      let targetC = this.queens[r];
-      let isScanning = false;
-
-      if (targetC === -1 && r === this.currentRow) {
-        targetC = this.currentCol;
-        isScanning = true;
-      }
-
-      if (targetC !== -1 && targetC < this.N) {
-        q.visible = true;
-        
-        const tx = targetC * tileSize + offset;
-        const tz = r * tileSize + offset;
-        
-        const localPos = new THREE.Vector3(tx, 2, tz);
-        localPos.applyMatrix4(this.boardGroup.matrixWorld);
-
-        const oldPos = q.position.clone();
-        q.position.lerp(localPos, 1.5 * dt);
-
-        if (oldPos.distanceTo(q.position) > 0.1 && !this.solved) {
-            this.spawnTrail(r, q.position);
-        }
-
-        if (isScanning) {
-          q.position.y = 4 + Math.sin(this.time * 2) * 0.5;
-        } else {
-          q.position.y = 2; 
-        }
-        
-        let conflictIntensity = 0;
-        if (isScanning && this.conflicts.length > 0) {
-            conflictIntensity = 5;
-            this.conflictLight.position.copy(q.position);
-            this.conflictLight.position.y += 2;
-        }
-        this.conflictLight.intensity = THREE.MathUtils.lerp(this.conflictLight.intensity, conflictIntensity, 2 * dt);
-
-      } else {
-        q.visible = false;
-      }
-
-      // Update trails
-      for (let i = this.trails[r].length - 1; i >= 0; i--) {
-          const t = this.trails[r][i];
-          t.life -= dt * 0.5; // slow fade speed
-          if (t.life <= 0) {
-              this.scene.remove(t.mesh);
-              t.mesh.geometry.dispose();
-              (t.mesh.material as THREE.Material).dispose();
-              this.trails[r].splice(i, 1);
-          } else {
-              (t.mesh.material as THREE.MeshBasicMaterial).opacity = t.life;
-              t.mesh.scale.setScalar(t.life);
-          }
-      }
-    }
-
-    if (this.currentRow < this.N && !this.solved) {
-        const localPos = new THREE.Vector3(0, 4, this.currentRow * tileSize + offset);
-        localPos.applyMatrix4(this.boardGroup.matrixWorld);
-        this.rowHighlightLight.position.lerp(localPos, 2 * dt);
-        this.rowHighlightLight.intensity = 2.0 + Math.sin(this.time * 2) * 0.5;
-    } else {
-        this.rowHighlightLight.intensity = 0;
-    }
-
-    for (let r = 0; r < this.N; r++) {
-        for (let c = 0; c < this.N; c++) {
-            const mesh = this.tileMeshes[r][c];
-            const mat = mesh.material as THREE.MeshPhysicalMaterial;
-            const isDark = (r + c) % 2 === 1;
-            
-            let targetColor = new THREE.Color(isDark ? this.baseColorDark : this.baseColorLight);
-            
-            if (!this.solved && r === this.currentRow && c === this.currentCol) {
-                targetColor.setHex(this.scanningColor);
-            } else if (this.solved) {
-                const dist = Math.sqrt(r*r + c*c);
-                if (Math.abs(Math.sin(this.time * 5 - dist * 0.5)) > 0.8) {
-                    targetColor.setHex(0x4ade80); // Success green glow
-                }
-            }
-
-            mat.color.lerp(targetColor, 2 * dt);
-            mat.emissive.copy(mat.color).multiplyScalar(0.2); // slight glow to tiles
-        }
-    }
-
-    this.composer.render();
-  }
-
-  resize(width: number, height: number) {
-    this.w = width;
-    this.h = height;
-    if (this.camera) {
-        this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
-    }
-    if (this.renderer) {
-        this.renderer.setSize(width, height);
-    }
-    if (this.composer) {
-        this.composer.setSize(width, height);
-    }
-  }
-
-  destroy() {
-    if (this.renderer) this.renderer.dispose();
-    this.scene?.traverse((object: THREE.Object3D) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
-            object.geometry.dispose();
-            if (Array.isArray(object.material)) {
-                object.material.forEach((m: THREE.Material) => m.dispose());
-            } else {
-                object.material.dispose();
-            }
-        }
+    this.order = Array.from({ length: N }, () => Array.from({ length: N }, (_, i) => i).sort(() => Math.random() - 0.5));
+    this.tried = Array(N).fill(0);
+    this.placed = [];
+    this.row = this.steps = 0;
+    this.wait = 0.8;
+    this.solvedAt = -1;
+    this.queens.forEach((q, i) => {
+      q.x = centre(this.order[i][0]);
+      q.lift = 1;
     });
+  }
+
+  private attackers(row: number, column: number): number[] {
+    return this.placed.flatMap((c, r) => (c === column || Math.abs(c - column) === row - r ? [r] : []));
+  }
+
+  /** One move of the search. Returns the pause before the next one. */
+  private step(): number {
+    this.steps++;
+    if (this.tried[this.row] >= N) {
+      // Nowhere left in this row: go back and move the queen before it.
+      this.tried[this.row] = 0;
+      this.row--;
+      this.placed.pop();
+      this.tried[this.row]++;
+      return 0.3;
+    }
+    const column = this.order[this.row][this.tried[this.row]];
+    if (this.attackers(this.row, column).length) {
+      this.tried[this.row]++;
+    } else {
+      this.placed.push(column);
+      this.row++;
+      if (this.row === N) this.solvedAt = this.clock.value;
+    }
+    // Unhurried at first, then brisker, so a long search still ends.
+    return Math.max(0.16, 0.62 - this.steps * 0.008);
+  }
+
+  protected frame(dt: number) {
+    const time = this.clock.value;
+    const solved = this.solvedAt >= 0;
+    const since = solved ? time - this.solvedAt : 0;
+    if (solved) {
+      if (since > CELEBRATION) this.reset();
+    } else if ((this.wait -= dt) <= 0) {
+      this.wait = this.step();
+    }
+
+    const trying = !solved && this.row < N && this.tried[this.row] < N ? this.order[this.row][this.tried[this.row]] : -1;
+    const threats = trying >= 0 ? this.attackers(this.row, trying) : [];
+    const ease = 1 - Math.exp(-dt * 11);
+    const leaving = solved ? THREE.MathUtils.smoothstep(since, CELEBRATION - 1.6, CELEBRATION) : 0;
+
+    this.queens.forEach((q, r) => {
+      const isPlaced = r < this.placed.length;
+      const isTrying = r === this.row && trying >= 0;
+      if (isPlaced) q.x += (centre(this.placed[r]) - q.x) * ease;
+      else if (isTrying) q.x += (centre(trying) - q.x) * ease;
+      const rest = isPlaced ? 0 : isTrying ? 0.5 : 1.6;
+      q.lift += (rest - q.lift) * (1 - Math.exp(-dt * 8));
+      const hop = solved ? Math.max(0, Math.sin(since * 3.2 - r * 0.55)) * 0.28 * Math.min(1, since) : 0;
+      const y = q.lift + hop + leaving * 1.4;
+      const opacity = (isPlaced ? 1 : isTrying ? 0.75 : 0) * (1 - leaving);
+      q.material.opacity += (opacity - q.material.opacity) * ease;
+      q.material.color.lerp(new THREE.Color(solved ? '#ffc94d' : isTrying ? (threats.length ? '#ff5d78' : '#8fd0ff') : '#dfe1ec'), ease);
+      for (const [group, side] of [[q.real, 1], [q.mirror, -1]] as const) {
+        group.visible = q.material.opacity > 0.02;
+        group.position.set(q.x, y * side - (side < 0 ? 0.02 : 0), centre(r));
+        group.rotation.y = time * 0.3 + r + (solved ? since * 1.5 : 0);
+      }
+    });
+
+    this.beams.forEach((beam, i) => {
+      beam.visible = i < threats.length;
+      if (!beam.visible) return;
+      const a = new THREE.Vector3(this.queens[this.row].x, 0.62, centre(this.row));
+      const b = new THREE.Vector3(this.queens[threats[i]].x, 0.62, centre(threats[i]));
+      beam.position.lerpVectors(a, b, 0.5);
+      beam.lookAt(b);
+      beam.scale.z = a.distanceTo(b);
+    });
+
+    const target = new THREE.Color();
+    this.heat.forEach((colour, i) => {
+      const [c, r] = [i % N, Math.floor(i / N)];
+      target.setRGB(0, 0, 0);
+      if (solved) {
+        const wave = Math.sin(Math.hypot(c - 3.5, r - 3.5) * 1.5 - since * 3.4);
+        target.set('#ffb52e').multiplyScalar(Math.max(0, wave) ** 3 * 0.75 * (1 - leaving));
+      } else if (r === this.row && c === trying) {
+        target.set(threats.length ? '#ff2450' : '#3aa0ff').multiplyScalar(0.95);
+      } else if (threats.some((t) => r === t && c === this.placed[t])) {
+        target.set('#ff2450').multiplyScalar(0.6);
+      } else if (r === this.row) {
+        target.set('#2f6bff').multiplyScalar(0.07);
+      }
+      colour.lerp(target, 1 - Math.exp(-dt * 9));
+      this.lamps.setColorAt(i, colour);
+    });
+    this.lamps.instanceColor!.needsUpdate = true;
+
+    const angle = time * 0.09;
+    const distance = this.camera.userData.distance as number;
+    const pitch = 0.56 + Math.sin(time * 0.13) * 0.1;
+    this.camera.position.set(Math.sin(angle) * Math.cos(pitch) * distance, Math.sin(pitch) * distance, Math.cos(angle) * Math.cos(pitch) * distance);
+    this.camera.lookAt(0, -0.25, 0);
+    this.spot.position.set(Math.sin(angle + 0.7) * 6, 12, Math.cos(angle + 0.7) * 6);
   }
 }
 

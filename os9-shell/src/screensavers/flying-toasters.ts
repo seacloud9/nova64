@@ -1,351 +1,240 @@
+// Flying toasters: a chrome squadron with feathered wings, and toast, over moonlit clouds.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import type { ScreensaverHack } from './types';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ThreeSaver, between, paintTexture } from './stage';
 
-class FlyingToasters3D implements ScreensaverHack {
+const TOASTERS = 11;
+const SLICES = 9;
+
+const NIGHT = `
+  vec3 paint(vec2 uv, vec2 p) {
+    vec3 colour = mix(vec3(0.02, 0.012, 0.07), vec3(0.001, 0.002, 0.014), smoothstep(0.0, 0.85, uv.y));
+    vec2 g = p * 16.0;
+    float star = hash(floor(g));
+    vec2 off = fract(g) - 0.2 - 0.6 * vec2(hash(floor(g) + 3.0), hash(floor(g) + 8.0));
+    float twinkle = 0.65 + 0.35 * sin(uTime * (1.0 + star * 2.0) + star * 50.0);
+    colour += step(0.72, star) * smoothstep(0.085 * star, 0.0, length(off)) * twinkle * vec3(0.75, 0.85, 1.0) * 0.8;
+    vec2 m = p - vec2(uAspect * 0.62, 0.6);
+    float d = length(m);
+    float disc = smoothstep(0.2, 0.193, d);
+    float craters = 0.72 + 0.4 * noise(m * 13.0 + 4.0) * noise(m * 29.0);
+    colour = mix(colour, vec3(1.0, 0.93, 0.78) * craters * 0.95, disc);
+    colour += vec3(0.45, 0.42, 0.7) * exp(-d * 2.7) * 0.2;
+    // Two banks of cloud sliding past, rim-lit by the moon.
+    for (float i = 0.0; i < 2.0; i++) {
+      vec2 q = p * vec2(0.75, 1.5) * (1.35 - i * 0.45) + vec2(uTime * (0.022 + i * 0.03) + i * 7.0, i * 3.0);
+      float n = fbm(q + fbm(q * 1.7) * 0.6);
+      float top = -0.42 - i * 0.36 + n * 0.75;
+      float body = smoothstep(top + 0.1, top - 0.35, p.y);
+      float rim = smoothstep(top + 0.12, top - 0.06, p.y) * smoothstep(top - 0.3, top, p.y);
+      vec3 shade = mix(vec3(0.055, 0.04, 0.13), vec3(0.016, 0.012, 0.05), i) + n * vec3(0.05, 0.035, 0.1);
+      colour = mix(colour, shade, body * 0.92);
+      colour += vec3(0.42, 0.38, 0.7) * rim * 0.22 * exp(-d * 0.7);
+    }
+    return colour;
+  }`;
+
+/** A fan of flattened feathers reaching along +z. */
+function feathers(count: number, length: number, spread: number): THREE.BufferGeometry {
+  const parts = Array.from({ length: count }, (_, i) => {
+    const t = i / (count - 1);
+    const reach = length * (1 - 0.45 * t ** 1.5);
+    const feather = new THREE.SphereGeometry(1, 10, 8);
+    feather.scale(0.34, 0.055, reach / 2);
+    feather.translate(0, 0, reach / 2);
+    feather.rotateY(-0.15 + t * spread);
+    feather.translate(t * 0.8 - 0.4, -t * 0.09, 0);
+    return feather;
+  });
+  return mergeGeometries(parts);
+}
+
+function sliceShape(size: number): THREE.Shape {
+  const shape = new THREE.Shape();
+  shape.moveTo(-1 * size, -1.15 * size);
+  shape.lineTo(1 * size, -1.15 * size).quadraticCurveTo(1.12 * size, -1.15 * size, 1.1 * size, -1 * size);
+  shape.lineTo(1.04 * size, 0.35 * size).bezierCurveTo(1.5 * size, 0.6 * size, 1.3 * size, 1.25 * size, 0.7 * size, 1.22 * size);
+  shape.lineTo(-0.7 * size, 1.22 * size).bezierCurveTo(-1.3 * size, 1.25 * size, -1.5 * size, 0.6 * size, -1.04 * size, 0.35 * size);
+  shape.lineTo(-1.1 * size, -1 * size).quadraticCurveTo(-1.12 * size, -1.15 * size, -1 * size, -1.15 * size);
+  return shape;
+}
+
+interface Flyer {
+  group: THREE.Group;
+  /** Shoulder and elbow joints, near side then far side. Empty for toast. */
+  wings: { shoulder: THREE.Group; elbow: THREE.Group; side: number }[];
+  slices: THREE.Object3D[];
+  speed: number;
+  phase: number;
+  spin: THREE.Vector3;
+}
+
+class FlyingToasters3D extends ThreeSaver {
   id = 'flying-toasters';
   name = 'Flying Toasters 3D';
   category = 'gl' as const;
+  protected fov = 38;
+  protected glow = { strength: 0.28, radius: 0.6, threshold: 0.9 };
 
-  private renderer!: THREE.WebGLRenderer;
-  private scene!: THREE.Scene;
-  private camera!: THREE.PerspectiveCamera;
-  private composer!: EffectComposer;
-  
-  private w = 0;
-  private h = 0;
-  private time = 0;
+  private flyers: Flyer[] = [];
 
-  private toasters: { group: THREE.Group, wings: THREE.Group[], isToast: boolean, speed: number, rotSpeed: number }[] = [];
-  
-  private toasterMat!: THREE.MeshStandardMaterial;
-  private wingMat!: THREE.MeshStandardMaterial;
-  private toastMat!: THREE.MeshStandardMaterial;
+  protected build() {
+    this.flyers = [];
+    this.camera.position.z = 50;
+    this.scene.fog = new THREE.Fog('#0a0820', 60, 115);
+    this.addBackdrop(NIGHT);
+    this.addStudio('#2b2c55', [
+      { colour: '#b9c0ff', power: 1.7, size: [16, 5], at: [-2, 3, 9] },
+      { colour: '#fff3dc', power: 4, size: [5, 4], at: [5, 6, 5] },
+      { colour: '#ffffff', power: 3, size: [12, 0.8], at: [0, 3, 8] },
+      { colour: '#6a5cff', power: 4, size: [6, 8], at: [-8, 1, 2] },
+      { colour: '#ff5fa8', power: 2.6, size: [12, 3], at: [0, -7, 3] },
+      { colour: '#4fc3ff', power: 3, size: [3, 8], at: [8, 0, -4] },
+    ]);
+    const moonlight = new THREE.DirectionalLight('#fff0d8', 1.3);
+    moonlight.position.set(20, 24, 26);
+    this.scene.add(moonlight, new THREE.HemisphereLight('#8f9dff', '#3a1f55', 0.5));
 
-  private lights: THREE.PointLight[] = [];
-
-  init(canvas: HTMLCanvasElement, width: number, height: number) {
-    this.w = width;
-    this.h = height;
-    
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setSize(this.w, this.h);
-    this.renderer.setPixelRatio(window.devicePixelRatio);
-
-    this.scene = new THREE.Scene();
-    this.renderer.setClearColor(0x0a0a1a);
-
-    this.camera = new THREE.PerspectiveCamera(50, this.w / this.h, 1, 500);
-    this.camera.position.set(0, 0, 50);
-
-    // Post-Processing
-    const renderScene = new RenderPass(this.scene, this.camera);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 1.2, 0.4, 0.85);
-    bloomPass.threshold = 0.1;
-    bloomPass.strength = 1.5;
-    bloomPass.radius = 0.8;
-
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(renderScene);
-    this.composer.addPass(bloomPass);
-
-    // Environment Map for Chrome Reflection
-    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    pmremGenerator.compileEquirectangularShader();
-    const envScene = new THREE.Scene();
-    
-    // Create a procedural nebula skybox for reflections
-    const envGeo = new THREE.SphereGeometry(100, 32, 32);
-    // Inside out sphere
-    envGeo.scale(-1, 1, 1);
-    
-    // Create a texture using canvas for the environment
-    const envCanvas = document.createElement('canvas');
-    envCanvas.width = 512;
-    envCanvas.height = 512;
-    const envCtx = envCanvas.getContext('2d')!;
-    const grad = envCtx.createLinearGradient(0, 0, 512, 512);
-    grad.addColorStop(0, '#ff00aa');
-    grad.addColorStop(0.5, '#000033');
-    grad.addColorStop(1, '#00ccff');
-    envCtx.fillStyle = grad;
-    envCtx.fillRect(0, 0, 512, 512);
-    // Draw some bright "stars" for sharp reflections
-    for(let i=0; i<100; i++) {
-        envCtx.fillStyle = '#ffffff';
-        envCtx.beginPath();
-        envCtx.arc(Math.random()*512, Math.random()*512, Math.random()*3+1, 0, Math.PI*2);
-        envCtx.fill();
-    }
-    const envTex = new THREE.CanvasTexture(envCanvas);
-    envTex.colorSpace = THREE.SRGBColorSpace;
-    const envMat = new THREE.MeshBasicMaterial({ map: envTex });
-    const envSphere = new THREE.Mesh(envGeo, envMat);
-    envScene.add(envSphere);
-
-    // Render environment to texture
-    const renderTarget = pmremGenerator.fromScene(envScene);
-    this.scene.environment = renderTarget.texture;
-
-    // Lights
-    const ambientLight = new THREE.AmbientLight(0x404040, 0.5); // Soft white
-    this.scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
-    dirLight.position.set(10, 20, 30);
-    this.scene.add(dirLight);
-
-    // Dynamic colored point lights to make chrome pop
-    const colors = [0xff0055, 0x00aaff, 0x55ff00];
-    for(let i=0; i<3; i++) {
-        const light = new THREE.PointLight(colors[i], 1.5, 100);
-        this.scene.add(light);
-        this.lights.push(light);
-    }
-
-    // Materials
-    this.toasterMat = new THREE.MeshStandardMaterial({ 
-        color: 0xdddddd, 
-        metalness: 1.0, 
-        roughness: 0.05,
-        envMapIntensity: 1.5
-    });
-    
-    this.wingMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        metalness: 0.1,
-        roughness: 0.8,
-        side: THREE.DoubleSide,
-        emissive: 0x111111
-    });
-
-    this.toastMat = new THREE.MeshStandardMaterial({
-        color: 0xd29d5b,
-        metalness: 0.05,
-        roughness: 0.9,
-        bumpScale: 0.02
-    });
-
-    // Create stars
-    const starsGeo = new THREE.BufferGeometry();
-    const starsVertices = [];
-    for (let i = 0; i < 300; i++) {
-        const x = (Math.random() - 0.5) * 300;
-        const y = (Math.random() - 0.5) * 300;
-        const z = -50 - Math.random() * 150;
-        starsVertices.push(x, y, z);
-    }
-    starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
-    const starsMat = new THREE.PointsMaterial({ 
-        color: 0xffffff, 
-        size: 0.8,
-        transparent: true,
-        opacity: 0.8,
-        blending: THREE.AdditiveBlending
-    });
-    const stars = new THREE.Points(starsGeo, starsMat);
-    this.scene.add(stars);
-
-    // Create instances
-    for (let i = 0; i < 15; i++) {
-        this.spawn(Math.random() > 0.3, true);
+    const kit = this.buildKit();
+    for (let i = 0; i < TOASTERS + SLICES; i++) {
+      const flyer = i < TOASTERS ? this.buildToaster(kit) : this.buildSlice(kit, i % 3 === 0);
+      flyer.group.scale.setScalar(i < TOASTERS ? 1.15 : 0.95);
+      this.scene.add(flyer.group);
+      this.flyers.push(flyer);
     }
   }
 
-  private createToasterMesh(): { group: THREE.Group, wings: THREE.Group[] } {
+  private buildKit() {
+    const crumb = paintTexture(256, 256, (ctx) => {
+      const gradient = ctx.createRadialGradient(128, 128, 20, 128, 128, 170);
+      gradient.addColorStop(0, '#d99a4e');
+      gradient.addColorStop(0.6, '#e9b970');
+      gradient.addColorStop(1, '#a8642a');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(120,66,22,0.25)' : 'rgba(255,226,170,0.25)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * 256, Math.random() * 256, between(0.6, 3), 0, 7);
+        ctx.fill();
+      }
+    });
+    crumb.repeat.set(0.4, 0.4);
+    crumb.offset.set(0.5, 0.5);
+    crumb.wrapS = crumb.wrapT = THREE.RepeatWrapping;
+    const bread = new THREE.ExtrudeGeometry(sliceShape(1.15), { depth: 0.34, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.08, bevelSegments: 3, curveSegments: 10 });
+    bread.translate(0, 0, -0.17);
+    return {
+      shell: new RoundedBoxGeometry(5, 3.5, 2.7, 6, 0.75),
+      foot: new RoundedBoxGeometry(5.15, 0.55, 2.85, 4, 0.25),
+      slot: new RoundedBoxGeometry(3.4, 0.16, 0.5, 3, 0.07),
+      lever: new RoundedBoxGeometry(0.4, 0.3, 0.8, 3, 0.12),
+      dial: new THREE.CylinderGeometry(0.34, 0.38, 0.24, 28).rotateX(Math.PI / 2),
+      ring: new THREE.TorusGeometry(0.44, 0.045, 10, 36),
+      inner: feathers(9, 2.6, 0.5),
+      outer: feathers(9, 3.6, 0.95),
+      bread,
+      butter: new RoundedBoxGeometry(0.75, 0.75, 0.22, 3, 0.1),
+      chrome: new THREE.MeshStandardMaterial({ color: '#f1f2f8', metalness: 1, roughness: 0.07, envMapIntensity: 1.25 }),
+      dark: new THREE.MeshStandardMaterial({ color: '#14141c', roughness: 0.35, metalness: 0.3 }),
+      hot: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff6a1f').multiplyScalar(3), toneMapped: false }),
+      plume: new THREE.MeshStandardMaterial({ color: '#d9dcf0', roughness: 0.8, envMapIntensity: 0.35 }),
+      crust: new THREE.MeshStandardMaterial({ color: '#7a4217', roughness: 0.85 }),
+      crumb: new THREE.MeshStandardMaterial({ map: crumb, roughness: 0.9 }),
+      gold: new THREE.MeshPhysicalMaterial({ color: '#ffd85a', roughness: 0.25, clearcoat: 1 }),
+    };
+  }
+
+  private buildToaster(kit: ReturnType<FlyingToasters3D['buildKit']>): Flyer {
     const group = new THREE.Group();
-    
-    // Body - Use rounded box for better reflections
-    const bodyGeo = new THREE.BoxGeometry(4, 3, 2, 4, 4, 4);
-    // Smooth the normals
-    bodyGeo.computeVertexNormals();
-    const body = new THREE.Mesh(bodyGeo, this.toasterMat);
-    group.add(body);
-
-    // Slots
-    const slotGeo = new THREE.BoxGeometry(3, 0.5, 0.2);
-    const slotMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
-    const slot1 = new THREE.Mesh(slotGeo, slotMat);
-    slot1.position.set(0, 1.5, 0.4);
-    group.add(slot1);
-    const slot2 = new THREE.Mesh(slotGeo, slotMat);
-    slot2.position.set(0, 1.5, -0.4);
-    group.add(slot2);
-
-    // Dial
-    const dialGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 16);
-    dialGeo.rotateX(Math.PI / 2);
-    const dial = new THREE.Mesh(dialGeo, new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.5, roughness: 0.5 }));
-    dial.position.set(1.5, -0.5, 1.0);
-    group.add(dial);
-
-    // Wings
-    const wings: THREE.Group[] = [];
-    const wingShape = new THREE.Shape();
-    wingShape.moveTo(0, 0);
-    wingShape.quadraticCurveTo(1.5, 0.5, 2, 0);
-    wingShape.quadraticCurveTo(1.5, -0.5, 0, -0.2);
-    wingShape.lineTo(0, 0);
-
-    const wingGeo = new THREE.ShapeGeometry(wingShape);
-    
-    const leftWingPivot = new THREE.Group();
-    const leftWing = new THREE.Mesh(wingGeo, this.wingMat);
-    leftWing.position.set(0, 0, 0);
-    leftWing.rotation.x = -Math.PI / 2;
-    leftWingPivot.add(leftWing);
-    leftWingPivot.position.set(0, 1, 1);
-    group.add(leftWingPivot);
-    wings.push(leftWingPivot);
-
-    const rightWingPivot = new THREE.Group();
-    const rightWing = new THREE.Mesh(wingGeo, this.wingMat);
-    rightWing.position.set(0, 0, 0);
-    rightWing.rotation.x = Math.PI / 2;
-    rightWingPivot.add(rightWing);
-    rightWingPivot.position.set(0, 1, -1);
-    group.add(rightWingPivot);
-    wings.push(rightWingPivot);
-
-    return { group, wings };
+    const add = (geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], x: number, y: number, z: number, parent: THREE.Object3D = group) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    };
+    add(kit.shell, kit.chrome, 0, 0, 0);
+    add(kit.foot, kit.dark, 0, -1.6, 0);
+    const slices = [-0.6, 0.6].map((z) => {
+      add(kit.slot, kit.hot, 0, 1.7, z);
+      return add(kit.bread, [kit.crumb, kit.crust], 0, 0.9, z);
+    });
+    add(kit.lever, kit.dark, -2.65, 0.5, 0);
+    add(kit.dial, kit.dark, 1.55, -0.65, 1.42);
+    add(kit.ring, kit.hot, 1.55, -0.65, 1.36);
+    const wings = [1, -1].map((side) => {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(0.3, 0.75, side * 1.3);
+      shoulder.scale.z = side;
+      const elbow = new THREE.Group();
+      elbow.position.z = 2;
+      add(kit.inner, kit.plume, 0, 0, 0, shoulder);
+      add(kit.outer, kit.plume, 0, 0.03, 0, elbow);
+      shoulder.add(elbow);
+      group.add(shoulder);
+      return { shoulder, elbow, side };
+    });
+    return { group, wings, slices, speed: between(5.5, 8.5), phase: Math.random() * 6.28, spin: new THREE.Vector3() };
   }
 
-  private createToastMesh(): THREE.Group {
+  private buildSlice(kit: ReturnType<FlyingToasters3D['buildKit']>, buttered: boolean): Flyer {
     const group = new THREE.Group();
-    const toastGeo = new THREE.BoxGeometry(2.5, 3, 0.4, 4, 4, 1);
-    
-    // Add some noise to toast geometry
-    const pos = toastGeo.attributes.position;
-    for(let i=0; i<pos.count; i++) {
-        if (Math.abs(pos.getZ(i)) > 0.1) {
-            pos.setZ(i, pos.getZ(i) + (Math.random() - 0.5) * 0.05);
-        }
+    group.add(new THREE.Mesh(kit.bread, [kit.crumb, kit.crust]));
+    if (buttered) {
+      const butter = new THREE.Mesh(kit.butter, kit.gold);
+      butter.position.set(0.1, 0.1, 0.3);
+      butter.rotation.z = 0.4;
+      group.add(butter);
     }
-    toastGeo.computeVertexNormals();
-
-    const toast = new THREE.Mesh(toastGeo, this.toastMat);
-    group.add(toast);
-
-    // Crust
-    const crustGeo = new THREE.BoxGeometry(2.6, 3.1, 0.3);
-    const crustMat = new THREE.MeshStandardMaterial({ color: 0x4a2a10, roughness: 0.95 });
-    const crust = new THREE.Mesh(crustGeo, crustMat);
-    group.add(crust);
-
-    return group;
+    group.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+    return { group, wings: [], slices: [], speed: between(4, 6), phase: Math.random() * 6.28, spin: new THREE.Vector3(between(-0.5, 0.5), between(-0.7, 0.7), between(-0.3, 0.3)) };
   }
 
-  private spawn(isToaster: boolean, initial: boolean = false) {
-    let group: THREE.Group;
-    let wings: THREE.Group[] = [];
-
-    if (isToaster) {
-        const t = this.createToasterMesh();
-        group = t.group;
-        wings = t.wings;
-    } else {
-        group = this.createToastMesh();
-    }
-
-    const scale = isToaster ? 1 + Math.random() * 0.5 : 0.8 + Math.random() * 0.4;
-    group.scale.setScalar(scale);
-
-    const startX = 40 + Math.random() * 30;
-    const startY = initial ? (Math.random() - 0.5) * 60 : 30 + Math.random() * 30;
-    const startZ = (Math.random() - 0.5) * 40;
-
-    group.position.set(startX, startY, startZ);
-
-    // Toasters fly diagonally down-left
-    group.rotation.y = -Math.PI / 4; 
-    group.rotation.z = Math.PI / 8;
-
-    this.scene.add(group);
-
-    this.toasters.push({
-        group,
-        wings,
-        isToast: !isToaster,
-        speed: 3 + Math.random() * 5,
-        rotSpeed: isToaster ? 0 : (Math.random() - 0.5) * 0.5
+  protected layout() {
+    // Lanes across the flight path, shuffled in depth, keep the squadron from bunching up.
+    const span = this.span();
+    this.flyers.forEach((flyer, i) => {
+      const lane = (i * 0.618) % 1;
+      const along = ((i * 7) % this.flyers.length) / this.flyers.length;
+      flyer.group.userData = { lane, along: along * span.length, depth: -26 + ((i * 11) % this.flyers.length) * 1.75 };
     });
   }
 
-  draw(_time: number, dt: number) {
-    if (!this.renderer || !this.composer) return;
-    this.time += dt;
-
-    // Animate lights
-    for(let i=0; i<this.lights.length; i++) {
-        const light = this.lights[i];
-        light.position.x = Math.sin(this.time * 0.5 + i * 2) * 40;
-        light.position.y = Math.cos(this.time * 0.3 + i * 3) * 30;
-        light.position.z = Math.sin(this.time * 0.4 + i) * 20;
-    }
-
-    for (let i = this.toasters.length - 1; i >= 0; i--) {
-        const t = this.toasters[i];
-        
-        // Move diagonally
-        t.group.position.x -= t.speed * dt;
-        t.group.position.y -= t.speed * 0.8 * dt;
-
-        if (t.isToast) {
-            t.group.rotation.x += t.rotSpeed * dt;
-            t.group.rotation.y += t.rotSpeed * dt;
-        } else {
-            // Flap wings
-            const flap = Math.sin(this.time * 5 + i) * 0.4;
-            t.wings[0].rotation.z = flap;
-            t.wings[1].rotation.z = flap;
-        }
-
-        // Remove and respawn if off screen
-        if (t.group.position.x < -60 || t.group.position.y < -50) {
-            this.scene.remove(t.group);
-            t.group.traverse((child) => {
-                if (child instanceof THREE.Mesh) {
-                    child.geometry.dispose();
-                }
-            });
-            this.toasters.splice(i, 1);
-            this.spawn(Math.random() > 0.3);
-        }
-    }
-
-    this.composer.render();
+  /** Half the visible height and width at z = 0, and the length of the flight path. */
+  private span() {
+    const tall = 50 * Math.tan(THREE.MathUtils.degToRad(this.fov / 2)) * 1.45;
+    const wide = tall * this.aspect.value;
+    return { tall, wide, length: 2 * (tall + wide) };
   }
 
-  resize(width: number, height: number) {
-    this.w = width;
-    this.h = height;
-    if (this.camera) {
-        this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
+  protected frame(dt: number) {
+    const time = this.clock.value;
+    const { tall, wide, length } = this.span();
+    for (const { group, wings, slices, speed, phase, spin } of this.flyers) {
+      const path = group.userData;
+      path.along = (path.along + speed * dt) % length;
+      // Down and to the left, as they always have.
+      const across = (path.lane - 0.5) * (tall + wide) * 1.25;
+      const down = path.along - length / 2;
+      group.position.set(-down * 0.82 + across * 0.5, -down * 0.5 + across * 0.72, path.depth);
+      if (!wings.length) {
+        group.rotation.x += spin.x * dt;
+        group.rotation.y += spin.y * dt;
+        group.rotation.z += spin.z * dt;
+        continue;
+      }
+      const beat = time * (4.4 + (phase % 1)) + phase;
+      group.position.y += Math.sin(beat - 0.6) * 0.35;
+      group.rotation.set(0.34, 0.42 + Math.sin(time * 0.4 + phase) * 0.16, 0.2 + Math.sin(time * 0.6 + phase) * 0.06);
+      for (const { shoulder, elbow, side } of wings) {
+        shoulder.rotation.x = -side * (0.35 + Math.sin(beat) * 0.62);
+        elbow.rotation.x = -(0.12 + Math.sin(beat - 0.9) * 0.5);
+      }
+      // Toast pops up now and then.
+      const pop = Math.max(0, Math.sin(time * 0.55 + phase * 3)) ** 8;
+      slices.forEach((slice, i) => (slice.position.y = 0.35 + pop * (1.15 + i * 0.2)));
     }
-    if (this.renderer) {
-        this.renderer.setSize(width, height);
-    }
-    if (this.composer) {
-        this.composer.setSize(width, height);
-    }
-  }
-
-  destroy() {
-    if (this.renderer) this.renderer.dispose();
-    this.scene?.traverse((object: THREE.Object3D) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
-            object.geometry.dispose();
-            if (Array.isArray(object.material)) {
-                object.material.forEach((m: THREE.Material) => m.dispose());
-            } else {
-                object.material.dispose();
-            }
-        }
-    });
-    this.toasters = [];
   }
 }
 

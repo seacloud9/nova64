@@ -8,27 +8,14 @@
 //   drawStarburst, drawDiamond, drawTriangle, drawWave, drawSpiral, scrollingText,
 //   drawPanel, drawHealthBar, createMinimap, drawMinimap, n64Palette
 
-import { rgba8 } from './api.js';
+import { rgba8, unpackRGBA64 } from './api.js';
 
 // ─── colour helpers ───────────────────────────────────────────────────────────
 
-/** Unpack an rgba8() BigInt into {r,g,b,a} 0-255 floats */
+/** Unpack a colour into {r,g,b,a} 0-255 floats */
 function _unpack(c) {
-  if (typeof c === 'bigint') {
-    return {
-      r: Number((c >> 48n) & 0xffffn) / 257,
-      g: Number((c >> 32n) & 0xffffn) / 257,
-      b: Number((c >> 16n) & 0xffffn) / 257,
-      a: Number(c & 0xffffn) / 257,
-    };
-  }
-  const bc = BigInt(Math.floor(c));
-  return {
-    r: Number((bc >> 48n) & 0xffffn) / 257,
-    g: Number((bc >> 32n) & 0xffffn) / 257,
-    b: Number((bc >> 16n) & 0xffffn) / 257,
-    a: Number(bc & 0xffffn) / 257,
-  };
+  const { r, g, b, a } = unpackRGBA64(c);
+  return { r: r / 257, g: g / 257, b: b / 257, a: a / 257 };
 }
 
 /** Linearly interpolate two rgba8 colours. t = 0..1 */

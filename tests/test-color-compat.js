@@ -6,6 +6,8 @@
 import assert from 'assert';
 import { GpuThreeJS } from '../runtime/backends/threejs/gpu-threejs.js';
 import { normalizeColorToHex, materialsModule } from '../runtime/backends/threejs/materials.js';
+import { stdApi, rgba8 as runtimeRgba8, unpackRGBA64 } from '../runtime/api.js';
+import { Framebuffer64 } from '../runtime/framebuffer.js';
 
 // Inline rgba8 / packRGBA64 so we can test the full roundtrip without loading
 // the GPU layer (which depends on Three.js and browser globals).
@@ -81,6 +83,29 @@ test('normalizeColorToHex result can be JSON.stringify-ed without throwing', () 
 test('normalizeColorToHex result is a Number (not BigInt)', () => {
   const c = rgba8(100, 200, 50, 255);
   assert.strictEqual(typeof normalizeColorToHex(c), 'number');
+});
+
+test('2D colours: 0xRRGGBB is opaque and matches rgba8()', () => {
+  assert.deepEqual(unpackRGBA64(0x1a80ff), unpackRGBA64(runtimeRgba8(0x1a, 0x80, 0xff)));
+  assert.deepEqual(unpackRGBA64(0x000000), unpackRGBA64(runtimeRgba8(0, 0, 0)));
+});
+
+test('2D colours: a longer hex literal is 0xRRGGBBAA', () => {
+  assert.deepEqual(unpackRGBA64(0xff800040), unpackRGBA64(runtimeRgba8(255, 128, 0, 0x40)));
+});
+
+test('cls(), rect() and print() all accept hex colours', () => {
+  const fb = new Framebuffer64(16, 16);
+  const api = {};
+  stdApi({ getFramebuffer: () => fb }).exposeTo(api);
+  const px = (x, y) =>
+    [...fb.pixels.slice((y * 16 + x) * 4, (y * 16 + x) * 4 + 4)].map(v => v / 257);
+  api.cls(0x102030);
+  assert.deepEqual(px(15, 15), [0x10, 0x20, 0x30, 255]);
+  api.rect(0, 0, 2, 2, 0xff0000, true);
+  assert.deepEqual(px(0, 0), [255, 0, 0, 255]);
+  api.print('|', 8, 0, 0xffffff);
+  assert.ok([...fb.pixels].filter(v => v === 65535).length > 16 * 16 + 12);
 });
 
 const makeMaterial = options => GpuThreeJS.prototype.createN64Material(options);

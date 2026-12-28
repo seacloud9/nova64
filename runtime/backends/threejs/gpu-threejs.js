@@ -170,6 +170,9 @@ export class GpuThreeJS {
     // Keep a persistent Uint8Array - modify in-place rather than replacing ref
     const overlayPixels = new Uint8Array(w * h * 4);
     const overlayTexture = new THREE.DataTexture(overlayPixels, w, h, THREE.RGBAFormat);
+    // Carts pick 2D colours in sRGB. Untagged, they are brightened a second time
+    // on output and every HUD looks washed out.
+    overlayTexture.colorSpace = THREE.SRGBColorSpace;
     overlayTexture.needsUpdate = true;
     // flipY=false means data row 0 = bottom of screen; we account for this in update
     overlayTexture.flipY = false;
@@ -181,6 +184,7 @@ export class GpuThreeJS {
       transparent: true,
       depthTest: false,
       depthWrite: false,
+      toneMapped: false,
       blending: THREE.NormalBlending,
     });
     const overlayMesh = new THREE.Mesh(overlayGeometry, overlayMaterial);

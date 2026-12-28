@@ -357,8 +357,10 @@
   function createCube(size, color, pos, opts, maybePos, maybeOpts) {
     ensureInit();
     let sx, sy, sz, cubeColor, cubePos, cubeOpts;
+    // Box form createCube(w, h, d, color[, pos][, opts]): `pos` is a number
+    // only in this form (the cube form takes a position array there).
     if (
-      arguments.length >= 5 &&
+      arguments.length >= 4 &&
       typeof size === 'number' &&
       typeof color === 'number' &&
       typeof pos === 'number'
@@ -4600,6 +4602,11 @@
     return 0;
   }
   function setInstanceTransform(handle, i, x, y, z, rx, ry, rz, sx, sy, sz) {
+    // The libretro core's form: one 16-number column-major matrix.
+    if (x && typeof x === 'object' && x.length >= 16) {
+      coreCompat.scene.setInstanceTransforms(handle, i, x);
+      return;
+    }
     const h = _resolveInstanceHandle(handle);
     if (!h) return;
     call('instance.setTransform', {

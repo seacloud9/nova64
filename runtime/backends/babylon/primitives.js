@@ -68,7 +68,8 @@ function normalizeCubeArgs(size = 1, color = 0xffffff, position = [0, 0, 0], opt
     Number.isFinite(width) &&
     Number.isFinite(height) &&
     Number.isFinite(depth) &&
-    Number.isFinite(boxColor)
+    // rgba8() colours are BigInts: createCube(w, h, d, rgba8(...)) is a box too
+    (Number.isFinite(boxColor) || typeof boxColor === 'bigint')
   ) {
     return {
       width,

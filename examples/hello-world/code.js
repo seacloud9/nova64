@@ -1,5 +1,6 @@
 // Hello World — Nova64 showcase
-// Orbiting geometry in a star field with post-processing. Z · Space = next preset.
+// Orbiting PBR geometry under HDR space skies with post-processing.
+// Z · Space = next preset.
 
 const { printCentered, rgba8 } = nova64.draw;
 const {
@@ -11,6 +12,7 @@ const {
   setScale,
   removeMesh,
   setMeshEmissive,
+  setSurface,
 } = nova64.scene;
 const { setCameraPosition, setCameraTarget, setCameraFOV } = nova64.camera;
 const {
@@ -18,10 +20,11 @@ const {
   setLightDirection,
   setFog,
   clearSkybox,
+  createHDRSkybox,
   createSpaceSkybox,
   enableSkyboxAutoAnimate,
 } = nova64.light;
-const { enableBloom, enableChromaticAberration, enableVignette } = nova64.fx;
+const { enableBloom, enableChromaticAberration, enableVignette, setToneMapping } = nova64.fx;
 const { btnp, keyp } = nova64.input;
 
 const PRESETS = [
@@ -31,6 +34,7 @@ const PRESETS = [
     ring: rgba8(80, 60, 220, 255),
     orb: rgba8(255, 220, 80, 255),
     fog: rgba8(0, 2, 18, 255),
+    hdr: 'nova64_space_deep_2k.hdr',
     name: 'COSMIC BLUE',
   },
   {
@@ -39,15 +43,17 @@ const PRESETS = [
     ring: rgba8(220, 60, 120, 255),
     orb: rgba8(255, 200, 40, 255),
     fog: rgba8(12, 2, 6, 255),
+    hdr: 'nova64_space_ember_2k.hdr',
     name: 'NEBULA RED',
   },
   {
-    nebula: 0x44ff88,
-    core: rgba8(40, 220, 120, 255),
-    ring: rgba8(60, 180, 80, 255),
-    orb: rgba8(200, 255, 120, 255),
-    fog: rgba8(0, 8, 4, 255),
-    name: 'AURORA GREEN',
+    nebula: 0xaa44ff,
+    core: rgba8(190, 90, 255, 255),
+    ring: rgba8(255, 120, 200, 255),
+    orb: rgba8(140, 255, 220, 255),
+    fog: rgba8(6, 2, 14, 255),
+    hdr: 'nova64_space_violet_2k.hdr',
+    name: 'VIOLET DRIFT',
   },
 ];
 
@@ -71,22 +77,35 @@ function buildScene() {
   orbs = [];
 
   const P = PRESETS[preset];
-  createSpaceSkybox({ starCount: 1200, nebulae: true, nebulaColor: P.nebula });
-  enableSkyboxAutoAnimate(0.4);
+  // An HDR nebula panorama lights the scene and reflects in the metal; its key
+  // star becomes the sun. Hosts without HDR keep the procedural star field.
+  const sky = createHDRSkybox?.('/assets/sky/hdr/' + P.hdr, { sunLight: true });
+  const fallback = () => {
+    createSpaceSkybox({ starCount: 1200, nebulae: true, nebulaColor: P.nebula });
+    enableSkyboxAutoAnimate(0.4);
+  };
+  if (sky?.catch) sky.catch(fallback);
+  else fallback();
   setFog(P.fog, 25, 90);
 
+  // Core: a hex-plated cube with glowing seams
   core = createCube(1.1, P.core, [0, 0, 0]);
-  setMeshEmissive(core, P.core, 1.4);
+  if (setSurface) setSurface(core, 'hex', { color: 0x2a2a34, emissive: P.core, scale: 1.5 });
+  else setMeshEmissive(core, P.core, 1.4);
 
-  ring1 = createTorus(2.0, 0.09, P.ring, [0, 0, 0]);
-  setMeshEmissive(ring1, P.ring, 1.8);
+  // Rings: polished gold and brushed steel
+  ring1 = createTorus(2.0, 0.09, 0xd9b45f, [0, 0, 0], { radialSegments: 16, tubularSegments: 96 });
+  if (setSurface) setSurface(ring1, 'metal', { color: 0xd9b45f, roughness: 0.18 });
+  else setMeshEmissive(ring1, P.ring, 1.8);
 
-  ring2 = createTorus(2.8, 0.07, rgba8(180, 140, 255, 255), [0, 0, 0]);
-  setMeshEmissive(ring2, rgba8(180, 140, 255, 255), 1.4);
+  ring2 = createTorus(2.8, 0.07, 0xc8ccd8, [0, 0, 0], { radialSegments: 16, tubularSegments: 96 });
+  if (setSurface) setSurface(ring2, 'scratched', { color: 0xc8ccd8, roughness: 0.3 });
+  else setMeshEmissive(ring2, rgba8(180, 140, 255, 255), 1.4);
 
+  // Orbs: glowing crystal
   for (let i = 0; i < ORB_COUNT; i++) {
     const a = (i / ORB_COUNT) * Math.PI * 2;
-    const orb = createSphere(0.22, P.orb, [Math.cos(a) * ORBIT_R, 0, Math.sin(a) * ORBIT_R]);
+    const orb = createSphere(0.22, P.orb, [Math.cos(a) * ORBIT_R, 0, Math.sin(a) * ORBIT_R], 32);
     setMeshEmissive(orb, P.orb, 2.0);
     orbs.push(orb);
   }
@@ -97,8 +116,10 @@ export function init() {
   t = 0;
   setCameraFOV(60);
   setAmbientLight(0x112233, 0.4);
-  setLightDirection(-0.5, -1, -0.3);
-  enableBloom(2.2);
+  setLightDirection(-0.5, 1, -0.3);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(1.2, 0.5, 0.9);
   enableChromaticAberration(0.003);
   enableVignette(0.15, 0.82);
   buildScene();

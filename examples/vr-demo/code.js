@@ -21,32 +21,49 @@ export function init() {
   nova64.camera.setCameraTarget(0, 1, 0);
   nova64.camera.setCameraFOV(70);
 
-  // Floor
-  floor = nova64.scene.createPlane(ROOM_SIZE * 2, ROOM_SIZE * 2, 0x334455, [0, 0, 0]);
-  nova64.scene.rotateMesh(floor, -Math.PI / 2, 0, 0);
+  const setSurface = nova64.scene.setSurface;
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
 
-  // Walls (transparent so VR boundary is visible)
-  const wallColor = 0x223344;
+  // Floor: polished marble tiles
+  floor = nova64.scene.createPlane(ROOM_SIZE * 2, ROOM_SIZE * 2, 0xd8d2c8, [0, 0, 0]);
+  nova64.scene.rotateMesh(floor, -Math.PI / 2, 0, 0);
+  setSurface?.(floor, 'tiles', { color: 0xd8d2c8, roughness: 0.3, scale: 5 });
+
+  // Low walls, so the sky (and the VR boundary) stays visible
+  const wallColor = 0x9a948a;
   const back = nova64.scene.createPlane(ROOM_SIZE * 2, 4, wallColor, [0, 2, -ROOM_SIZE]);
   const left = nova64.scene.createPlane(ROOM_SIZE * 2, 4, wallColor, [-ROOM_SIZE, 2, 0]);
   nova64.scene.rotateMesh(left, 0, Math.PI / 2, 0);
   const right = nova64.scene.createPlane(ROOM_SIZE * 2, 4, wallColor, [ROOM_SIZE, 2, 0]);
   nova64.scene.rotateMesh(right, 0, -Math.PI / 2, 0);
+  for (const wall of [back, left, right]) {
+    setSurface?.(wall, 'concrete', { color: wallColor, scale: 4 });
+  }
 
   // Ambient lighting
   nova64.light.setAmbientLight(0x404060, 0.6);
   nova64.light.createPointLight(0x00ccff, 2.0, 20, [3, 4, 2]);
   nova64.light.createPointLight(0xff6600, 1.5, 20, [-3, 4, -2]);
 
-  // Fog for atmosphere
-  nova64.light.setFog(0x0a0a1a, 5, 25);
+  // Misty morning HDR: sky, reflections and the sun in one; fog matches it.
+  nova64.light.setLightDirection?.(0.4, 1, 0.3);
+  const { createHDRSkybox, createGradientSkybox } = nova64.light;
+  const sky = createHDRSkybox?.('/assets/sky/hdr/kloofendal_misty_morning_puresky_1k.hdr', {
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x8aa0b8, 0xe0dcd4));
+  else createGradientSkybox?.(0x8aa0b8, 0xe0dcd4);
+  nova64.light.setFog(0xd4d4d0, 12, 60);
+  nova64.fx?.setToneMapping?.('aces', 1);
+  nova64.fx?.enableBloom?.(0.3, 0.4, 3); // linear-HDR threshold: only the sun and speculars glow
+  nova64.fx?.enableFXAA?.();
 
   // Scatter some objects
   for (let i = 0; i < 8; i++) {
     const x = (Math.random() - 0.5) * 8;
     const z = (Math.random() - 0.5) * 8;
     const y = 0.5 + Math.random() * 2;
-    const color = Math.random() * 0xffffff;
+    const color = Math.floor(Math.random() * 0xffffff);
     const obj =
       i % 2 === 0
         ? nova64.scene.createCube(0.5 + Math.random() * 0.5, color, [x, y, z], {
@@ -55,11 +72,10 @@ export function init() {
         : nova64.scene.createSphere(0.3 + Math.random() * 0.3, color, [x, y, z], {
             material: 'metallic',
           });
+    const look = ['plastic', 'metal', 'crystal', 'carbon'][i % 4];
+    setSurface?.(obj, look, { color, seed: i + 1 });
     objects.push({ mesh: obj, vel: { x: 0, y: 0, z: 0 }, rot: Math.random() * 2 - 1 });
   }
-
-  // Skybox
-  nova64.light.createGradientSkybox(0x0a0a2e, 0x1a1a4e);
 }
 
 export function update(dt) {

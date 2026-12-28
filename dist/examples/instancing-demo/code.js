@@ -19,12 +19,22 @@ const {
   setRotation,
   setInstanceColor,
   setInstanceTransform,
+  setSurface,
   updateLODs,
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { createPointLight, setAmbientLight, setDirectionalLight, setFog, setPointLightPosition } =
   nova64.light;
-const { F, enableBloom, enableVignette } = nova64.fx;
+const { F, enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
+const { createGradientSkybox, createHDRSkybox } = nova64.light;
+
+// Each scene gets its own HDR sky (backdrop + image-based light), falling
+// back to a gradient on hosts without HDR support.
+function sceneSky(file, top, bottom, intensity = 1) {
+  const sky = createHDRSkybox?.('/assets/sky/hdr/' + file, { intensity });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(top, bottom));
+  else createGradientSkybox?.(top, bottom);
+}
 const { key, keyp } = nova64.input;
 const { pulse } = nova64.util;
 
@@ -37,6 +47,7 @@ let showHUD = true;
 let crystalId = null;
 let dustId = null;
 let crystalLightId = null;
+let groundId = null;
 
 // Camera orbit
 let camAngle = 0;
@@ -57,9 +68,12 @@ function rand() {
 export async function init() {
   setCameraFOV(60);
   setAmbientLight(0x223344, 0.4);
-  setDirectionalLight([-1, -2, -1], 0xffffff, 1.2);
+  setDirectionalLight([-1, 2, -1], 0xffffff, 1.2); // the light's position: above
   setFog(0x0a0a1a, 30, 120);
-  enableBloom(0.8, 0.3, 0.5);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(0.6, 0.3, 1.2);
+  enableFXAA?.();
   enableVignette(1.0, 0.85);
 
   await loadScene(scene);
@@ -71,9 +85,9 @@ async function loadScene(id) {
   crystalId = dustId = crystalLightId = null;
   reseed(0x1a57a11c + id * 0x10001);
 
-  // Ground plane — shared across scenes
-  const ground = createPlane(200, 200, 0x1a2a1a, [0, 0, 0]);
-  setRotation(ground, -Math.PI / 2, 0, 0);
+  // Ground plane — shared across scenes (each scene picks its surface)
+  groundId = createPlane(200, 200, 0x1a2a1a, [0, 0, 0]);
+  setRotation(groundId, -Math.PI / 2, 0, 0);
 
   if (id === 1) await buildForestScene();
   else if (id === 2) await buildCrystalScene();
@@ -82,8 +96,10 @@ async function loadScene(id) {
 
 // ── Scene 1: Forest — 500 instanced trees ────────────────────────────────
 async function buildForestScene() {
-  setFog(0x0a1a08, 35, 130);
-  setAmbientLight(0x204020, 0.5);
+  sceneSky('kloofendal_misty_morning_puresky_1k.hdr', 0x8aa0b8, 0xd8dcd4, 0.8);
+  setFog(0x9aa49a, 20, 110);
+  setAmbientLight(0x204020, 0.3);
+  setSurface?.(groundId, 'grass', { color: 0x3a5a24, scale: 60 });
 
   // Trunks: 500 instanced cylinders
   const trunkId = createInstancedMesh('cylinder', 500, 0x4a2e10, {
@@ -129,6 +145,9 @@ async function buildForestScene() {
 
   finalizeInstances(trunkId);
   finalizeInstances(canopyId);
+  // Bark and leafy canopies; the per-instance colours tint the canopy maps
+  setSurface?.(trunkId, 'wood', { color: 0x5a3a1e, instanced: true });
+  setSurface?.(canopyId, 'grass', { color: 0xd0e0c8, roughness: 0.8, instanced: true });
 
   // Floating dust particles (animated in update)
   dustId = createInstancedMesh('sphere', 200, 0xaaffaa, {
@@ -145,8 +164,10 @@ async function buildForestScene() {
 
 // ── Scene 2: Crystal Field — instanced prisms with per-instance colour ─────
 async function buildCrystalScene() {
+  sceneSky('nova64_space_violet_2k.hdr', 0x05040e, 0x1a1030);
   setFog(0x0a0020, 30, 100);
   setAmbientLight(0x100030, 0.3);
+  setSurface?.(groundId, 'ice', { color: 0x1a1a2e, roughness: 0.2, scale: 30 });
   crystalLightId = createPointLight(0x6644ff, 4, 20, 0, 8, 0);
   createPointLight(0xff44aa, 3, 20, 10, 5, -10);
 
@@ -186,13 +207,21 @@ async function buildCrystalScene() {
     setInstanceColor(crystalId, i, hues[i % hues.length]);
   }
   finalizeInstances(crystalId);
+  setSurface?.(crystalId, 'crystal', {
+    color: 0xffffff,
+    emissive: 0x6a22cc,
+    emissiveIntensity: 0.6,
+    instanced: true,
+  });
 }
 
 // ── Scene 3: LOD Rock Field ──────────────────────────────────────────────────
 async function buildLODScene() {
-  setFog(0x1a1208, 40, 120);
-  setAmbientLight(0x302010, 0.6);
-  setDirectionalLight([-1, -2, 0.5], 0xffd090, 1.4);
+  sceneSky('wasteland_clouds_puresky_1k.hdr', 0x5a6a80, 0xd8b890);
+  setFog(0xb0a090, 40, 140);
+  setAmbientLight(0x302010, 0.3);
+  setDirectionalLight([-1, 2, 0.5], 0xffd090, 1.4);
+  setSurface?.(groundId, 'dirt', { color: 0x6a5238, scale: 50 });
 
   // One LOD rock model: high-poly close, low-poly far
   createLODMesh(
@@ -241,6 +270,7 @@ async function buildLODScene() {
     setInstanceColor(rocksId, i, (shade << 16) | ((shade - 0x10) << 8) | (shade - 0x20));
   }
   finalizeInstances(rocksId);
+  setSurface?.(rocksId, 'rock', { color: 0xd8d0c8, instanced: true });
 }
 
 // ── Update ───────────────────────────────────────────────────────────────────

@@ -23,7 +23,7 @@ const {
   setLightColor,
   setLightDirection,
 } = nova64.light;
-const { enableBloom, enableDithering, enableFXAA, enablePixelation, enableVignette } = nova64.fx;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { key } = nova64.input;
 const {
   Screen,
@@ -63,25 +63,34 @@ export async function init() {
   setCameraTarget(0, 0, 0);
   setCameraFOV(80); // Wide cinematic FOV
 
-  // Space atmosphere
-  enablePixelation(1.1);
-  enableDithering(true);
-  enableBloom(1.0, 0.4, 0.5); // Capital ship engine glow
+  // Space atmosphere: filmic tone mapping, PBR hulls, bloom on engines only
+  setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.45, metalness: 0.3 });
+  enableBloom(1.0, 0.4, 0.9); // Capital ship engine glow
   enableFXAA(); // Smooth ship silhouettes
   enableVignette(1.3, 0.9); // Cinematic space feel
-  // Pink-violet nebula behind the capital ships.
-  createSkyPreset?.('cosmos');
-  enableSkyboxAutoAnimate?.(0.3);
+  // Violet nebula HDR behind the capital ships (lights and reflects in the
+  // hulls); hosts without HDR keep the animated preset.
+  const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', {
+    intensity: 1.2,
+  });
+  const fallback = () => {
+    createSkyPreset?.('cosmos');
+    enableSkyboxAutoAnimate?.(0.3);
+  };
+  if (sky?.catch) sky.catch(fallback);
+  else fallback();
   setFog(0x0a0a30, 50, 150); // Lighter space fog with blue tint
 
   // 💡 PROPER LIGHTING SETUP - Make scene visible!
-  setLightDirection(0.5, -0.7, -0.5); // Directional key light
+  setLightDirection(0.5, 0.7, -0.5); // Directional key light (its position: above)
   setLightColor(0xaabbff); // Bright blue-white light
   setAmbientLight(0x334466); // Essential ambient light to see everything!
 
   // Create the epic space battle
   createStarfield();
-  createNebula();
+  // The HDR panorama is the nebula; the sphere clouds are for hosts without it
+  if (!nova64.light.createHDRSkybox) createNebula();
   createCapitalShips();
   createFighterSquadrons();
   createBattleEffects();
@@ -205,6 +214,9 @@ function createCapitalShips() {
     setScale(hull, ...config.size);
     setPosition(hull, ...config.pos);
     setRotation(hull, 0, Math.random() * Math.PI * 2, Math.sin(i) * 0.1);
+    // Panelled armour plate in the faction colour (after setScale, so the
+    // panels keep their size on the stretched box)
+    nova64.scene.setSurface?.(hull, 'hull', { color: config.color, seed: i + 1, scale: 3 });
 
     // Command bridge (brighter)
     const bridge = createCube(1, config.color + 0x222222);
@@ -214,11 +226,17 @@ function createCapitalShips() {
     // Engine glow (brighter cyan)
     const engine = createCube(1, 0x44ffff);
     setScale(engine, config.size[0] * 0.6, config.size[1] * 0.4, config.size[2] * 0.1);
+    nova64.scene.setSurface?.(engine, 'hex', {
+      color: 0x10303a,
+      emissive: 0x44ffff,
+      emissiveIntensity: 2,
+    });
     setPosition(engine, config.pos[0], config.pos[1], config.pos[2] - config.size[2] * 0.6);
 
     // Weapon turrets (brighter)
     for (let t = 0; t < 4; t++) {
-      const turret = createSphere(0.8, 0x999999, [0, 0, 0], 8);
+      const turret = createSphere(0.8, 0x999999, [0, 0, 0], 20);
+      nova64.scene.setSurface?.(turret, 'scratched', { color: 0x9aa0a8 });
       const offsetX = (t % 2 === 0 ? -1 : 1) * config.size[0] * 0.4;
       const offsetZ = (t < 2 ? -1 : 1) * config.size[2] * 0.3;
       setPosition(
@@ -528,7 +546,7 @@ export function update(dt) {
   // 💡 Dynamic lighting effects (maintains visibility!)
   const lightIntensity = battleIntensity;
   const lightX = 0.3 + Math.cos(time * 0.3) * 0.3;
-  const lightY = -0.7 + Math.sin(time * 0.4) * 0.2;
+  const lightY = 0.7 + Math.sin(time * 0.4) * 0.2;
   const lightZ = -0.5 + Math.sin(time * 0.2) * 0.3;
   setLightDirection(lightX, lightY, lightZ);
 

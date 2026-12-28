@@ -3,9 +3,11 @@
 // All inputs are visualized live so you can see exactly what the engine detects.
 
 const { print, printCentered, pset, rect, rgba8 } = nova64.draw;
-const { createCube, engine, rotateMesh } = nova64.scene;
+const { createCube, engine, rotateMesh, setSurface } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
+  nova64.light;
+const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
 const { btn, key, mouseX, mouseY } = nova64.input;
 const { color } = nova64.util;
 
@@ -36,10 +38,22 @@ let mouseTrail = [];
 export function init() {
   setCameraPosition(0, 0, 8);
   setCameraTarget(0, 0, 0);
-  setAmbientLight(0xffffff, 1.0);
+  setAmbientLight(0xffffff, 0.5);
+  setLightDirection(0.5, 1, 0.8);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/qwantani_night_puresky_1k.hdr', {
+    intensity: 0.2,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x0a1030, 0x2a3050));
+  else createGradientSkybox?.(0x0a1030, 0x2a3050);
   setFog(0x0a0a1a, 20, 50);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.5, 0.4, 1);
+  enableFXAA?.();
 
+  // A carbon-fibre cube with clearcoat: WASD turns it, so the reflections slide
   cube = createCube(2, cubeColor, [0, 0, 0], { material: 'holographic' });
+  setSurface?.(cube, 'carbon', { color: cubeColor, clearcoat: 1 });
 }
 
 export function update(dt) {

@@ -17,6 +17,20 @@ const PARTICLE_LIFETIME = 2;
 export async function init() {
   // Create a cursor sphere that follows the index finger tip
   cursor = nova64.scene.createSphere(0.15, 0xff00ff, [0, 0, -3], { material: 'holographic' });
+  nova64.scene.setSurface?.(cursor, 'crystal', { color: 0xff66ff, emissive: 0xff00ff });
+
+  // HDR environment: the orbs reflect it, and it is the backdrop whenever the
+  // webcam passthrough is unavailable (the camera feed replaces it otherwise).
+  try {
+    await nova64.light.createHDRSkybox?.('/assets/sky/hdr/qwantani_dusk_2_puresky_1k.hdr', {
+      intensity: 0.6,
+    });
+  } catch {
+    nova64.light.createGradientSkybox?.(0x1a1a40, 0xd08a6a);
+  }
+  nova64.fx?.setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  nova64.fx?.enableBloom?.(0.5, 0.4, 2); // linear-HDR threshold: orbs and highlights only
 
   // Ambient light
   nova64.light.setAmbientLight(0xffffff, 0.8);

@@ -13,9 +13,10 @@ const {
   printCentered,
   rgba8,
 } = nova64.draw;
-const { createCube, destroyMesh, setPosition, setRotation } = nova64.scene;
+const { createCube, destroyMesh, setPosition, setRotation, setSurface } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { setFog } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setFog } = nova64.light;
+const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
 const { isKeyPressed } = nova64.input;
 const { Screen, addScreen, centerY, startScreens, switchToScreen } = nova64.ui;
 const W = 640,
@@ -25,13 +26,22 @@ export async function init() {
   console.log('🖥️ Nova64 Screen Management Demo');
 
   // Setup 3D scene
-  cls();
+  cls(rgba8(0, 0, 0, 0));
   setCameraPosition(0, 5, 10);
   setCameraTarget(0, 0, 0);
   setCameraFOV(60);
 
-  // Set background fog
-  setFog(0x001122, 20, 100);
+  // HDR sky behind every screen, with fog to match its horizon
+  const sky = createHDRSkybox?.('/assets/sky/hdr/kloppenheim_02_puresky_1k.hdr', {
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x2a3a5a, 0xb0b8c0));
+  else createGradientSkybox?.(0x2a3a5a, 0xb0b8c0);
+  setFog(0x9aa4b0, 20, 100);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.3, 0.4, 3); // linear-HDR threshold: only the sun and speculars glow
+  enableFXAA?.();
 
   // Register Menu Screen
   addScreen('menu', {
@@ -77,7 +87,7 @@ export async function init() {
       const cx = W / 2;
 
       // Dark gradient background
-      drawGradient(0, 0, W, H, rgba8(5, 5, 22, 255), rgba8(16, 8, 42, 255), 'v');
+      drawGradient(0, 0, W, H, rgba8(5, 5, 22, 170), rgba8(16, 8, 42, 200), 'v');
 
       // Radial spotlight behind title
       drawRadialGradient(cx, 70, 120, rgba8(0, 180, 120, 35), rgba8(0, 0, 0, 0));
@@ -147,6 +157,7 @@ export async function init() {
       this.score = 0;
       this.time = 0;
       this.cube = createCube(2, 0x44aaff, [0, 0, 0]);
+      setSurface?.(this.cube, 'circuit', { color: 0x1a3a5a, emissive: 0x44aaff });
       this.rotation = 0;
     },
 
@@ -303,6 +314,6 @@ export function update(dt) {
 }
 
 export function draw() {
-  cls();
+  cls(rgba8(0, 0, 0, 0)); // transparent: the sky and 3D scene show through each screen
   // Screen manager handles drawing automatically
 }

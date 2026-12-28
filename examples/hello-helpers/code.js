@@ -103,6 +103,15 @@ function runStory() {
 
 function enterDungeon() {
   screen = 'game';
+  // PBR level geometry, lit by a starry-night HDR (seen as reflections in the
+  // glossy floor; the ceiling hides the sky itself)
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.4 });
+  const { createHDRSkybox } = nova64.light;
+  const sky = createHDRSkybox?.('/assets/sky/hdr/satara_night_no_lamps_1k.hdr', { intensity: 1.5 });
+  sky?.catch?.(() => {});
+  nova64.fx?.setToneMapping?.('aces', 1.1);
+  nova64.fx?.enableBloom?.(0.8, 0.4, 0.7);
+  nova64.fx?.enableFXAA?.();
   // 3) Level: build the maze from the grid above. The handle exposes
   //    isWall / cellToWorld / specialAt / destroy.
   level = nova64.level.fromGrid({

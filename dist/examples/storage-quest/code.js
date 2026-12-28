@@ -4,10 +4,20 @@
 // persist across full page reloads via saveData/loadData.
 
 const { print, printCentered, rect, rgba8 } = nova64.draw;
-const { createCube, createPlane, createSphere, getPosition, removeMesh, rotateMesh, setPosition } =
-  nova64.scene;
+const {
+  createCube,
+  createPlane,
+  createSphere,
+  getPosition,
+  removeMesh,
+  rotateMesh,
+  setPosition,
+  setSurface,
+} = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
+  nova64.light;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
 const { deleteData, loadData, saveData } = nova64.data;
@@ -32,7 +42,7 @@ function spawnGems(count) {
     const r = 3 + Math.random() * 6;
     const color = GEM_COLORS[(gems.length + i) % GEM_COLORS.length];
     gems.push({
-      mesh: createSphere(0.25, color, [Math.cos(angle) * r, 0.5, Math.sin(angle) * r], 6, {
+      mesh: createSphere(0.25, color, [Math.cos(angle) * r, 0.5, Math.sin(angle) * r], 16, {
         material: 'holographic',
         emissive: color,
       }),
@@ -51,12 +61,24 @@ export function init() {
 
   setCameraPosition(0, 12, 16);
   setCameraTarget(0, 0, 0);
-  setAmbientLight(0x334466, 1.1);
-  setFog(0x050515, 20, 45);
+  setAmbientLight(0x334466, 0.5);
+  setLightDirection(0.4, 1, 0.6);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/qwantani_dusk_2_puresky_1k.hdr', {
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x1a1a40, 0xd08a6a));
+  else createGradientSkybox?.(0x1a1a40, 0xd08a6a);
+  setFog(0x8a7a8a, 25, 70);
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.5, 0.4, 1.5);
+  enableFXAA?.();
+  enableVignette?.(0.5, 0.9);
 
-  // Ground
-  const ground = createPlane(30, 30, 0x0a0a22, [0, 0, 0]);
+  // Ground: an old sandstone courtyard
+  const ground = createPlane(30, 30, 0x8a7a64, [0, 0, 0]);
   rotateMesh(ground, -Math.PI / 2, 0, 0);
+  setSurface?.(ground, 'cobblestone', { color: 0x8a7a64, scale: 6 });
 
   // Ship color reflects upgrade level
   const shipColors = [0x0088ff, 0x00ffaa, 0xffaa00, 0xff44aa];
@@ -65,6 +87,7 @@ export function init() {
     material: 'metallic',
     emissive: 0x002244,
   });
+  setSurface?.(ship, 'hull', { color: shipColors[state.shipLevel % shipColors.length] });
 
   spawnGems(5 + state.level * 2);
 }

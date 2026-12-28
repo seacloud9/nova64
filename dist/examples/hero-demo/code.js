@@ -158,14 +158,22 @@ export async function init() {
   setCameraTarget(0, 1.0, -80);
   setCameraFOV(62);
 
-  // Atmosphere
+  // Atmosphere: a violet nebula HDR behind the synthwave sun (shader-driven
+  // scene, so no tone mapping: the neon keeps its full saturation)
+  const { createHDRSkybox, createGradientSkybox } = nova64.light;
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', {
+    intensity: 0.9,
+    rotation: 2.2,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x020010, 0x30104a));
+  else createGradientSkybox?.(0x020010, 0x30104a);
   setFog(0x020010, 8, 250);
   setAmbientLight(0x0c0030);
   createPointLight(0xff0080, 3.5, 180, [0, 12, -60]);
   createPointLight(0xff5500, 2.0, 200, [0, 30, -120]);
 
   // Post-processing
-  enableBloom(1.4, 0.35, 0.5);
+  enableBloom(1.4, 0.35, 0.6);
   enableVignette(1.1, 0.75);
 
   // ── SUN ── (3 layered spheres)

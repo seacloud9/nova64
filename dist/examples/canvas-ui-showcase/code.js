@@ -4,13 +4,13 @@
 
 const { circle, line, rect } = nova64.draw;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog } = nova64.light;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog } = nova64.light;
 const { parseCanvasUI, renderCanvasUI, updateCanvasUI } = nova64.ui;
 const { bezier, color, ellipse, pulse } = nova64.util;
 
 const SHOWCASE_XML = `<ui>
   <!-- Full background -->
-  <rect x="0" y="0" width="100%" height="100%" fill="#0a0a18" />
+  <rect x="0" y="0" width="100%" height="100%" fill="#0a0a1880" />
   <text x="320" y="6" anchor-x="center" color="#88aaff" size="9" bold="true"
         font="monospace">NML CANVAS UI SHOWCASE — ALL ELEMENTS</text>
   <line x1="0" y1="18" x2="640" y2="18" color="#334488" width="1" />
@@ -184,7 +184,10 @@ export function init() {
   uiFull = parseCanvasUI(SHOWCASE_XML);
   uiNoModal = parseCanvasUI(NO_MODAL_XML);
 
-  // Minimal 3D: just a dark clear
+  // 3D backdrop: a violet-nebula HDR panorama behind the UI
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', { intensity: 0.8 });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x05040e, 0x1a1030));
+  else createGradientSkybox?.(0x05040e, 0x1a1030);
   setFog(0x0a0a18, 20, 60);
   setAmbientLight(0x111122, 0.4);
   setCameraPosition(0, 0, 10);

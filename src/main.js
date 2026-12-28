@@ -14,7 +14,7 @@ import { textInputApi } from '../runtime/textinput.js';
 import { aabb, circle as circleCollision, raycastTilemap } from '../runtime/collision.js';
 import { audioApi } from '../runtime/audio.js';
 import { inputApi } from '../runtime/input.js';
-import { initTouchControls, touchApi } from '../runtime/touch-controls.js';
+import { initTouchControls, isTouchDevice, touchApi } from '../runtime/touch-controls.js';
 import { storageApi } from '../runtime/storage.js';
 import { screenApi } from '../runtime/screens.js';
 import { skyboxApi } from '../runtime/api-skybox.js';
@@ -52,6 +52,7 @@ import { tweenApi } from '../runtime/tween.js';
 import { DebugPanel } from '../runtime/debug-panel.js';
 import { registerCartResetHook } from '../runtime/cart-reset.js';
 import { createCoreCompat } from '../runtime/core-compat.js';
+import { createTitleScreen } from '../runtime/title-screen.js';
 import { createStudioCartFunction } from '../runtime/studio-executor.js';
 import { createG1WebBridge } from '../runtime/g1-web-bridge.js';
 import { acceptExecuteCode, StudioMessageType } from '../runtime/studio-protocol.js';
@@ -246,6 +247,17 @@ canvasUIApi().exposeTo(nova64api);
 
 // Connect input system to UI system for mouse events
 iApi.connectUI(uiApiInstance.setMousePosition, uiApiInstance.setMouseButton);
+
+Object.assign(
+  nova64api,
+  createTitleScreen({
+    cls: c => nova64api.cls(c),
+    rect: (x, y, w, h, c, fill) => nova64api.rect(x, y, w, h, c, fill),
+    print: (t, x, y, c, s) => nova64api.print(t, x, y, c, s),
+    rgba8: nova64api.rgba8,
+    isTouch: isTouchDevice,
+  })
+);
 
 // Libretro-core parity helpers (printBold, hline, setSkyColor, bursts, wave
 // manager, ...). Built on the primitives above; never overrides a native API.

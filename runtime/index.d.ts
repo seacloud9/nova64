@@ -552,6 +552,31 @@ export declare function threeDApi(gpu: unknown): ThreeDApiInstance;
 // UI API
 // ---------------------------------------------------------------------------
 
+export interface TitleScreenOptions {
+  /** One or two lines of display lettering (A-Z, 0-9). */
+  title: string | string[];
+  /** Seconds since the screen appeared; drives the intro and highlights. */
+  time: number;
+  kicker?: string;
+  tag?: string;
+  /** Defaults to PRESS SPACE, or TAP TO START on touch devices. */
+  prompt?: string;
+  /** [key, action] pairs, e.g. ['SPACE', 'FIRE']. Phones show the matching pad button. */
+  hints?: Array<[string, string]>;
+  /** Menu entries; replaces the prompt. */
+  items?: string[];
+  selected?: number;
+  stat?: string;
+  /** Lettering, accent and shade colours as [r, g, b]. */
+  top?: number[];
+  bottom?: number[];
+  accent?: number[];
+  shade?: number[];
+  align?: 'left' | 'center';
+  slant?: number;
+  size?: number;
+}
+
 export interface UIApiInstance {
   // Font / text
   setFont(fontName: string): void;
@@ -598,6 +623,8 @@ export interface UIApiInstance {
   drawButton(button: Button): void;
   updateAllButtons(): void;
   drawAllButtons(): void;
+  /** Draw a full start screen over the live 3D scene. See docs/NOVA64_UI_API.md. */
+  drawTitleScreen(options: TitleScreenOptions): void;
   removeButton(button: Button): void;
   clearButtons(): void;
 
@@ -1075,6 +1102,7 @@ export interface Nova64CartGlobals {
   drawButton: UIApiInstance['drawButton'];
   updateAllButtons: UIApiInstance['updateAllButtons'];
   drawAllButtons: UIApiInstance['drawAllButtons'];
+  drawTitleScreen: UIApiInstance['drawTitleScreen'];
   removeButton: UIApiInstance['removeButton'];
   clearButtons: UIApiInstance['clearButtons'];
   drawProgressBar: UIApiInstance['drawProgressBar'];

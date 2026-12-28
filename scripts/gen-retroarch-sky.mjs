@@ -38,7 +38,11 @@ const compat = fs
     ].join('\n')
   );
 const js = buildSync({
-  stdin: { contents: compat, resolveDir: root, sourcefile: 'native-skybox.js' },
+  stdin: {
+    contents: compat,
+    resolveDir: path.join(root, 'retroarch'),
+    sourcefile: 'native-skybox.js',
+  },
   bundle: true,
   format: 'iife',
   platform: 'neutral',

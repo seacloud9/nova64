@@ -385,6 +385,53 @@ export function draw() {
 }
 ```
 
+## Title Screens
+
+`nova64.ui.drawTitleScreen(options)` draws a whole start screen over your live 3D
+scene: display lettering, a start prompt and control hints. It clears the 2D
+layer itself, darkens only the area behind the words, and swaps keyboard hints
+for the on-screen pad buttons on phones.
+
+```javascript
+let state = 'start';
+let t = 0;
+
+export function init() {
+  // An invisible full-screen button lets players tap or click anywhere to start.
+  nova64.ui.createButton(0, 0, 640, 360, '', () => (state = 'playing'));
+}
+
+export function update(dt) {
+  t += dt;
+  if (state === 'start') {
+    nova64.ui.updateAllButtons();
+    if (nova64.input.keyp('Space')) state = 'playing';
+    return; // keep animating the scene here: it is your backdrop
+  }
+}
+
+export function draw() {
+  if (state !== 'start') return;
+  nova64.ui.drawTitleScreen({
+    title: ['STAR', 'FOX'], // one or two lines, A-Z 0-9
+    time: t,
+    kicker: 'NOVA 64',
+    tag: 'Fly the Arwing through a hostile nebula',
+    hints: [
+      ['WASD', 'STEER'],
+      ['SPACE', 'FIRE'],
+    ],
+    top: [120, 220, 255], // lettering, [r, g, b]
+    bottom: [30, 80, 255],
+    accent: [80, 220, 255],
+    slant: 0.2,
+  });
+}
+```
+
+For a menu, pass `items` and `selected` in place of the prompt. `align: 'center'`
+suits symmetrical scenes.
+
 ## Best Practices
 
 ### 1. Use Panels for Grouping

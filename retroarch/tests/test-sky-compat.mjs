@@ -126,3 +126,16 @@ test('environment presets contain linear HDR light panels, not just a flat tint'
     'HDR panels survive upload'
   );
 });
+
+test('the shared title screen is bundled and draws through the core', () => {
+  const { context } = native();
+  const prints = [];
+  context.nova64.draw = {
+    cls() {},
+    rect() {},
+    print: text => prints.push(text),
+    rgba8: (...c) => c,
+  };
+  context.nova64.ui.drawTitleScreen({ title: 'NOVA', time: 1, hints: [['SPACE', 'FIRE']] });
+  assert.deepEqual(prints, ['PRESS SPACE', 'SPACE', 'FIRE']);
+});

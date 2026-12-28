@@ -1,6 +1,7 @@
 // Copy the shared pure-JS blocks into the Godot shim, between their BEGIN/END
-// marker comments: createCoreCompat (runtime/core-compat.js) and
-// createProceduralSurfaces (runtime/procedural-surfaces.js). The shim is a
+// marker comments: createCoreCompat (runtime/core-compat.js),
+// createProceduralSurfaces (runtime/procedural-surfaces.js) and
+// createTitleScreen (runtime/title-screen.js). The shim is a
 // single script evaluated by QuickJS, so it can't import the modules. Run after
 // editing either file; tests/test-core-compat.js and
 // tests/test-procedural-surfaces.js check the copies match.
@@ -10,6 +11,7 @@ const SHIM = 'nova64-godot/godot_project/shim/nova64-compat.js';
 const BLOCKS = [
   { src: 'runtime/core-compat.js', name: 'core-compat' },
   { src: 'runtime/procedural-surfaces.js', name: 'procedural-surfaces' },
+  { src: 'runtime/title-screen.js', name: 'title-screen' },
 ];
 
 let shim = readFileSync(SHIM, 'utf8');

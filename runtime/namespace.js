@@ -465,6 +465,7 @@ export const NAMESPACE_MAP = {
     'drawButton',
     'updateAllButtons',
     'drawAllButtons',
+    'drawTitleScreen',
     'removeButton',
     'clearButtons',
     'uiProgressBar',

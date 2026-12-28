@@ -1,8 +1,10 @@
-// Built into generated/sky.h. The marked constructors/presets come directly
+// Built into generated/sky.h, along with the shared title screen helper
+// (runtime/title-screen.js). The marked constructors/presets come directly
 // from runtime/api-skybox.js; THREE math is bundled, without a browser renderer.
 import { Color } from 'three/src/math/Color.js';
 import { Matrix4 } from 'three/src/math/Matrix4.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
+import { createTitleScreen } from '../runtime/title-screen.js';
 (() => {
   const backendSkybox = null;
   const SPACE_FRAG = 'space',
@@ -210,6 +212,15 @@ import { Vector3 } from 'three/src/math/Vector3.js';
       auto = false;
     },
   };
+  nova64.ui = Object.assign(
+    nova64.ui || {},
+    createTitleScreen({
+      cls: c => nova64.draw.cls(c),
+      rect: (x, y, w, h, c, fill) => nova64.draw.rect(x, y, w, h, c, fill),
+      print: (t, x, y, c, s) => nova64.draw.print(t, x, y, c, s),
+      rgba8: (r, g, b, a) => nova64.draw.rgba8(r, g, b, a),
+    })
+  );
   Object.assign(nova64.light, api);
   Object.assign(globalThis, api);
   globalThis.__nova64TickSky = dt => {

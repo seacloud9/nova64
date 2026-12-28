@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 
 // ============================================================================
 // Context Menu System
@@ -114,24 +114,43 @@ export function ContextMenuOverlay() {
   );
 }
 
+type Side = 'left' | 'right';
+
+/** The root panel sits at x; submenus open beside their parent item instead. */
 function ContextMenuPanel({
   x,
   y,
+  side = 'right',
   items,
   onClose,
 }: {
-  x: number;
+  x?: number;
   y: number;
+  side?: Side;
   items: ContextMenuItem[];
   onClose: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [placed, setPlaced] = useState({ side, nudgeX: 0, nudgeY: 0 });
+  useLayoutEffect(() => {
+    const box = ref.current!.getBoundingClientRect();
+    // Submenus keep opening the way their parent did until they run out of room.
+    const outOfRoom = side === 'right' ? box.right > window.innerWidth - 8 : box.left < 8;
+    setPlaced({
+      side: outOfRoom ? (side === 'right' ? 'left' : 'right') : side,
+      nudgeX: Math.min(0, window.innerWidth - 8 - box.right),
+      nudgeY: Math.min(0, window.innerHeight - 8 - box.bottom),
+    });
+  }, [side]);
+
   return (
     <div
+      ref={ref}
       className="context-menu"
       style={{
         position: 'absolute',
-        left: x,
-        top: y,
+        ...(x !== undefined ? { left: x + placed.nudgeX } : { [placed.side === 'right' ? 'left' : 'right']: '100%' }),
+        top: y + placed.nudgeY,
         minWidth: 200,
         background: 'var(--gnome-panel)',
         border: '1px solid var(--gnome-border)',
@@ -141,11 +160,12 @@ function ContextMenuPanel({
         animation: 'menuSlideIn 0.12s ease-out',
         zIndex: 20001,
         padding: '4px 0',
+        whiteSpace: 'nowrap',
       }}
       onMouseDown={(e) => e.stopPropagation()}
     >
       {items.map((item, i) => (
-        <ContextMenuItemView key={i} item={item} onClose={onClose} />
+        <ContextMenuItemView key={i} item={item} side={placed.side} onClose={onClose} />
       ))}
     </div>
   );
@@ -153,9 +173,11 @@ function ContextMenuPanel({
 
 function ContextMenuItemView({
   item,
+  side,
   onClose,
 }: {
   item: ContextMenuItem;
+  side: Side;
   onClose: () => void;
 }) {
   const [showSub, setShowSub] = useState(false);
@@ -212,8 +234,8 @@ function ContextMenuItemView({
       )}
       {item.submenu && showSub && (
         <ContextMenuPanel
-          x={200}
           y={-4}
+          side={side}
           items={item.submenu}
           onClose={onClose}
         />

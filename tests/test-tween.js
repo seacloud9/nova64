@@ -377,6 +377,16 @@ export async function runTweenTests() {
     Assert.isEqual(Ease.outElastic(1), 1, 'outElastic(1) must be 1');
   });
 
+  runner.test('eased curves stay continuous (no jump halfway)', () => {
+    for (const [name, fn] of Object.entries(Ease)) {
+      if (name === 'step' || name === 'linear') continue;
+      for (let i = 1; i <= 400; i++) {
+        const jump = Math.abs(fn(i / 400) - fn((i - 1) / 400));
+        Assert.isTrue(jump < 0.15, `${name} jumps by ${jump.toFixed(2)} at t=${i / 400}`);
+      }
+    }
+  });
+
   // ── Clean up ──────────────────────────────────────────────────────────────
   killAllTweens();
 

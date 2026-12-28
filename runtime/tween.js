@@ -98,7 +98,7 @@ export const Ease = Object.freeze({
     const c = 1.70158 * 1.525;
     return t < 0.5
       ? (4 * t * t * ((c + 1) * 2 * t - c)) / 2
-      : ((-2 * t + 2) * (-2 * t + 2) * ((c + 1) * (-2 * t + 2) + c) + 2) / 2;
+      : ((-2 * t + 2) * (-2 * t + 2) * ((c + 1) * (2 * t - 2) + c) + 2) / 2;
   },
 
   // Elastic

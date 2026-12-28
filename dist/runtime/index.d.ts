@@ -157,6 +157,58 @@ export interface PBRMaps {
   aoMap?: THREE.Texture | null;
 }
 
+/** Procedural surface presets for setSurface(). */
+export type SurfacePreset =
+  | 'stone' | 'rock' | 'cobblestone' | 'concrete' | 'brick' | 'tiles' | 'marble' | 'wood'
+  | 'metal' | 'scratched' | 'rust' | 'hull' | 'hex' | 'circuit' | 'carbon' | 'plastic'
+  | 'fabric' | 'sand' | 'dirt' | 'grass' | 'snow' | 'ice' | 'crystal' | 'lava' | 'asphalt';
+
+export interface SurfaceOptions {
+  /** Main colour (hex or rgba8); defaults per preset. */
+  color?: number | bigint;
+  /** World units covered by one texture tile. */
+  scale?: number;
+  roughness?: number;
+  metalness?: number;
+  /** Normal-map strength (0 = flat). */
+  bump?: number;
+  seed?: number;
+  /** Texture resolution in pixels (default 256). */
+  size?: number;
+  /** Glow colour; lights the preset's glow mask (lava cracks, circuit traces, hex seams). */
+  emissive?: number | bigint;
+  emissiveIntensity?: number;
+  /** Target an instanced mesh id from createInstancedMesh. */
+  instanced?: boolean;
+  opacity?: number;
+  envMapIntensity?: number;
+  flatShading?: boolean;
+  doubleSided?: boolean;
+  veinColor?: number | bigint;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  sheen?: number;
+  sheenColor?: number | bigint;
+  transmission?: number;
+  ior?: number;
+  thickness?: number;
+  iridescence?: number;
+  anisotropy?: number;
+}
+
+export interface DisplaceOptions {
+  /** Largest offset, in local units (default 0.3). */
+  amount?: number;
+  /** Noise features per local unit (default 1). */
+  frequency?: number;
+  octaves?: number;
+  seed?: number;
+  /** Sharp crests instead of rolling bumps. */
+  ridged?: boolean;
+  /** Move along one local axis (heightfields) instead of the surface normal. */
+  axis?: 'x' | 'y' | 'z';
+}
+
 // ---------------------------------------------------------------------------
 // UI options
 // ---------------------------------------------------------------------------
@@ -463,6 +515,24 @@ export interface ThreeDApiInstance {
   loadNormalMap(url: string): Promise<THREE.Texture>;
   setNormalMap(meshId: MeshId, texture: THREE.Texture): void;
   setPBRMaps(meshId: MeshId, maps?: PBRMaps): void;
+
+  // Procedural surfaces & geometry
+  /** Noise-generated albedo/normal/roughness/metalness maps on a PBR material. */
+  setSurface(meshId: MeshId, preset: SurfacePreset, opts?: SurfaceOptions): boolean;
+  getSurfacePresets(): SurfacePreset[];
+  /** Push vertices with 3D noise, or with fn(x, y, z) → offset in local units. */
+  displaceMesh(
+    meshId: MeshId,
+    opts?: DisplaceOptions | ((x: number, y: number, z: number) => number)
+  ): boolean;
+  /**
+   * Material for plain primitives created after the call: 'standard' (PBR,
+   * lit by the HDR environment) or 'lambert' (the default). Resets per cart.
+   */
+  setDefaultMaterial(
+    type?: 'standard' | 'pbr' | 'lambert',
+    opts?: { roughness?: number; metalness?: number }
+  ): boolean;
 
   // Raycasting / stats
   raycastFromCamera(x: number, y: number): THREE.Intersection | null;
@@ -976,6 +1046,10 @@ export interface Nova64CartGlobals {
   loadNormalMap: ThreeDApiInstance['loadNormalMap'];
   setNormalMap: ThreeDApiInstance['setNormalMap'];
   setPBRMaps: ThreeDApiInstance['setPBRMaps'];
+  setSurface: ThreeDApiInstance['setSurface'];
+  getSurfacePresets: ThreeDApiInstance['getSurfacePresets'];
+  displaceMesh: ThreeDApiInstance['displaceMesh'];
+  setDefaultMaterial: ThreeDApiInstance['setDefaultMaterial'];
   raycastFromCamera: ThreeDApiInstance['raycastFromCamera'];
   get3DStats: ThreeDApiInstance['get3DStats'];
   getScene: ThreeDApiInstance['getScene'];

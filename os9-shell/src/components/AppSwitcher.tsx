@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAppStore, useWindowStore } from '../os/stores';
 import { UISounds } from '../os/sounds';
+import { AppIcon } from './AppIcon';
 
 // ============================================================================
 // App Switcher — Cmd+Tab overlay to switch between running apps
@@ -175,14 +176,9 @@ export function AppSwitcher() {
             }}
           >
             <div
-              style={{
-                fontSize: 48,
-                lineHeight: 1,
-                marginBottom: 8,
-                filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.5))',
-              }}
+              style={{ height: 48, marginBottom: 8, color: 'var(--gnome-text)' }}
             >
-              {entry.icon}
+              <AppIcon id={entry.appId} emoji={entry.icon} size={48} />
             </div>
             <div
               style={{

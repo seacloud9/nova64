@@ -4,6 +4,7 @@ import { novaContext } from '../os/context';
 import { openFinderAt } from '../apps/Finder';
 import { showContextMenu, ContextMenuItem } from './ContextMenu';
 import { UISounds } from '../os/sounds';
+import { AppIcon } from './AppIcon';
 import {
   BACKGROUND_PRESETS,
   HTML_BACKGROUND_EXAMPLES,
@@ -313,7 +314,9 @@ export function Desktop() {
           onDoubleClick={() => handleItemDoubleClick(item)}
           onContextMenu={e => handleItemContextMenu(e, item)}
         >
-          <div className="desktop-icon-image">{item.icon}</div>
+          <div className="desktop-icon-image">
+            <AppIcon id={item.id} emoji={item.icon} size={48} />
+          </div>
           <div className="desktop-icon-label">{item.name}</div>
         </div>
       ))}

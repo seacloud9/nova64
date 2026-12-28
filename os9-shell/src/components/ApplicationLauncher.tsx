@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { novaContext } from '../os/context';
+import { AppIcon } from './AppIcon';
 
 interface AppItem {
   id: string;
@@ -142,7 +143,9 @@ export function ApplicationLauncher({ onClose }: Props) {
                 className="app-launcher-item"
                 onClick={() => handleLaunchApp(app.id)}
               >
-                <div className="app-launcher-icon">{app.icon}</div>
+                <div className="app-launcher-icon">
+                  <AppIcon id={app.id} emoji={app.icon} size={60} />
+                </div>
                 <div className="app-launcher-name">{app.name}</div>
                 <div className="app-launcher-description">{app.description}</div>
               </div>

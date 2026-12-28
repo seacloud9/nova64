@@ -75,7 +75,15 @@ const CAPABILITY_GATED_BACKEND_SURFACE_GROUPS = Object.freeze({
     'removeInstancedMesh',
   ]),
   lod: Object.freeze(['createLODMesh', 'setLODPosition', 'removeLODMesh', 'updateLODs']),
-  pbr: Object.freeze(['loadNormalMap', 'setNormalMap', 'setPBRMaps', 'setPBRProperties']),
+  pbr: Object.freeze([
+    'loadNormalMap',
+    'setNormalMap',
+    'setPBRMaps',
+    'setPBRProperties',
+    'setSurface',
+    'getSurfacePresets',
+    'displaceMesh',
+  ]),
   particles: Object.freeze([
     'createParticleSystem',
     'setParticleEmitter',

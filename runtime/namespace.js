@@ -152,6 +152,10 @@ export const NAMESPACE_MAP = {
     'setNormalMap',
     'setPBRMaps',
     'setPBRProperties',
+    // Procedural surfaces & geometry (runtime/procedural-surfaces.js)
+    'setSurface',
+    'getSurfacePresets',
+    'displaceMesh',
     // Raycasting & stats
     'raycastFromCamera',
     'get3DStats',

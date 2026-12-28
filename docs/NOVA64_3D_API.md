@@ -242,6 +242,87 @@ Toggles color dithering for authentic retro look.
 nova64.fx.enableDithering(true);
 ```
 
+### Procedural Surfaces
+
+#### `setSurface(meshId, preset, options?)`
+
+Give a mesh a physically based material whose albedo, normal, roughness/metalness
+and (for glowing presets) emissive maps are generated from seamless noise when the
+cart loads. No image files are needed.
+
+- `preset`: `stone`, `rock`, `cobblestone`, `concrete`, `brick`, `tiles`, `marble`,
+  `wood`, `metal`, `scratched`, `rust`, `hull`, `hex`, `circuit`, `carbon`,
+  `plastic`, `fabric`, `sand`, `dirt`, `grass`, `snow`, `ice`, `crystal`, `lava`,
+  `asphalt` (also `getSurfacePresets()`)
+- `options.color`: main colour; each preset has its own default
+- `options.scale`: world units covered by one texture tile. UVs are laid out in
+  world units, so a long wall and a small crate get the same texel density
+- `options.roughness`, `options.metalness`: base values; the maps vary around them
+- `options.bump`: normal-map strength (0 = flat)
+- `options.seed`: change it for a different pattern
+- `options.emissive`, `options.emissiveIntensity`: light the preset's glow mask
+  (lava cracks, circuit traces, hex seams, crystal edges)
+- `options.instanced: true`: target an id from `createInstancedMesh`
+- Also `opacity`, `envMapIntensity`, `flatShading`, `doubleSided`, `veinColor`
+  (marble) and the physical layers `clearcoat`, `sheen`, `transmission`, `ior`,
+  `iridescence`, `anisotropy`
+
+Meshes with the same preset and options share one material and one set of
+textures. Each surface takes roughly 10–40 ms to generate at the default 256×256.
+
+```js
+const wall = nova64.scene.createCube(8, 3, 0.4, 0x9c4a30, [0, 1.5, -4]);
+nova64.scene.setSurface?.(wall, 'brick', { color: 0x9c4a30, scale: 2 });
+
+const floor = nova64.scene.createPlane(40, 40, 0x7d7770, [0, 0, 0]);
+nova64.scene.setRotation(floor, -Math.PI / 2, 0, 0);
+nova64.scene.setSurface?.(floor, 'cobblestone', { scale: 3 });
+
+const core = nova64.scene.createSphere(1, 0x2a211e, [0, 2, 0], 48);
+nova64.scene.setSurface?.(core, 'lava', { emissiveIntensity: 3 });
+```
+
+Surfaces need an environment to reflect: any sky (`createSkyPreset`,
+`createGradientSkybox`, `createSpaceSkybox`, `createHDRSkybox`) bakes one.
+
+Call `setSurface` after `setScale`: box UVs are laid out from the mesh's scale at
+the time of the call. Avoid it on meshes that each get a unique colour or scale
+(game-of-life cells, randomly sized debris): every distinct option set generates
+its own textures. Keep the options fixed and let the per-mesh colour vary instead.
+
+Backends: full texture maps on Three.js. Babylon.js and Godot apply the preset's
+colour, roughness, metalness and glow as plain PBR values. The RetroArch core has
+no `setSurface` yet, so call it as `setSurface?.(…)` and create the mesh in the
+colour you want there.
+
+#### `displaceMesh(meshId, options | fn)`
+
+Move vertices with 3D noise: boulders and asteroids from spheres, terrain from a
+subdivided plane. Vertices that share a position move together, so seams don't
+crack, and normals are recomputed smoothly.
+
+- `options.amount`: largest offset in local units (default 0.3)
+- `options.frequency`: noise features per local unit (default 1)
+- `options.octaves` (default 4), `options.seed`, `options.ridged` (sharp crests)
+- `options.axis`: `'x'`, `'y'` or `'z'` to move along one local axis (heightfields)
+  instead of along the surface normal
+- Or pass `fn(x, y, z) => offset` (local coordinates) to use your own height
+  function, for example the one your gameplay also samples
+
+```js
+const rock = nova64.scene.createSphere(1.5, 0x7a6d60, [4, 1, 0], 48);
+nova64.scene.displaceMesh?.(rock, { amount: 0.5, frequency: 0.7, octaves: 5 });
+nova64.scene.setSurface?.(rock, 'rock');
+
+// nova64.scene.createPlane(…, { segments }) subdivides; planes lie in local XY, so heights go on z.
+const land = nova64.scene.createPlane(100, 100, 0x4f7d33, [0, 0, 0], { segments: 128 });
+nova64.scene.setRotation(land, -Math.PI / 2, 0, 0);
+nova64.scene.displaceMesh?.(land, { amount: 6, frequency: 0.04, ridged: true, axis: 'z' });
+nova64.scene.setSurface?.(land, 'grass', { scale: 5 });
+```
+
+Three.js only for now; other backends return `false` and leave the mesh as is.
+
 ### Advanced Features
 
 #### `raycastFromCamera(x, y)`

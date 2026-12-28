@@ -509,8 +509,8 @@ export class GpuThreeJS {
     return new THREE.SphereGeometry(radius, segments, segments);
   }
 
-  createPlaneGeometry(width = 1, height = 1) {
-    return new THREE.PlaneGeometry(width, height);
+  createPlaneGeometry(width = 1, height = 1, segX = 1, segY = segX) {
+    return new THREE.PlaneGeometry(width, height, segX, segY);
   }
 
   createCylinderGeometry(radiusTop = 1, radiusBottom = 1, height = 1, segments = 16) {

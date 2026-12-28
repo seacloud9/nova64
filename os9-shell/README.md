@@ -31,7 +31,8 @@ Opens at: http://localhost:3000
 - **Window Management**: Draggable, resizable windows with windowshade (roll-up), close/zoom boxes, and z-order management
 - **Menu Bar**: Always-on-top menu bar with dynamic app menus, keyboard navigation (F10, arrows), and status widgets
 - **Desktop**: Icon grid with drag-to-select, aliases, classic Finder-style navigation, and right-click background switching
-- **Backgrounds**: Appearance and the desktop context menu support built-in wallpapers, solid colors, custom image URLs, and visual-only sandboxed HTML iframe URLs persisted in localStorage
+- **Window and Icon Styles**: Glass, Minimal, Platinum and Nova windows; Vivid, Glass, Line, Pixel and Emoji icons, chosen in Appearance
+- **Backgrounds**: Appearance and the desktop context menu support animated generative wallpapers, screensavers, built-in wallpapers, solid colors, custom image URLs, and visual-only sandboxed HTML iframe URLs persisted in localStorage
 - **Control Strip**: Collapsible bottom panel with volume, brightness, FPS counter, scanlines toggle, and extensible API
 - **Alert Dialogs**: Classic OS 9 modal alerts with sound and customizable buttons
 - **Boot Sequence**: Modernized translucent crystal boot with extension loading progress and desktop reveal

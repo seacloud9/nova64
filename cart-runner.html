@@ -145,6 +145,7 @@
       }
 
       /* ── Mobile: strip bezel, fill canvas edge-to-edge ────────────────── */
+      /* Phones and tablets: no bezel, and never stretch the 16:9 picture. */
       @media (max-width: 768px), (pointer: coarse) {
         html, body { overflow: hidden; }
 
@@ -186,10 +187,19 @@
         }
 
         canvas {
-          width: 100% !important;
-          height: 100% !important;
-          max-width: 100%;
-          object-fit: contain;
+          width: min(100vw, 100dvh * 16 / 9) !important;
+          height: auto !important;
+          aspect-ratio: 16 / 9;
+          max-width: none;
+        }
+      }
+
+      /* Portrait: the picture sits high, leaving the thumbs their own space. */
+      @media (max-width: 768px) and (orientation: portrait), (pointer: coarse) and (orientation: portrait) {
+        .screen-container {
+          align-items: flex-start;
+          padding-top: 14vh;
+          box-sizing: border-box;
         }
       }
     </style>

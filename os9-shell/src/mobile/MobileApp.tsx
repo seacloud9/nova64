@@ -4,6 +4,8 @@ import React from 'react';
 
 import './mobile.css';
 import './theme/glass.css';
+import '../theme/style-pickers.css';
+import './theme/shell.css';
 
 import { tvContext } from './os/context';
 import { gameLauncherApp } from './apps/game-launcher';

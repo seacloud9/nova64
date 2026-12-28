@@ -1,0 +1,292 @@
+/* ============================================================================
+   Mobile shell layout. Portrait: status bar, content, bottom dock.
+   Landscape phones: the dock becomes a side rail so height goes to content.
+   ============================================================================ */
+
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --gutter: 20px;
+  --style-surface: var(--glass-tile);
+  --style-line: var(--glass-border);
+  --style-text: var(--glass-text);
+  --style-muted: var(--m-muted);
+  --style-accent: var(--glass-accent);
+  --style-on-accent: #0c0e22;
+}
+[data-theme='dark'] {
+  --m-muted: rgba(255, 255, 255, 0.76);
+  --m-veil: linear-gradient(180deg, rgba(8, 8, 22, 0.52), rgba(8, 8, 22, 0.68));
+  --m-dock: rgba(24, 24, 44, 0.62);
+  --m-dock-on: rgba(255, 255, 255, 0.16);
+  --m-field: rgba(16, 16, 32, 0.6);
+}
+[data-theme='light'] {
+  --m-muted: rgba(20, 20, 40, 0.72);
+  --m-veil: linear-gradient(180deg, rgba(250, 250, 255, 0.5), rgba(250, 250, 255, 0.72));
+  --m-dock: rgba(255, 255, 255, 0.68);
+  --m-dock-on: rgba(20, 24, 60, 0.1);
+  --m-field: rgba(255, 255, 255, 0.72);
+  --style-on-accent: #fff;
+}
+
+.m-backdrop { position: fixed; inset: 0; }
+
+.m-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--glass-text);
+  /* Keeps text readable over any wallpaper. */
+  background: var(--m-veil);
+}
+
+.m-shell button:focus-visible,
+.m-shell input:focus-visible,
+.m-window button:focus-visible {
+  outline: 3px solid var(--glass-accent);
+  outline-offset: 3px;
+}
+
+/* ── Status bar ── */
+.m-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: calc(var(--safe-t) + 12px) calc(var(--gutter) + var(--safe-r)) 8px calc(var(--gutter) + var(--safe-l));
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.m-brand { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+
+/* ── Content ── */
+.m-main {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  animation: mFade 0.22s ease-out;
+}
+@keyframes mFade { from { opacity: 0; } }
+
+.m-view {
+  height: 100%;
+  overflow: hidden auto;
+  padding: 8px 0 calc(var(--safe-b) + 108px);
+  color: var(--glass-text);
+}
+.m-main .m-view { height: auto; overflow: visible; }
+.m-view h2 { margin: 0 0 10px; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+
+.m-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.m-cover img { width: 100%; height: 100%; object-fit: cover; }
+.m-cover-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; }
+
+.m-hero {
+  position: relative;
+  display: block;
+  width: calc(100% - 2 * var(--gutter));
+  margin: 0 var(--gutter) 26px;
+  overflow: hidden;
+  border-radius: 24px;
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease-out;
+}
+.m-hero .m-cover { aspect-ratio: 4 / 3; border-radius: 0; }
+.m-hero-text {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 72px 18px 18px;
+  background: linear-gradient(180deg, transparent, rgba(6, 6, 18, 0.86) 62%);
+}
+.m-hero-name { font-size: 25px; font-weight: 700; line-height: 1.12; letter-spacing: -0.02em; }
+.m-hero-blurb { grid-row: 2; font-size: 14px; color: rgba(255, 255, 255, 0.85); }
+.m-hero-play {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: #fff;
+  color: #12131f;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.m-shelf { margin-bottom: 26px; }
+.m-shelf h2 { padding: 0 var(--gutter); }
+.m-shelf-row {
+  display: flex;
+  gap: 12px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 var(--gutter);
+  padding: 4px var(--gutter);
+  scrollbar-width: none;
+}
+.m-shelf-row::-webkit-scrollbar,
+.m-chips::-webkit-scrollbar { display: none; }
+.m-shelf-row .m-game { flex: 0 0 min(58vw, 210px); scroll-snap-align: start; }
+
+.m-game { display: flex; flex-direction: column; min-width: 0; text-align: left; transition: transform 0.15s ease-out; }
+.m-game .m-cover { width: 100%; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28); }
+.m-game-name { margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.m-game-blurb { overflow: hidden; font-size: 13px; line-height: 1.35; color: var(--m-muted); text-overflow: ellipsis; white-space: nowrap; }
+.m-game:active,
+.m-hero:active,
+.m-app:active { transform: scale(0.97); }
+
+.m-apps { display: flex; flex-wrap: wrap; gap: 20px; padding: 0 var(--gutter); }
+.m-app { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 76px; font-size: 13px; font-weight: 500; transition: transform 0.15s ease-out; }
+
+/* ── Arcade ── */
+.m-filters { position: sticky; top: 0; z-index: 2; padding: 2px 0 12px; }
+.m-search {
+  display: block;
+  width: calc(100% - 2 * var(--gutter));
+  min-height: 46px;
+  margin: 0 var(--gutter) 10px;
+  padding: 0 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: var(--m-field);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  color: var(--glass-text);
+  /* 16px stops iOS zooming the page on focus. */
+  font-size: 16px;
+}
+.m-search::placeholder { color: var(--m-muted); }
+.m-chips { display: flex; gap: 8px; overflow: auto hidden; padding: 0 var(--gutter); scrollbar-width: none; }
+.m-chip {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--m-field);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  font-size: 14px;
+  font-weight: 600;
+}
+.m-chip[aria-pressed='true'] { border-color: transparent; background: var(--glass-accent); color: var(--style-on-accent); }
+.m-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 14px; padding: 4px var(--gutter); }
+.m-empty { padding: 48px var(--gutter); text-align: center; color: var(--m-muted); }
+
+/* ── Style ── */
+.m-style section { padding: 0 var(--gutter); margin-bottom: 28px; }
+.m-style .style-grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+.m-style .style-card { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.m-style .art-shuffle { font-size: 13px; }
+.m-style .art-shuffle button { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; }
+.m-segmented { display: flex; max-width: 360px; padding: 4px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--m-field); }
+.m-segmented button { flex: 1; min-height: 40px; border-radius: 10px; font-size: 15px; font-weight: 600; }
+.m-segmented button[aria-checked='true'] { background: var(--glass-accent); color: var(--style-on-accent); }
+
+/* ── Dock ── */
+.m-dock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 14px);
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  transform: translateX(-50%);
+  border-radius: 26px;
+  background: var(--m-dock);
+  backdrop-filter: blur(28px) saturate(1.7);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7);
+  box-shadow: inset 0 0 0 0.5px var(--glass-border), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+.m-dock button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 84px;
+  min-height: 54px;
+  border-radius: 20px;
+  color: var(--m-muted);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.18s;
+}
+.m-dock svg { width: 23px; height: 23px; }
+.m-dock button[aria-current] { background: var(--m-dock-on); color: var(--glass-text); }
+
+/* ── App and game window ── */
+.m-window { position: fixed; inset: 0; z-index: 200; flex-direction: column; background: #07070f; color: var(--glass-text); }
+.m-window:not(.m-window--game) { background: var(--shell-bg); }
+.m-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: calc(var(--safe-t) + 8px) calc(16px + var(--safe-r)) 8px calc(12px + var(--safe-l));
+}
+.m-window-close { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--m-dock-on); }
+.m-window-close svg { width: 20px; height: 20px; }
+.m-window-title { overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.m-window-hint { margin-left: auto; flex-shrink: 0; font-size: 13px; color: var(--m-muted); }
+.m-window-body { flex: 1; min-height: 0; overflow: hidden; }
+.m-window--game { color: #fff; }
+.m-window--game .m-window-close { background: rgba(255, 255, 255, 0.16); }
+.m-window--game .m-window-hint { color: rgba(255, 255, 255, 0.72); }
+
+/* ── Landscape phones ── */
+@media (orientation: landscape) and (max-height: 520px) {
+  .m-shell { padding-left: calc(var(--safe-l) + 88px); }
+  .m-status { padding-left: var(--gutter); padding-top: calc(var(--safe-t) + 8px); padding-bottom: 6px; }
+  .m-view { padding-bottom: calc(var(--safe-b) + 20px); }
+  .m-main { padding-right: var(--safe-r); }
+
+  .m-dock { left: calc(var(--safe-l) + 12px); top: 50%; bottom: auto; flex-direction: column; transform: translateY(-50%); }
+  .m-dock button { width: 64px; }
+
+  .m-hero { display: flex; align-items: center; background: var(--m-dock); color: var(--glass-text); }
+  .m-hero .m-cover { flex: 0 0 46%; aspect-ratio: 16 / 9; }
+  .m-hero-text { position: static; flex: 1; grid-template-columns: 1fr; padding: 16px 22px; background: none; }
+  .m-hero-blurb { color: var(--m-muted); }
+  .m-hero-play { grid-row: 3; grid-column: 1; justify-self: start; margin-top: 10px; background: var(--glass-accent); color: var(--style-on-accent); }
+  .m-shelf-row .m-game { flex-basis: 190px; }
+
+  /* Games fill the screen. The touch pads keep their own buttons top-right,
+     so close sits top-left. */
+  .m-window--game .m-window-bar { position: absolute; top: 0; left: 0; z-index: 2; padding: calc(var(--safe-t) + 10px) 0 0 calc(var(--safe-l) + 10px); }
+  .m-window--game .m-window-title,
+  .m-window--game .m-window-hint { display: none; }
+  .m-window--game .m-window-close { opacity: 0.6; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+}
+
+/* Tablets */
+@media (min-width: 600px) and (min-height: 521px) {
+  .m-hero .m-cover { aspect-ratio: 21 / 9; }
+  .m-hero-text { padding: 90px 28px 26px; }
+  .m-hero-name { font-size: 34px; }
+  .m-window-hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-main, .m-window { animation: none; }
+  .m-game, .m-hero, .m-app { transition: none; }
+}

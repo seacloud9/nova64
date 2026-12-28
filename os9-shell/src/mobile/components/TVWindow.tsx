@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useWindowStore, useAppStore } from '../os/stores';
 import { tvContext } from '../os/context';
+import { getCartRunnerUrl } from '../../utils/cartCode';
 
 export function TVWindow() {
   const win = useWindowStore((s) => s.window);
@@ -41,11 +42,10 @@ export function TVWindow() {
     // 'cart' — iframe only, no inner React root
     if (win.appId === 'cart') {
       const path = typeof win.args.path === 'string' ? win.args.path : '';
-      const src = `${window.location.origin}/cart-runner.html?path=${encodeURIComponent(path)}`;
       const iframe = document.createElement('iframe');
-      iframe.src = src;
+      iframe.src = getCartRunnerUrl(path);
       iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#000;';
-      iframe.allow = 'fullscreen';
+      iframe.allow = 'fullscreen; gamepad; autoplay';
       iframe.title = typeof win.args.title === 'string' ? win.args.title : 'Nova64 Game';
       container.appendChild(iframe);
       return () => {
@@ -73,68 +73,30 @@ export function TVWindow() {
     };
   }, [win, apps]);
 
-  const app = win && win.appId !== 'cart' ? apps.get(win.appId) : null;
-  const appName = win
-    ? win.appId === 'cart'
-      ? (typeof win.args.title === 'string' ? win.args.title : 'Game')
-      : (app?.name ?? win.appId)
-    : '';
-  const appIcon = win ? (win.appId === 'cart' ? '🎮' : (app?.icon ?? '📦')) : '';
+  const isGame = win?.appId === 'cart';
+  const app = win && !isGame ? apps.get(win.appId) : null;
+  const title = isGame && typeof win.args.title === 'string' ? win.args.title : (app?.name ?? 'Game');
 
   // Always render — stable mountRef. The animate-slide-up replays on each
   // display:none → display:flex transition because browsers restart animations
   // when an element re-enters the rendering context.
   return (
-    <div
-      className="fixed inset-0 animate-slide-up"
-      style={{
-        zIndex: 200,
-        display: win ? 'flex' : 'none',
-        flexDirection: 'column',
-      }}
-    >
+    <div className={`m-window animate-slide-up ${isGame ? 'm-window--game' : ''}`} style={{ display: win ? 'flex' : 'none' }}>
       {/* Top bar — only rendered when a window is active */}
       {win && (
-        <div
-          className="flex items-center justify-between px-5 py-3 shrink-0"
-          style={{
-            background: 'var(--statusbar-bg)',
-            borderBottom: '1px solid var(--statusbar-border)',
-            backdropFilter: 'blur(24px)',
-            WebkitBackdropFilter: 'blur(24px)',
-            color: 'var(--glass-text)',
-          }}
-        >
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">{appIcon}</span>
-            <span className="font-semibold text-base" style={{ color: 'var(--glass-text)' }}>
-              {appName}
-            </span>
-          </div>
-
-          <button
-            onClick={closeWindow}
-            className="rounded-full flex items-center justify-center w-9 h-9 transition-all duration-150 active:scale-90"
-            style={{
-              background: 'rgba(255,60,60,0.15)',
-              border: '1px solid rgba(255,80,80,0.30)',
-              color: 'rgba(255,120,120,0.9)',
-              cursor: 'pointer',
-              fontSize: 18,
-            }}
-            aria-label="Close"
-          >
-            ✕
+        <div className="m-window-bar">
+          <button type="button" className="m-window-close" data-nav onClick={closeWindow} aria-label={`Close ${title}`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
           </button>
+          <span className="m-window-title">{title}</span>
+          {isGame && <span className="m-window-hint">Rotate for full screen</span>}
         </div>
       )}
 
       {/* Stable mount target — always in the DOM */}
-      <div
-        ref={mountRef}
-        className="flex-1 overflow-hidden"
-        style={{ background: '#000' }}
-      />
+      <div ref={mountRef} className="m-window-body" />
     </div>
   );
 }

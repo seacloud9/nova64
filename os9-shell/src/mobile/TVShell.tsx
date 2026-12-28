@@ -1,17 +1,28 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useDesktopBackgroundStore } from '../os/stores';
+import { LiveWallpaper, type WallpaperSource } from '../wallpapers/LiveWallpaper';
 import { useThemeStore, useWindowStore } from './os/stores';
 import { tvContext } from './os/context';
+import { handleSpatialNav } from './os/spatialNav';
+import { ArcadeView } from './components/ArcadeView';
+import { Dock, type Tab } from './components/Dock';
+import { HomeView } from './components/HomeView';
 import { StatusBar } from './components/StatusBar';
-import { AppGrid } from './components/AppGrid';
-import { TVWindow } from './components/TVWindow';
+import { StyleView } from './components/StyleView';
 import { Toasts } from './components/Toasts';
-import { GamesDrawer } from './components/GamesDrawer';
-import { LandscapePrompt } from './components/LandscapePrompt';
+import { TVWindow } from './components/TVWindow';
 
 export function TVShell() {
   const { theme } = useThemeStore();
-  const openWindow = useWindowStore((s) => s.openWindow);
-  const [gamesOpen, setGamesOpen] = useState(false);
+  const windowOpen = useWindowStore((s) => s.window !== null);
+  const { backgroundType, artId, artSeed, saverId, getBackgroundStyle } = useDesktopBackgroundStore();
+  const [tab, setTab] = useState<Tab>('home');
+  // An HTML page is too heavy to run behind a phone UI, so it falls back to art.
+  const live = ['art', 'saver', 'iframe'].includes(backgroundType);
+  const source: WallpaperSource =
+    backgroundType === 'saver'
+      ? { kind: 'saver', id: saverId }
+      : { kind: 'art', id: artId, seed: artSeed, light: theme === 'light' };
 
   // Sync theme to html attribute
   useEffect(() => {
@@ -37,55 +48,36 @@ export function TVShell() {
     return () => clearTimeout(timer);
   }, []);
 
-  const handleLaunch = useCallback(
-    (appId: string) => {
-      tvContext.launchApp(appId);
-    },
-    [openWindow]
-  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) =>
+      handleSpatialNav(e, document.querySelector(windowOpen ? '.m-window' : '.m-shell') ?? document);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [windowOpen]);
+
+  const changeTab = useCallback((next: Tab) => setTab(next), []);
 
   return (
-    <div
-      className="w-screen h-screen flex flex-col overflow-hidden relative"
-      style={{ background: 'var(--shell-bg)', color: 'var(--glass-text)' }}
-    >
-      {/* Background overlay layers */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: 'var(--shell-bg-layer)' }}
-      />
+    <>
+      {live ? (
+        <LiveWallpaper source={source} animate={!windowOpen} />
+      ) : (
+        <div className="m-backdrop" style={{ background: getBackgroundStyle() }} />
+      )}
 
-      {/* Shell chrome */}
-      <div className="relative flex flex-col h-full">
-        <StatusBar
-          onToggleGames={() => setGamesOpen((v) => !v)}
-          isGamesOpen={gamesOpen}
-        />
-
-        {/* Section label */}
-        <div className="px-6 pt-5 pb-2 shrink-0">
-          <h2
-            className="text-xs font-semibold uppercase tracking-widest"
-            style={{ color: 'var(--glass-muted)' }}
-          >
-            Applications
-          </h2>
-        </div>
-
-        <AppGrid onLaunch={handleLaunch} />
+      {/* Hidden, not unmounted, while an app is open: scroll position survives. */}
+      <div className="m-shell" style={windowOpen ? { visibility: 'hidden' } : undefined}>
+        <StatusBar />
+        <main key={tab} className="m-main">
+          {tab === 'home' && <HomeView key={String(windowOpen)} />}
+          {tab === 'arcade' && <ArcadeView />}
+          {tab === 'style' && <StyleView />}
+        </main>
+        <Dock tab={tab} onChange={changeTab} />
       </div>
 
-      {/* Full-screen app overlay */}
       <TVWindow />
-
-      {/* Games drawer */}
-      <GamesDrawer open={gamesOpen} onClose={() => setGamesOpen(false)} />
-
-      {/* Toast notifications */}
       <Toasts />
-
-      {/* Landscape orientation prompt */}
-      <LandscapePrompt />
-    </div>
+    </>
   );
 }

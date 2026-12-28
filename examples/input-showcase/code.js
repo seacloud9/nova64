@@ -2,13 +2,14 @@
 // Demonstrates every Nova64 input method: keyboard, gamepad, and mouse.
 // All inputs are visualized live so you can see exactly what the engine detects.
 
-const { print, printCentered, pset, rect, rgba8 } = nova64.draw;
+const { print, rect, rgba8, circle } = nova64.draw;
 const { createCube, engine, rotateMesh, setSurface } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
 const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLightDirection } =
   nova64.light;
 const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
-const { btn, key, mouseX, mouseY } = nova64.input;
+const { btn, key, mouseX, mouseY, leftStickX, leftStickY, rightStickX, rightStickY, mouseDown } =
+  nova64.input;
 const { color } = nova64.util;
 
 const KEY_MAP = [
@@ -16,19 +17,31 @@ const KEY_MAP = [
   ['KeyA', 'A'],
   ['KeyS', 'S'],
   ['KeyD', 'D'],
-  ['ArrowUp', '↑'],
-  ['ArrowDown', '↓'],
-  ['ArrowLeft', '←'],
-  ['ArrowRight', '→'],
-  ['Space', 'SPC'],
-  ['ShiftLeft', 'SHF'],
+  ['ArrowUp', 'UP'],
+  ['ArrowDown', 'DOWN'],
+  ['ArrowLeft', 'LEFT'],
+  ['ArrowRight', 'RIGHT'],
+  ['Space', 'SPACE'],
+  ['ShiftLeft', 'SHIFT'],
   ['KeyE', 'E'],
   ['KeyQ', 'Q'],
-  ['Enter', 'ENT'],
+  ['Enter', 'ENTER'],
   ['Escape', 'ESC'],
 ];
 
-const BTN_LABELS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'SEL', 'STR'];
+// [label, button number]: btn() numbers the d-pad 0-3 and the face buttons 4-7
+const BUTTONS = [
+  ['A', 4],
+  ['B', 5],
+  ['X', 6],
+  ['Y', 7],
+  ['LB', 10],
+  ['RB', 11],
+  ['LT', 8],
+  ['RT', 9],
+  ['SEL', 13],
+  ['START', 12],
+];
 
 // Spinning cube changes color based on WASD input
 let cube;
@@ -36,8 +49,9 @@ let cubeColor = 0x0088ff;
 let mouseTrail = [];
 
 export function init() {
-  setCameraPosition(0, 0, 8);
-  setCameraTarget(0, 0, 0);
+  // The cube sits to the right of the input panels
+  setCameraPosition(-3.1, 0.9, 4.4);
+  setCameraTarget(-3.1, 0, 0);
   setAmbientLight(0xffffff, 0.5);
   setLightDirection(0.5, 1, 0.8);
   const sky = createHDRSkybox?.('/assets/sky/hdr/qwantani_night_puresky_1k.hdr', {
@@ -69,62 +83,62 @@ export function update(dt) {
   if (mouseTrail.length > 20) mouseTrail.shift();
 }
 
+function drawKeycap(label, x, y, w, pressed, on) {
+  rect(x, y + (pressed ? 2 : 0), w, 24, pressed ? on : 0x232c4c, true);
+  if (!pressed) rect(x, y + 22, w, 4, 0x141a30, true); // the cap's side
+  const tx = x + Math.round((w - label.length * 6) / 2);
+  print(label, tx, y + (pressed ? 11 : 8), pressed ? 0x081018 : 0xdfe6f5);
+}
+
+function drawStick(label, x, y, sx, sy) {
+  const moved = Math.hypot(sx, sy) > 0.01;
+  circle(x, y, 25, 0x232c4c, true);
+  circle(x, y, 25, moved ? 0xffb02e : 0x46558a, false);
+  circle(x + sx * 15, y + sy * 15, 9, moved ? 0xffb02e : 0x8c9ac4, true);
+  print(label, x - 14, y + 31, 0x9aa8c8);
+}
+
+function heading(text, y) {
+  rect(16, y + 2, 12, 3, 0x54c8ff, true);
+  print(text, 34, y, 0xa8dcff);
+}
+
 export function draw() {
-  // ── Background gradient header ───────────────────────────────────────────
-  rect(0, 0, 320, 20, rgba8(20, 20, 50, 255), true);
-  printCentered('INPUT SHOWCASE', 4, 0xffffff);
+  rect(0, 0, 410, 360, rgba8(8, 10, 24, 205), true);
+  print('INPUT SHOWCASE', 16, 14, 0xffffff, 2);
 
-  // ── Keyboard section ─────────────────────────────────────────────────────
-  print('KEYBOARD', 8, 26, 0xaaaaff);
-  const kbCols = 7;
+  heading('KEYBOARD', 44);
   KEY_MAP.forEach(([code, label], i) => {
-    const col = i % kbCols;
-    const row = Math.floor(i / kbCols);
-    const x = 8 + col * 44;
-    const y = 36 + row * 14;
-    const pressed = key(code);
-    rect(x, y, 40, 12, pressed ? rgba8(0, 200, 80, 255) : rgba8(40, 40, 80, 200), true);
-    rect(x, y, 40, 12, rgba8(100, 100, 180, 180), false);
-    print(label, x + 2, y + 2, pressed ? 0x000000 : 0xdddddd);
+    const x = 16 + (i % 7) * 54;
+    const y = 60 + Math.floor(i / 7) * 32;
+    drawKeycap(label, x, y, 48, key(code), 0x4ce08c);
   });
 
-  // ── Gamepad section ───────────────────────────────────────────────────────
-  print('GAMEPAD', 8, 74, 0xaaaaff);
-  BTN_LABELS.forEach((label, i) => {
-    const x = 8 + i * 30;
-    const pressed = btn(i);
-    rect(x, 84, 26, 12, pressed ? rgba8(255, 160, 0, 255) : rgba8(40, 40, 80, 200), true);
-    rect(x, 84, 26, 12, rgba8(100, 100, 180, 180), false);
-    print(label, x + 2, 86, pressed ? 0x000000 : 0xdddddd);
+  heading('GAMEPAD AND TOUCH BUTTONS', 134);
+  BUTTONS.forEach(([label, index], i) => {
+    drawKeycap(label, 16 + (i % 10) * 38, 150, 33, btn(index), 0xffb02e);
   });
 
-  // ── Analog sticks ─────────────────────────────────────────────────────────
-  print('STICKS', 8, 102, 0xaaaaff);
-  // Left stick area
-  rect(8, 112, 40, 22, rgba8(30, 30, 60, 200), true);
-  rect(8, 112, 40, 22, rgba8(80, 80, 150, 180), false);
-  print('L-STICK', 10, 114, 0x888888);
-  // Right stick area
-  rect(54, 112, 40, 22, rgba8(30, 30, 60, 200), true);
-  rect(54, 112, 40, 22, rgba8(80, 80, 150, 180), false);
-  print('R-STICK', 56, 114, 0x888888);
-  print('(connect gamepad)', 100, 118, 0x555577);
+  heading('STICKS', 192);
+  drawStick('LEFT', 46, 236, leftStickX(), leftStickY());
+  drawStick('RIGHT', 116, 236, rightStickX(), rightStickY());
 
-  // ── Mouse section ─────────────────────────────────────────────────────────
-  print('MOUSE', 8, 140, 0xaaaaff);
-  const mx = mouseTrail.length ? mouseTrail[mouseTrail.length - 1].x : 0;
-  const my = mouseTrail.length ? mouseTrail[mouseTrail.length - 1].y : 0;
-  print(`X: ${Math.round(mx)}  Y: ${Math.round(my)}`, 8, 150, 0xdddddd);
+  print('MOUSE OR TOUCH', 178, 192, 0xa8dcff);
+  const at = mouseTrail[mouseTrail.length - 1] || { x: 0, y: 0 };
+  rect(178, 210, 104, 59, mouseDown() ? 0x1d4a5c : 0x232c4c, true); // a small map of the screen
+  rect(178, 210, 104, 59, 0x46558a, false);
+  rect(178 + (at.x / 640) * 100, 210 + (at.y / 360) * 55, 4, 4, 0x54e0ff, true);
+  print(`X ${Math.round(at.x)}`, 294, 218, 0xdfe6f5);
+  print(`Y ${Math.round(at.y)}`, 294, 234, 0xdfe6f5);
+  print(mouseDown() ? 'PRESSED' : 'UP', 294, 250, mouseDown() ? 0x54e0ff : 0x7886ac);
 
-  // Draw mouse trail
-  if (mouseTrail.length > 1) {
-    for (let i = 1; i < mouseTrail.length; i++) {
-      const alpha = Math.floor((i / mouseTrail.length) * 200);
-      pset(mouseTrail[i].x, mouseTrail[i].y, rgba8(80, 200, 255, alpha));
-    }
-  }
+  print('Hold W A S D to turn the cube', 16, 300, 0xc4cee4);
+  print('Every input lights up as you press it', 16, 316, 0x7886ac);
 
-  // ── Active key hint ───────────────────────────────────────────────────────
-  rect(0, 170, 320, 10, rgba8(15, 15, 40, 255), true);
-  print('WASD rotates cube  |  All inputs highlighted in real time', 4, 172, 0x555577);
+  // The pointer leaves a comet tail
+  mouseTrail.forEach((p, i) => {
+    const t = (i + 1) / mouseTrail.length;
+    const s = 1 + t * 5;
+    rect(p.x - s / 2, p.y - s / 2, s, s, rgba8(30 + 50 * t, 60 + 170 * t, 90 + 165 * t, 255), true);
+  });
 }

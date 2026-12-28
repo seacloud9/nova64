@@ -9,7 +9,7 @@
 //   F                 — toggle wireframe HUD overlay
 
 // ── State ───────────────────────────────────────────────────────────────────
-const { drawRoundedRect, poly, print, printCentered, rgba8 } = nova64.draw;
+const { poly, print, rgba8, rect } = nova64.draw;
 const {
   clearScene,
   createInstancedMesh,
@@ -25,7 +25,7 @@ const {
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { createPointLight, setAmbientLight, setDirectionalLight, setFog, setPointLightPosition } =
   nova64.light;
-const { F, enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { createGradientSkybox, createHDRSkybox } = nova64.light;
 
 // Each scene gets its own HDR sky (backdrop + image-based light), falling
@@ -36,6 +36,7 @@ function sceneSky(file, top, bottom, intensity = 1) {
   else createGradientSkybox?.(top, bottom);
 }
 const { key, keyp } = nova64.input;
+const { clearButtons, createButton, updateAllButtons } = nova64.ui;
 const { pulse } = nova64.util;
 
 let scene = 1;
@@ -76,6 +77,10 @@ export async function init() {
   enableFXAA?.();
   enableVignette(1.0, 0.85);
 
+  clearButtons();
+  SCENES.forEach((_, i) => createButton(tabX(i), 10, TAB_W, 26, '', () => (scene = i + 1)));
+
+  prevScene = scene;
   await loadScene(scene);
 }
 
@@ -123,12 +128,12 @@ async function buildForestScene() {
     const z = (rand() - 0.5) * RANGE;
     const h = 2 + rand() * 3;
 
-    setInstanceTransform(trunkId, i, x, h * 0.5, z, 0, 0, 0, 1, h, 1);
+    setInstanceTransform(trunkId, i, x, h * 0.5, z, 0, 0, 0, 1, h / 3, 1); // the cylinder is 3 tall
     setInstanceTransform(
       canopyId,
       i,
       x,
-      h + 1.2,
+      h + 0.3,
       z,
       0,
       0,
@@ -195,13 +200,13 @@ async function buildCrystalScene() {
       crystalId,
       i,
       x,
-      h * 0.5,
+      h * 0.9,
       z,
       tiltX,
       0,
       tiltZ,
       0.5 + rand() * 0.8,
-      h,
+      h * 0.6,
       0.5 + rand() * 0.8
     );
     setInstanceColor(crystalId, i, hues[i % hues.length]);
@@ -277,19 +282,11 @@ async function buildLODScene() {
 export function update(dt) {
   time += dt;
 
-  // Switch scene on 1/2/3
-  if (keyp('Digit1') && scene !== 1) {
-    scene = 1;
-    prevScene = 0;
-  }
-  if (keyp('Digit2') && scene !== 2) {
-    scene = 2;
-    prevScene = 0;
-  }
-  if (keyp('Digit3') && scene !== 3) {
-    scene = 3;
-    prevScene = 0;
-  }
+  // Switch scene on 1/2/3 or by tapping a tab
+  SCENES.forEach((_, i) => {
+    if (keyp('Digit' + (i + 1))) scene = i + 1;
+  });
+  updateAllButtons();
   if (keyp('KeyF')) showHUD = !showHUD;
 
   if (scene !== prevScene) {
@@ -338,33 +335,39 @@ export function update(dt) {
 }
 
 // ── Draw ─────────────────────────────────────────────────────────────────────
+const SCENES = [
+  { tab: 'Forest', name: '500 INSTANCED TREES', stats: '3 draw calls, 700 instances' },
+  { tab: 'Crystals', name: 'CRYSTAL FIELD', stats: '1 draw call, 300 instances' },
+  {
+    tab: 'LOD rocks',
+    name: 'LEVEL OF DETAIL',
+    stats: '2 draw calls, 80 instances, 3 detail levels',
+  },
+];
+
+// Scene tabs across the top: number keys, click or tap
+const TAB_W = 100;
+const tabX = i => 10 + i * (TAB_W + 6);
+
+function drawTabs(labels, current) {
+  labels.forEach((label, i) => {
+    const on = i === current;
+    rect(tabX(i), 10, TAB_W, 26, on ? 0x8ee06a : rgba8(8, 10, 24, 205), true);
+    print(`${i + 1}`, tabX(i) + 9, 19, on ? 0x081018 : 0x8ee06a);
+    print(label, tabX(i) + 24, 19, on ? 0x081018 : 0xdfe6f5);
+  });
+}
+
 export function draw() {
   if (!showHUD) return;
+  drawTabs(
+    SCENES.map(s => s.tab),
+    scene - 1
+  );
 
-  const sceneNames = [
-    '',
-    'FOREST (500 instanced trees)',
-    'CRYSTAL FIELD (300 instanced prisms)',
-    'LOD ROCKS (80 instanced + 1 LOD)',
-  ];
-  const BLUE = rgba8(40, 80, 180, 200);
-  const WHITE = rgba8(255, 255, 255, 255);
-  const YELLOW = rgba8(255, 220, 50, 255);
-  const DIM = rgba8(180, 180, 180, 200);
-
-  // Title bar
-  drawRoundedRect(0, 0, 320, 18, 0, rgba8(0, 0, 0, 160));
-  printCentered('NOVA64 — INSTANCING SHOWCASE', 160, 4, WHITE);
-
-  // Scene name
-  drawRoundedRect(0, 210, 320, 30, 0, rgba8(0, 0, 0, 140));
-  printCentered(sceneNames[scene] ?? '', 160, 217, YELLOW);
-  printCentered('1=Forest  2=Crystals  3=LOD  F=HUD  WASD=Orbit  QE=Zoom', 160, 225, DIM);
-
-  // Scene-specific stats
-  let statLine = '';
-  if (scene === 1) statLine = 'GPU draw calls: 3  |  instances: 700';
-  else if (scene === 2) statLine = 'GPU draw calls: 1  |  instances: 300';
-  else if (scene === 3) statLine = 'GPU draw calls: 2  |  LOD levels: 3  |  instances: 80';
-  print(statLine, 8, 22, BLUE);
+  const { name, stats } = SCENES[scene - 1];
+  rect(0, 302, 640, 58, rgba8(8, 10, 24, 190), true);
+  print(name, 14, 312, 0xffffff, 2);
+  print(stats, 14, 336, 0x8ee06a);
+  print('WASD orbit   Q/E zoom   F hide this panel', 380, 336, 0xc4cee4);
 }

@@ -3,7 +3,7 @@
 // Collect gems to earn points, upgrade your ship, and watch everything
 // persist across full page reloads via saveData/loadData.
 
-const { print, printCentered, rect, rgba8 } = nova64.draw;
+const { print, rect, rgba8 } = nova64.draw;
 const {
   createCube,
   createPlane,
@@ -20,6 +20,7 @@ const { createGradientSkybox, createHDRSkybox, setAmbientLight, setFog, setLight
 const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
+const { clearButtons, createButton, updateAllButtons } = nova64.ui;
 const { deleteData, loadData, saveData } = nova64.data;
 const SAVE_KEY = 'storagequest';
 const GEM_COLORS = [0xffdd00, 0x00ffaa, 0xff4488, 0x44aaff];
@@ -54,7 +55,19 @@ function spawnGems(count) {
   }
 }
 
+// The ship grows and changes colour with each upgrade
+function buildShip(at) {
+  if (ship) removeMesh(ship);
+  const color = [0x2f9dff, 0x2fe0a8, 0xffb02e, 0xff5ab0][state.shipLevel % 4];
+  const size = 1 + state.shipLevel * 0.3;
+  ship = createCube(size, color, at || [0, 0.6, 0], { material: 'metallic', emissive: 0x002244 });
+  setSurface?.(ship, 'hull', { color });
+}
+
 export function init() {
+  ship = null;
+  gems = [];
+  particles = [];
   // Load persistent state or create fresh
   state = loadData(SAVE_KEY, defaultState());
   state.runs = (state.runs || 0) + 1;
@@ -80,14 +93,10 @@ export function init() {
   rotateMesh(ground, -Math.PI / 2, 0, 0);
   setSurface?.(ground, 'cobblestone', { color: 0x8a7a64, scale: 6 });
 
-  // Ship color reflects upgrade level
-  const shipColors = [0x0088ff, 0x00ffaa, 0xffaa00, 0xff44aa];
-  const sz = 0.5 + state.shipLevel * 0.15;
-  ship = createCube(sz * 2, shipColors[state.shipLevel % shipColors.length], [0, 0.6, 0], {
-    material: 'metallic',
-    emissive: 0x002244,
-  });
-  setSurface?.(ship, 'hull', { color: shipColors[state.shipLevel % shipColors.length] });
+  buildShip([0, 0.6, 0]);
+  clearButtons();
+  createButton(196, 324, 156, 26, '', upgradeShip);
+  createButton(360, 324, 90, 26, '', saveNow);
 
   spawnGems(5 + state.level * 2);
 }
@@ -163,30 +172,15 @@ export function update(dt) {
     return true;
   });
 
-  // Upgrade ship (press U)
-  if (keyp('KeyU') && state.shipLevel < 3) {
-    const cost = UPGRADE_COST[state.shipLevel + 1];
-    if (state.score >= cost) {
-      state.score -= cost;
-      state.shipLevel++;
-      saveData(SAVE_KEY, state);
-      saveFlash = 1.5;
-      upgradeFlash = 2;
-      sfx('powerup');
-    }
-  }
-
-  // Manual save (press Enter)
-  if (keyp('Enter')) {
-    saveData(SAVE_KEY, state);
-    saveFlash = 1.5;
-    sfx('confirm');
-  }
+  if (keyp('KeyU')) upgradeShip();
+  if (keyp('Enter')) saveNow();
+  updateAllButtons();
 
   // Reset save (press R + Shift together)
   if (key('ShiftLeft') && keyp('KeyR')) {
     deleteData(SAVE_KEY);
     state = defaultState();
+    buildShip(getPosition(ship));
     saveFlash = 1.5;
     sfx('error');
   }
@@ -195,46 +189,65 @@ export function update(dt) {
   saveFlash = Math.max(0, saveFlash - dt);
 }
 
+const PANEL = rgba8(14, 10, 32, 215);
+
+function upgradeShip() {
+  if (state.shipLevel >= 3) return;
+  const cost = UPGRADE_COST[state.shipLevel + 1];
+  if (state.score < cost) return;
+  state.score -= cost;
+  state.shipLevel++;
+  saveData(SAVE_KEY, state);
+  buildShip(getPosition(ship));
+  saveFlash = 1.5;
+  upgradeFlash = 2;
+  sfx('powerup');
+}
+
+function saveNow() {
+  saveData(SAVE_KEY, state);
+  saveFlash = 1.5;
+  sfx('confirm');
+}
+
 export function draw() {
-  // Header
-  rect(0, 0, 320, 18, rgba8(10, 5, 30, 255), true);
-  printCentered('STORAGE QUEST', 4, 0xffffff);
-
-  // Score panel
-  rect(4, 22, 150, 60, rgba8(15, 10, 40, 200), true);
-  rect(4, 22, 150, 60, rgba8(60, 40, 120, 180), false);
-  print(`SCORE`, 10, 27, 0xaaaaff);
-  print(`${state.score}`, 10, 36, 0xffffff);
-  print(`BEST: ${state.highScore}`, 10, 46, 0x888888);
-  print(`LEVEL: ${state.level}`, 10, 56, 0x88aaff);
-  print(`GEMS: ${state.totalGems}`, 10, 66, 0xffdd44);
-
-  // Persistence panel
-  rect(160, 22, 156, 60, rgba8(15, 10, 40, 200), true);
-  rect(160, 22, 156, 60, rgba8(60, 40, 120, 180), false);
-  print('PERSISTENT DATA', 166, 27, 0xaaaaff);
-  print(`Runs: ${state.runs}`, 166, 37, 0xdddddd);
-  print(`Ship lvl: ${state.shipLevel}`, 166, 47, 0xdddddd);
-  const nextCost = state.shipLevel < 3 ? UPGRADE_COST[state.shipLevel + 1] : 'MAX';
-  print(`Upgrade: ${nextCost}pts`, 166, 57, 0xffaa44);
-  print('(U to upgrade)', 166, 67, 0x555577);
-
-  // Save indicator
-  if (saveFlash > 0) {
-    const alpha = Math.floor((saveFlash / 1.5) * 220);
-    rect(100, 86, 120, 12, rgba8(0, 180, 100, alpha), true);
-    print(
-      upgradeFlash > 0 ? 'SHIP UPGRADED!' : 'DATA SAVED!',
-      112,
-      89,
-      upgradeFlash > 0 ? 0xffdd00 : 0xffffff
-    );
+  // Score, level and what is left to collect
+  rect(12, 12, 176, 78, PANEL, true);
+  rect(12, 12, 3, 78, 0xffc24a, true);
+  print('SCORE', 26, 22, 0xffc24a);
+  print(`${state.score}`, 26, 34, 0xffffff, 3);
+  print(`BEST ${state.highScore}`, 26, 64, 0xb9b2d4);
+  print(`LEVEL ${state.level}`, 26, 76, 0xb9b2d4);
+  for (let i = 0; i < gems.length; i++) {
+    rect(100 + (i % 9) * 9, 64 + Math.floor(i / 9) * 9, 6, 6, gems[i].color, true);
   }
 
-  // Gem counter
-  print(`Gems remaining: ${gems.length}`, 10, 90, 0xdddddd);
+  // What storage remembers between visits
+  rect(452, 12, 176, 78, PANEL, true);
+  rect(452, 12, 3, 78, 0x54c8ff, true);
+  print('KEPT IN STORAGE', 466, 22, 0x54c8ff);
+  print(`Visits      ${state.runs}`, 466, 38, 0xe6e2f4);
+  print(`Gems found  ${state.totalGems}`, 466, 52, 0xe6e2f4);
+  print(`Ship level  ${state.shipLevel + 1} of 4`, 466, 66, 0xe6e2f4);
 
-  // Controls footer
-  rect(0, 170, 320, 10, rgba8(10, 5, 30, 255), true);
-  print('WASD: move  U: upgrade  Enter: save  Shift+R: reset', 2, 172, 0x333355);
+  // Upgrade and save: keys, click or tap
+  const maxed = state.shipLevel >= 3;
+  const cost = maxed ? 0 : UPGRADE_COST[state.shipLevel + 1];
+  const ready = !maxed && state.score >= cost;
+  rect(196, 324, 156, 26, ready ? 0xffc24a : PANEL, true);
+  print(
+    maxed ? 'SHIP AT FULL POWER' : `U  UPGRADE FOR ${cost}`,
+    206,
+    333,
+    ready ? 0x281a00 : 0xb9b2d4
+  );
+  rect(360, 324, 90, 26, saveFlash > 0 ? 0x4ce08c : PANEL, true);
+  print(saveFlash > 0 ? 'SAVED' : 'ENTER  SAVE', 372, 333, saveFlash > 0 ? 0x06200f : 0xe6e2f4);
+
+  if (upgradeFlash > 0) {
+    rect(210, 104, 220, 28, 0xffc24a, true);
+    print('SHIP UPGRADED', 242, 111, 0x281a00, 2);
+  }
+  print('WASD or arrows to fly', 12, 344, 0xffffff);
+  print('Shift+R clears the save', 490, 344, 0xffffff);
 }

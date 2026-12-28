@@ -2,7 +2,7 @@
 // 5 stunning scenes: inferno, blizzard, electric forge, galaxy, waterfall
 // Controls: 1-5 = scene, SPACE/TAP = burst, WASD = orbit, QE = zoom
 
-const { drawRoundedRect, print, printCentered, rgba8 } = nova64.draw;
+const { print, rgba8, rect } = nova64.draw;
 const {
   clearScene,
   createCone,
@@ -36,6 +36,7 @@ const {
   updateParticles,
 } = nova64.fx;
 const { btnp, key, keyp } = nova64.input;
+const { clearButtons, createButton, updateAllButtons } = nova64.ui;
 const { rotate } = nova64.util;
 
 let scene = 0;
@@ -52,17 +53,48 @@ let countMultiplier = 1.0; // 0.25x to 4x particle counts
 const COUNT_STEPS = [0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0];
 let countStepIdx = 2; // default = 1.0x
 
-const SCENES = [
-  '\uD83D\uDD25 Inferno',
-  '\u2745 Blizzard',
-  '\u26A1 Forge',
-  '\uD83C\uDF0C Galaxy',
-  '\uD83C\uDF0A Waterfall',
-];
+const SCENES = ['Inferno', 'Blizzard', 'Forge', 'Galaxy', 'Waterfall'];
+
+// Scene tabs across the top: number keys, click or tap
+const TAB_W = 118;
+const tabX = i => 10 + i * (TAB_W + 6);
+
+function drawTabs(labels, current) {
+  labels.forEach((label, i) => {
+    const on = i === current;
+    rect(tabX(i), 10, TAB_W, 26, on ? 0xffb454 : rgba8(8, 10, 24, 205), true);
+    print(`${i + 1}`, tabX(i) + 9, 19, on ? 0x081018 : 0xffb454);
+    print(label, tabX(i) + 24, 19, on ? 0x081018 : 0xdfe6f5);
+  });
+}
 
 export function init() {
   setCameraFOV(70);
+  clearButtons();
+  SCENES.forEach((_, i) => createButton(tabX(i), 10, TAB_W, 26, '', () => showScene(i)));
+  createButton(146, 320, 32, 36, '', () => stepDensity(-1));
+  createButton(180, 320, 32, 36, '', () => stepDensity(1));
+  createButton(222, 320, 72, 36, '', manualBurst);
   buildScene(scene);
+}
+
+function showScene(i) {
+  scene = i;
+  buildScene(i);
+}
+
+function stepDensity(step) {
+  const next = Math.max(0, Math.min(COUNT_STEPS.length - 1, countStepIdx + step));
+  if (next === countStepIdx) return;
+  countStepIdx = next;
+  countMultiplier = COUNT_STEPS[next];
+  buildScene(scene);
+}
+
+function manualBurst() {
+  if (burstCooldown > 0) return;
+  triggerBurst();
+  burstCooldown = 0.3;
 }
 
 function clearSystems() {
@@ -98,7 +130,7 @@ function isBabylonBackend() {
 function buildFire() {
   setAmbientLight(0x331100, 0.5);
   setFog(0x0a0200, 20, 50);
-  enableBloom(1.1, 0.6, 0.8);
+  enableBloom(0.55, 0.45, 1.1);
   sceneSky('satara_night_no_lamps_1k', 1.2, 0x0a0200);
 
   // Charred ground
@@ -1084,31 +1116,14 @@ export function update(dt) {
   setCameraPosition(cx, orbitY, cz);
   setCameraTarget(0, scene === 3 ? 0 : 2, 0);
 
-  // Scene switch
+  // Scene switch, density and burst
   for (let i = 0; i < 5; i++) {
-    if (keyp('Digit' + (i + 1)) || keyp('Numpad' + (i + 1))) {
-      scene = i;
-      buildScene(i);
-    }
+    if (keyp('Digit' + (i + 1)) || keyp('Numpad' + (i + 1))) showScene(i);
   }
-
-  // Particle count controls: [ decrease, ] increase
-  if (keyp('BracketLeft') && countStepIdx > 0) {
-    countStepIdx--;
-    countMultiplier = COUNT_STEPS[countStepIdx];
-    buildScene(scene);
-  }
-  if (keyp('BracketRight') && countStepIdx < COUNT_STEPS.length - 1) {
-    countStepIdx++;
-    countMultiplier = COUNT_STEPS[countStepIdx];
-    buildScene(scene);
-  }
-
-  // Manual burst
-  if ((keyp('Space') || btnp(13)) && burstCooldown <= 0) {
-    triggerBurst();
-    burstCooldown = 0.3;
-  }
+  if (keyp('BracketLeft')) stepDensity(-1);
+  if (keyp('BracketRight')) stepDensity(1);
+  if (keyp('Space') || btnp(13)) manualBurst();
+  updateAllButtons();
 
   // Animated lights
   for (const ldata of lightIds) {
@@ -1257,20 +1272,21 @@ export function draw() {
     return s + (st ? st.active : 0);
   }, 0);
 
-  drawRoundedRect(0, 0, 320, 14, 0, rgba8(0, 0, 0, 150));
-  printCentered(
-    '[1] Fire  [2] Snow  [3] Forge  [4] Galaxy  [5] Water',
-    160,
-    2,
-    rgba8(220, 200, 150, 255)
-  );
+  drawTabs(SCENES, scene);
 
-  drawRoundedRect(0, 220, 320, 20, 0, rgba8(0, 0, 0, 130));
-  print(
-    SCENES[scene] + '  ' + total + ' particles  [' + countMultiplier + 'x]',
-    6,
-    222,
-    rgba8(180, 255, 180, 255)
-  );
-  print('[SPACE] Burst  [WASD] Orbit  [\\[\\]] Count', 6, 231, rgba8(110, 110, 110, 220));
+  rect(0, 316, 640, 44, rgba8(8, 10, 24, 190), true);
+  print(`${total}`, 14, 326, 0xffffff, 2);
+  print('PARTICLES', 14, 345, 0xffb454);
+
+  // Density stepper
+  print('DENSITY', 96, 345, 0xffb454);
+  print(`x${countMultiplier}`, 96, 326, 0xffffff, 2);
+  rect(150, 326, 26, 24, 0x232c4c, true);
+  rect(180, 326, 26, 24, 0x232c4c, true);
+  print('-', 158, 331, 0xffffff, 2);
+  print('+', 188, 331, 0xffffff, 2);
+
+  rect(222, 326, 72, 24, burstCooldown > 0.2 ? 0xffe0a8 : 0xffb454, true);
+  print('BURST', 243, 335, 0x281400);
+  print('SPACE burst   WASD orbit   Q/E zoom   [ ] density', 320, 335, 0xc4cee4);
 }

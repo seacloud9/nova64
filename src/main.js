@@ -407,6 +407,12 @@ registerCartResetHook('scene', () => {
   nova64api.clearSkybox?.();
 });
 
+registerCartResetHook('default-material', () => {
+  // setDefaultMaterial('standard') is opt-in per cart; plain primitives
+  // go back to Lambert for the next one.
+  nova64api.setDefaultMaterial?.('lambert');
+});
+
 registerCartResetHook('tone-mapping', () => {
   // setToneMapping is opt-in per cart; the default stays NoToneMapping.
   nova64api.setToneMapping?.('none', 1);

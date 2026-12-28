@@ -156,6 +156,7 @@ export const NAMESPACE_MAP = {
     'setSurface',
     'getSurfacePresets',
     'displaceMesh',
+    'setDefaultMaterial',
     // Raycasting & stats
     'raycastFromCamera',
     'get3DStats',

@@ -534,6 +534,17 @@ export function pbrModule({ meshes, instancedMeshes, gpu }) {
     return true;
   }
 
+  /**
+   * Material for plain primitives created from now on: 'standard' (PBR, lit
+   * by the HDR environment) or 'lambert' (flat palette colours, the default).
+   * Resets to 'lambert' when the next cart loads.
+   * @param {'standard'|'pbr'|'lambert'} [type='standard']
+   * @param {{roughness?: number, metalness?: number}} [opts]
+   */
+  function setDefaultMaterial(type = 'standard', opts = {}) {
+    return gpu?.setDefaultMaterial ? gpu.setDefaultMaterial(type, opts) : false;
+  }
+
   function _clearSurfaceCache() {
     for (const mat of _surfaceMaterials.values()) mat.dispose();
     for (const maps of _surfaceTextures.values()) {
@@ -554,6 +565,7 @@ export function pbrModule({ meshes, instancedMeshes, gpu }) {
     setSurface,
     getSurfacePresets,
     displaceMesh,
+    setDefaultMaterial,
     _clearSurfaceCache,
   };
 }

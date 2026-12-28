@@ -198,5 +198,10 @@ export function createBabylonPbrApi(self) {
       warnUnsupportedBabylonFeature('displace-mesh', 'displaceMesh is Three.js-only for now');
       return false;
     },
+
+    // Babylon's default materials already shade with the environment.
+    setDefaultMaterial() {
+      return false;
+    },
   };
 }

@@ -30,6 +30,8 @@ export function materialsModule({ gpu, materialCache }) {
       transparent: options.transparent,
       opacity: options.opacity,
       wireframe: options.wireframe,
+      // Plain primitives switch material type with setDefaultMaterial().
+      pbr: gpu.defaultMaterial ? [gpu.defaultMaterial.roughness, gpu.defaultMaterial.metalness] : 0,
     });
   }
 

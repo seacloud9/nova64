@@ -525,6 +525,14 @@ export interface ThreeDApiInstance {
     meshId: MeshId,
     opts?: DisplaceOptions | ((x: number, y: number, z: number) => number)
   ): boolean;
+  /**
+   * Material for plain primitives created after the call: 'standard' (PBR,
+   * lit by the HDR environment) or 'lambert' (the default). Resets per cart.
+   */
+  setDefaultMaterial(
+    type?: 'standard' | 'pbr' | 'lambert',
+    opts?: { roughness?: number; metalness?: number }
+  ): boolean;
 
   // Raycasting / stats
   raycastFromCamera(x: number, y: number): THREE.Intersection | null;
@@ -1041,6 +1049,7 @@ export interface Nova64CartGlobals {
   setSurface: ThreeDApiInstance['setSurface'];
   getSurfacePresets: ThreeDApiInstance['getSurfacePresets'];
   displaceMesh: ThreeDApiInstance['displaceMesh'];
+  setDefaultMaterial: ThreeDApiInstance['setDefaultMaterial'];
   raycastFromCamera: ThreeDApiInstance['raycastFromCamera'];
   get3DStats: ThreeDApiInstance['get3DStats'];
   getScene: ThreeDApiInstance['getScene'];

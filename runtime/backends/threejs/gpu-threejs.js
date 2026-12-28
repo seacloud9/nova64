@@ -386,6 +386,25 @@ export class GpuThreeJS {
     }
   }
 
+  // Material for plain primitives (no PBR options): 'lambert' (the default,
+  // flat palette colours) or 'standard' (PBR: roughness/metalness, lit by the
+  // environment). Applies to meshes created after the call.
+  setDefaultMaterial(type = 'standard', opts = {}) {
+    const t = String(type).toLowerCase();
+    if (t === 'lambert' || t === 'none' || t === 'off') {
+      this.defaultMaterial = null;
+      return true;
+    }
+    if (t !== 'standard' && t !== 'pbr') return false;
+    const unit = (v, d) =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : d;
+    this.defaultMaterial = {
+      roughness: unit(opts.roughness, 0.55),
+      metalness: unit(opts.metalness, 0),
+    };
+    return true;
+  }
+
   setAmbientLight(color, intensity) {
     if (this.lights && this.lights.ambient) {
       this.lights.ambient.color.setHex(normalizeColorToHex(color));
@@ -445,11 +464,28 @@ export class GpuThreeJS {
         side: THREE.DoubleSide,
         fog: true,
       });
+    } else if (this.defaultMaterial) {
+      // setDefaultMaterial('standard'): the cart opted plain primitives into
+      // PBR, so they take image-based light and reflections from an HDR sky.
+      const dm = this.defaultMaterial;
+      material = new THREE.MeshStandardMaterial({
+        color: color,
+        emissive: emissive !== 0x000000 ? new THREE.Color(emissive) : new THREE.Color(0),
+        emissiveIntensity: emissive !== 0x000000 ? glowIntensity : 0,
+        roughness: typeof options.roughness === 'number' ? options.roughness : dm.roughness,
+        metalness: typeof options.metalness === 'number' ? options.metalness : dm.metalness,
+        transparent: transparent,
+        opacity,
+        alphaTest: alphaTest,
+        side: THREE.DoubleSide,
+        fog: true,
+      });
     } else {
       // Default cart geometry should preserve authored palette colors. A global
       // MeshStandardMaterial path adds white environment/specular response to
       // simple cubes and makes examples like hello-world look pale instead of
-      // vivid. PBR/metallic cases stay on the branches above.
+      // vivid. PBR/metallic cases stay on the branches above; carts lit by an
+      // HDR sky opt in with setDefaultMaterial('standard').
       material = new THREE.MeshLambertMaterial({
         color: color,
         emissive: emissive !== 0x000000 ? new THREE.Color(emissive) : new THREE.Color(0),

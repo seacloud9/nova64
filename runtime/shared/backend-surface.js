@@ -83,6 +83,7 @@ const CAPABILITY_GATED_BACKEND_SURFACE_GROUPS = Object.freeze({
     'setSurface',
     'getSurfacePresets',
     'displaceMesh',
+    'setDefaultMaterial',
   ]),
   particles: Object.freeze([
     'createParticleSystem',

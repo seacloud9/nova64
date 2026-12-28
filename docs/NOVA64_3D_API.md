@@ -224,6 +224,24 @@ Sets the main directional light direction.
 nova64.light.setLightDirection(1, 1, 0.5); // Light from upper-right
 ```
 
+#### `setDefaultMaterial(type, options?)`
+
+Choose the material that meshes get when a create call doesn't name one. The
+default is `'lambert'` (flat, ignores sky reflections). `'standard'` (or `'pbr'`)
+gives every unspecified mesh a physically based material that picks up
+image-based lighting from the sky.
+
+- `options.roughness` (default 0.55), `options.metalness` (default 0)
+- Call it before creating meshes; existing meshes keep their material
+- Reset to `'lambert'` on every cart load
+
+```js
+nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.45 });
+```
+
+Three.js only; Babylon.js returns `false` and Godot ignores it (both already
+use PBR materials).
+
 #### `enablePixelation(factor)`
 
 Applies N64-style pixelation effect.

@@ -3,11 +3,11 @@
 // Uses the Nova64 3D engine for a stunning visual twist on classic CA
 
 const { print, printCentered, rect, rgba8 } = nova64.draw;
-const { createCube, destroyMesh, engine, setPosition, setScale } = nova64.scene;
+const { createCube, destroyMesh, engine, setPosition, setScale, setSurface } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
 const { createSkyPreset, enableSkyboxAutoAnimate, setAmbientLight, setFog, setLightDirection } =
   nova64.light;
-const { enableBloom } = nova64.fx;
+const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
 const { keyp } = nova64.input;
 const { remove } = nova64.data;
 const { color, hsb } = nova64.util;
@@ -19,6 +19,7 @@ const CELL_SIZE = 0.9;
 let grid = [];
 let nextGrid = [];
 let meshGrid = []; // 3D cube mesh IDs
+let deck = null; // the hex-plated deck under the colony
 let generation = 0;
 let tickTimer = 0;
 let tickSpeed = 0.12; // seconds per generation
@@ -205,13 +206,41 @@ export function init() {
   meshGrid = [];
   for (let y = 0; y < GRID_H; y++) meshGrid[y] = new Array(GRID_W).fill(null);
 
-  setAmbientLight(0xffffff, 0.3);
-  setLightDirection(-1, -2, -1);
-  // Cosmic backdrop for the cellular automaton.
-  createSkyPreset?.('cosmos');
-  enableSkyboxAutoAnimate?.(0.3);
-  setFog(0x050510, 30, 80);
-  enableBloom(1.0, 0.4, 0.65); // Threshold keeps the nebula from blooming out
+  setAmbientLight(0xffffff, 0.2);
+  setLightDirection(-1, 2, -1);
+  // Cosmic HDR backdrop for the cellular automaton: its starlight is also the
+  // reflection map on the cells. Hosts without HDR keep the animated preset.
+  const fallback = () => {
+    createSkyPreset?.('cosmos');
+    enableSkyboxAutoAnimate?.(0.3);
+  };
+  const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/nova64_space_violet_2k.hdr', {
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(fallback);
+  else fallback();
+  setFog(0x050510, 40, 110);
+  setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(0.8, 0.4, 0.9); // linear-HDR threshold: only hot stars and highlights glow
+  enableFXAA?.();
+
+  // The petri dish: a hex-plated deck the colony grows on (created once)
+  if (!deck) {
+    const w = GRID_W * CELL_SIZE + 4;
+    const d = GRID_H * CELL_SIZE + 4;
+    deck = createCube(w, 0.4, d, 0x2a2c34, [
+      (GRID_W - 1) * CELL_SIZE * 0.5,
+      -0.1,
+      (GRID_H - 1) * CELL_SIZE * 0.5,
+    ]);
+    setSurface?.(deck, 'hex', {
+      color: 0x2a2c34,
+      emissive: 0x3a6aff,
+      emissiveIntensity: 0.5,
+      scale: 4,
+    });
+  }
 
   loadPattern(0);
   gameState = 'start';

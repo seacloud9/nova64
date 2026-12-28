@@ -83,8 +83,18 @@ function teardown() {
   clearScene();
 }
 
+// Each scene gets its own HDR sky (backdrop + reflections); hosts without
+// HDR support fall back to a gradient.
+function sceneSky(file, intensity, top, bottom) {
+  const { createHDRSkybox, createGradientSkybox } = nova64.light;
+  const sky = createHDRSkybox?.('/assets/sky/hdr/' + file, { intensity });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(top, bottom));
+  else createGradientSkybox?.(top, bottom);
+}
+
 function setupScene(idx) {
   teardown();
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
   sceneTime = 0;
   currentScene = ((idx % SCENE_COUNT) + SCENE_COUNT) % SCENE_COUNT;
 
@@ -114,6 +124,7 @@ function setupGalaxy() {
   setCameraPosition(0, 18, 22);
   setCameraTarget(0, 0, 0);
   setCameraFOV(50);
+  sceneSky('nova64_space_deep_2k.hdr', 1.2, 0x020208, 0x0a1030);
   setFog(0x020208, 25, 70);
   setAmbientLight(0x111133);
   createPointLight(0x6666ff, 2.0, 40, [0, 8, 0]);
@@ -180,7 +191,7 @@ function setupGalaxy() {
     opacityOverLife: [0, 1, 0],
   });
 
-  enableBloom(1.8, 0.5, 0.15);
+  enableBloom(1.6, 0.5, 0.5);
   enableVignette(1.0, 0.75);
 }
 
@@ -192,6 +203,7 @@ function setupTerrain() {
   setCameraPosition(0, 14, 20);
   setCameraTarget(0, 0, 0);
   setCameraFOV(50);
+  sceneSky('qwantani_dusk_2_puresky_1k.hdr', 0.4, 0x1a1020, 0x8a4a5a);
   setFog(0x1a1020, 18, 50);
   setAmbientLight(0x221122);
   createPointLight(0xff6600, 2.0, 40, [0, 15, 0]);
@@ -241,7 +253,7 @@ function setupTerrain() {
   applyMat(portalId, createVortexMaterial({ speed: 1.5 }));
   ids.push(portalId);
 
-  enableBloom(1.0, 0.35, 0.35);
+  enableBloom(1.0, 0.35, 0.9);
   enableVignette(1.0, 0.8);
 }
 
@@ -253,6 +265,7 @@ function setupTornado() {
   setCameraPosition(12, 10, 12);
   setCameraTarget(0, 6, 0);
   setCameraFOV(50);
+  sceneSky('wasteland_clouds_puresky_1k.hdr', 0.3, 0x060618, 0x3a3a4a);
   setFog(0x060618, 15, 45);
   setAmbientLight(0x110022);
   createPointLight(0xff44aa, 3.0, 40, [0, 12, 0]);
@@ -323,7 +336,7 @@ function setupTornado() {
     rotationSpeed: 4,
   });
 
-  enableBloom(2.0, 0.5, 0.12);
+  enableBloom(1.6, 0.5, 0.6);
   enableVignette(1.2, 0.7);
 }
 
@@ -335,6 +348,7 @@ function setupMaterialLab() {
   setCameraPosition(0, 6, 16);
   setCameraTarget(0, 2.5, 0);
   setCameraFOV(55);
+  sceneSky('studio_small_09_1k.hdr', 0.3, 0x0a0a18, 0x3a3a48);
   setFog(0x0a0a18, 20, 50);
   setAmbientLight(0x222244);
   createPointLight(0xffffff, 2.0, 40, [0, 12, 10]);
@@ -402,7 +416,7 @@ function setupMaterialLab() {
   if (floorMesh) floorMesh.rotation.x = -Math.PI / 2;
   ids.push(floorId);
 
-  enableBloom(1.2, 0.35, 0.3);
+  enableBloom(1.0, 0.35, 0.9);
   enableVignette(0.8, 0.85);
 }
 

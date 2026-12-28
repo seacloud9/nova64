@@ -1,5 +1,7 @@
-// CYBERPUNK CITY 3D - Ultimate Nintendo 64 Style 3D City
-// Full GPU-accelerated 3D world with dynamic lighting, flying vehicles, and retro effects
+// CYBERPUNK CITY 3D - neon megacity with physically based surfaces
+// Wet asphalt mirrors the neon, towers wear procedural hull plating
+// (setSurface: noise-generated albedo/normal/roughness maps), hovercars have
+// clear-coated paint, and coloured point lights spill onto the streets.
 
 const {
   cls,
@@ -25,27 +27,25 @@ const {
   finalizeInstances,
   setInstanceColor,
   setInstanceTransform,
+  setPBRProperties,
   setPosition,
   setRotation,
   setScale,
+  setSurface,
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
   createGradientSkybox,
+  createHDRSkybox,
+  createPointLight,
   enableSkyboxAutoAnimate,
   setAmbientLight,
   setFog,
   setLightColor,
   setLightDirection,
 } = nova64.light;
-const {
-  enableBloom,
-  enableChromaticAberration,
-  enableDithering,
-  enableFXAA,
-  enablePixelation,
-  enableVignette,
-} = nova64.fx;
+const { enableBloom, enableChromaticAberration, enableFXAA, enableVignette, setToneMapping } =
+  nova64.fx;
 const { btn, btnp, key } = nova64.input;
 const { sfx } = nova64.audio;
 const {
@@ -438,31 +438,39 @@ export async function init() {
   setCameraTarget(0, 10, 0);
   setCameraFOV(75);
 
-  // 🌈 BRIGHT NEON LIGHTING - Make it pop!
-  setLightDirection(-0.3, -0.7, -0.4);
-  setLightColor(0xffaaff); // Bright magenta/pink key light
-  setAmbientLight(0x664488); // Much brighter purple ambient
+  // Cool moonlight from above (setLightDirection takes where the light sits),
+  // a purple smog ambient, and the neon point lights added in buildCyberpunkCity.
+  setLightDirection(-0.4, 0.8, -0.3);
+  setLightColor(0x9aa8ff);
+  setAmbientLight(0x3a2a5a, 0.25);
 
-  // 🌫️ Atmospheric fog with neon tint
-  // Night-city sky: starry black zenith, smoggy magenta glow on the horizon.
-  createGradientSkybox?.(0x05010f, 0x5a1a7a, {
-    horizonColor: 0x441166,
-    clouds: 0.35,
-    cloudsLow: 1,
-    stars: 0.7,
-    meteors: 0.5,
-    sun: { dir: [-0.4, 0.35, -1], color: 0xffe0f0, size: 0.6 },
+  // 🌫️ Overcast night HDR (CC0, Poly Haven): low clouds lit orange from below,
+  // like smog over a city; the wet streets and car paint reflect it. Hosts
+  // without HDR skies get the old procedural night gradient.
+  const sky = createHDRSkybox?.('/assets/sky/hdr/kloppenheim_07_puresky_1k.hdr', {
+    intensity: 0.22,
   });
-  enableSkyboxAutoAnimate?.(0.5);
-  setFog(0x441166, 30, 180); // Purple/magenta fog, matches the sky horizon
+  if (!sky) {
+    createGradientSkybox?.(0x05010f, 0x5a1a7a, {
+      horizonColor: 0x441166,
+      clouds: 0.35,
+      cloudsLow: 1,
+      stars: 0.7,
+      meteors: 0.5,
+      sun: { dir: [-0.4, 0.35, -1], color: 0xffe0f0, size: 0.6 },
+    });
+    enableSkyboxAutoAnimate?.(0.5);
+  }
+  setFog(0x2a1840, 60, 220); // smoggy violet haze between the towers
 
-  // 🎨 Enable ALL visual effects for maximum impact
-  enablePixelation(1);
-  enableDithering(true);
-  enableBloom(1.5, 0.3, 0.25); // Strong neon glow
-  enableFXAA(); // Anti-aliasing
-  enableChromaticAberration(0.003); // Cyberpunk lens distortion
-  enableVignette(1.6, 0.85); // Dark vignette for immersion
+  // Filmic tone mapping keeps the neon saturated instead of clipping to white;
+  // bloom picks up the emissive signs and windows, not the lit walls.
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(1.1, 0.45, 0.82);
+  enableFXAA();
+  enableChromaticAberration(0.0025); // Cyberpunk lens distortion
+  enableVignette(1.2, 0.85);
 
   await buildCyberpunkCity();
   createPlayer();
@@ -592,7 +600,7 @@ function drawStartScreen() {
   const glitch = Math.random() > 0.97 ? Math.floor(Math.random() * 4) - 2 : 0;
   setFont('large');
   setTextAlign('center');
-  drawText('▶ Nintendo 64 / PlayStation Style ◀', 320 + glitch, 162, rgba8(255, 255, 0, 255), 1);
+  drawText('▶ Physically Based Neon Metropolis ◀', 320 + glitch, 162, rgba8(255, 255, 0, 255), 1);
 
   // Info panel
   const panel = createPanel(centerX(480), 208, 480, 118, {
@@ -613,7 +621,7 @@ function drawStartScreen() {
   drawText('▶ 50+ Procedural Buildings with Neon Lights', 320, 247, uiColors.light, 1);
   drawText('▶ Flying Vehicles & Dynamic Particle System', 320, 262, uiColors.light, 1);
   drawText('▶ Full Player Control + Flying Mode', 320, 277, uiColors.light, 1);
-  drawText('▶ Retro N64 Effects: Pixelation, Dithering, Bloom', 320, 292, uiColors.light, 1);
+  drawText('▶ PBR surfaces, wet asphalt, neon point lights, bloom', 320, 292, uiColors.light, 1);
 
   setFont('tiny');
   drawText('WASD: Move | SHIFT: Fly | SPACE: Boost', 320, 310, uiColors.secondary, 1);
@@ -639,9 +647,18 @@ function drawStartScreen() {
 }
 
 async function buildCyberpunkCity() {
-  // 🌃 Create ground with brighter base
-  const ground = createPlane(CITY_SIZE * 2, CITY_SIZE * 2, 0x2a2a55, [0, 0, 0]);
+  // 🌃 Rain-slick asphalt: low roughness so the streets mirror the neon
+  const ground = createPlane(CITY_SIZE * 2, CITY_SIZE * 2, 0x2a2a3a, [0, 0, 0]);
   setRotation(ground, -Math.PI / 2, 0, 0);
+  setSurface?.(ground, 'asphalt', { color: 0x30303c, roughness: 0.32, scale: 6 });
+
+  // Neon street lights: coloured point lights pooled across the wet ground
+  const neonLights = [0xff2aa0, 0x18e8ff, 0xb44dff, 0x2aff9a];
+  neonLights.forEach((c, i) => {
+    const a = (i / neonLights.length) * Math.PI * 2 + 0.4;
+    createPointLight?.(c, 220, 70, Math.cos(a) * 34, 6, Math.sin(a) * 34);
+  });
+  createPointLight?.(0xff4dff, 400, 90, 0, 40, 0); // the megastructure's glow
 
   // ⚡ Add BRIGHT NEON grid lines for cyberpunk aesthetic
   for (let i = -CITY_SIZE; i <= CITY_SIZE; i += 10) {
@@ -692,6 +709,12 @@ async function buildCyberpunkCity() {
       15 + Math.sin(gameTime + i) * 3,
       Math.sin(angle) * radius,
     ]);
+    setSurface?.(platform, 'circuit', {
+      color: 0x1a2a40,
+      scale: 4,
+      emissive: COLORS.neon[i % COLORS.neon.length],
+      emissiveIntensity: 1.4,
+    });
 
     // Add neon underglow
     const glow = createCube(8.5, 0.2, 8.5, COLORS.neon[i % COLORS.neon.length], [
@@ -715,14 +738,10 @@ async function createBuilding(index) {
   const depth = 3 + Math.random() * 6;
   const height = 8 + Math.random() * 25;
 
-  // Main building
-  const building = createCube(
-    width,
-    height,
-    depth,
-    COLORS.building[index % COLORS.building.length],
-    [x, height / 2, z]
-  );
+  // Main building, clad in procedural hull plating (seed varies the panels)
+  const buildingColor = COLORS.building[index % COLORS.building.length];
+  const building = createCube(width, height, depth, buildingColor, [x, height / 2, z]);
+  setSurface?.(building, 'hull', { color: buildingColor, scale: 5, seed: (index % 4) + 1 });
 
   // 🎨 Add COLORFUL detail layers (no more black blocks!)
   const detailColor1 = COLORS.neon[index % COLORS.neon.length];
@@ -795,8 +814,14 @@ async function createBuilding(index) {
 }
 
 async function createMegaStructure() {
-  // 🏙️ Central tower (BRIGHT PURPLE with neon accents)
-  createCube(12, 60, 12, 0x8855cc, [0, 30, 0]);
+  // 🏙️ Central tower: hex armour plating with glowing magenta seams
+  const tower = createCube(12, 60, 12, 0x5a3a8c, [0, 30, 0]);
+  setSurface?.(tower, 'hex', {
+    color: 0x4a3a6c,
+    scale: 6,
+    emissive: 0xff3df0,
+    emissiveIntensity: 1.3,
+  });
 
   // Add colorful stripes to tower
   for (let i = 0; i < 10; i++) {
@@ -813,6 +838,7 @@ async function createMegaStructure() {
     const bridgeColor = COLORS.neonGlow[i % COLORS.neonGlow.length];
     const bridge = createCube(16, 2, 4, bridgeColor, [bridgeX / 2, 25, bridgeZ / 2]);
     setRotation(bridge, 0, angle, 0);
+    setSurface?.(bridge, 'scratched', { color: 0x8a90a0, scale: 3 });
 
     // Add underglow to bridges
     const bridgeGlow = createCube(17, 0.5, 4.5, COLORS.underglow[i % COLORS.underglow.length], [
@@ -843,9 +869,11 @@ async function createMegaStructure() {
 }
 
 function createPlayer() {
-  // Sleek hovercar
+  // Sleek hovercar: clear-coated paint, smoked-glass canopy
   const body = createCube(3, 0.8, 1.5, 0x4444ff, [0, 2, 0]);
-  const cockpit = createSphere(1, 0x2222aa, [0, 2.8, 0.2]);
+  setSurface?.(body, 'plastic', { color: 0x3a4cff, roughness: 0.35, clearcoat: 1, scale: 2 });
+  const cockpit = createSphere(1, 0x2222aa, [0, 2.8, 0.2], 32);
+  setPBRProperties?.(cockpit, { color: 0x202a60, metalness: 0.2, roughness: 0.05, clearcoat: 1 });
 
   // Thrusters
   const thruster1 = createCube(0.4, 0.4, 0.8, 0xff4400, [-1.2, 1.8, -0.8]);
@@ -885,8 +913,9 @@ function createTrafficVehicle(index) {
 
   const color = COLORS.vehicle[index % COLORS.vehicle.length];
 
-  // 🚗 Main vehicle body
+  // 🚗 Main vehicle body (clear-coated; materials are shared per colour)
   const body = createCube(2.5, 0.6, 1.2, color, [x, y, z]);
+  setSurface?.(body, 'plastic', { color, roughness: 0.4, clearcoat: 1, scale: 2 });
 
   // ⚡ BRIGHT NEON UNDERGLOW (use underglow colors)
   const underglowColor = COLORS.underglow[index % COLORS.underglow.length];

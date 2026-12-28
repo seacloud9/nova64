@@ -1,7 +1,7 @@
 // Skybox Showcase — Nova64
 // Demonstrates all skybox types with orbiting camera
 //
-// Controls: 1-5 = skybox type, WASD = orbit, QE = zoom, SPACE = toggle auto-rotate
+// Controls: 1-0 / [ ] = skybox type, WASD = orbit, QE = zoom, SPACE = toggle auto-rotate
 
 const { drawGlowText, drawGradient, drawRoundedRect, print, rectfill, rgba8 } = nova64.draw;
 const {
@@ -21,6 +21,7 @@ const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
   clearFog,
   createGradientSkybox,
+  createHDRSkybox,
   createImageSkybox,
   createPointLight,
   createSolidSkybox,
@@ -76,7 +77,28 @@ const SCENES = [
     tag: 'hot-pink nebula, ringed planet, sugar moons',
     accent: [255, 110, 200],
   },
+  {
+    name: 'HDR Daylight',
+    tag: 'photographed sky lights stone, chrome and glass',
+    accent: [150, 200, 255],
+  },
+  {
+    name: 'HDR Golden Hour',
+    tag: 'real sunset light and reflections from one .hdr',
+    accent: [255, 170, 110],
+  },
+  {
+    name: 'HDR Nebula',
+    tag: 'generated HDR nebula + procedural surfaces',
+    accent: [200, 130, 255],
+  },
 ];
+// HDR scenes: file, intensity, rotation, horizon fog, gradient fallback.
+const HDR_SCENES = {
+  10: ['kloofendal_48d_partly_cloudy_puresky_1k', 1, 0, 0xb8c8d8, [0x5a8ac8, 0xc8d8e8]],
+  11: ['venice_sunset_1k', 1, 2.4, 0xc0906a, [0x3a4a7a, 0xf4a060]],
+  12: ['nova64_space_violet_2k', 1.1, 0, 0x0a0614, [0x05020f, 0x2a1050]],
+};
 // Scenes whose props float in space and look good slowly spinning.
 const SPIN_SCENES = new Set([0, 1, 3, 4]);
 let cardT = 0; // seconds since the last scene switch (drives the title card)
@@ -113,8 +135,10 @@ async function buildScene(idx) {
 
   // Common setup
   setAmbientLight(0x334455, 1.0);
-  setLightDirection(-0.5, -1, -0.3);
+  setLightDirection(-0.5, 1, -0.3);
   setLightColor(0xffffff);
+  nova64.fx.setToneMapping?.('none', 1);
+  nova64.scene.setDefaultMaterial?.('lambert');
   enableBloom(0.6, 0.4, 0.3);
   enableVignette(0.8, 0.8);
   enableFXAA();
@@ -129,6 +153,51 @@ async function buildScene(idx) {
   else if (idx === 7) buildHighlands();
   else if (idx === 8) buildAurora();
   else if (idx === 9) buildCosmos();
+  else if (HDR_SCENES[idx]) buildHDR(HDR_SCENES[idx], idx);
+}
+
+// ── Scenes 10-12: HDR image-based lighting ──────────────────────────────────
+// One .hdr file is the backdrop, the reflections and most of the light.
+function buildHDR([file, intensity, rotation, fog, grad], idx) {
+  const surface = (...a) => nova64.scene.setSurface?.(...a);
+  nova64.scene.setDefaultMaterial?.('standard');
+  nova64.fx.setToneMapping?.('aces', 1);
+  const sky = createHDRSkybox?.(`/assets/sky/hdr/${file}.hdr`, {
+    intensity,
+    rotation,
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox(...grad));
+  else createGradientSkybox(...grad);
+  setFog(fog, 30, 90);
+  setAmbientLight(0x334455, 0.3);
+  enableBloom(0.4, 0.4, idx === 12 ? 1.2 : 3);
+  targetY = 0.5;
+  orbitDist = 11;
+
+  const floor = createCylinder(7, 7, 0.4, 0xd8d4cc, [0, -2.2, 0], { segments: 64 });
+  surface(floor, idx === 12 ? 'hex' : 'marble', {
+    color: idx === 12 ? 0x2a2440 : 0xe8e4dc,
+    roughness: 0.15,
+    scale: 3,
+  });
+  const ball = createSphere(1.3, 0xffffff, [0, 0, 0], 64);
+  surface(ball, 'metal', { color: 0xf4f4f4, roughness: 0.08, scale: 1 });
+  const gem = createSphere(0.8, 0x9fd8ff, [3, -0.6, 1.2], 48);
+  surface(gem, 'crystal', { color: 0x9fd8ff });
+  const ring = createTorus(1.1, 0.28, 0xd4a640, [-3, -0.4, 1], {
+    radialSegments: 24,
+    tubularSegments: 96,
+  });
+  surface(ring, 'scratched', { color: 0xd4a640, metalness: 1, roughness: 0.25 });
+  setRotation(ring, 0.6, 0, 0.3);
+  const column = createCylinder(0.6, 0.6, 3.6, 0xb8b0a0, [0, -0.4, -3.2], { segments: 32 });
+  surface(column, idx === 11 ? 'brick' : 'stone', { color: 0xb8b0a0, scale: 1.2 });
+  const rock = createSphere(0.9, 0x8a7a6a, [-1.8, -1.4, -2], 32);
+  nova64.scene.displaceMesh?.(rock, { amount: 0.3, frequency: 1.6, seed: idx });
+  surface(rock, idx === 12 ? 'lava' : 'rock', { color: 0x8a7a6a, scale: 1 });
+  propIds.push(floor, ball, gem, ring, column, rock);
+  bobbers.push({ id: ball, x: 0, y: 0, z: 0, amp: 0.25, speed: 1.2, phase: 0 });
 }
 
 // ── Scene 0: Deep Space — sparse stars with nebula ──────────────────────────

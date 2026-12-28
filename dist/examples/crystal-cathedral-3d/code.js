@@ -33,7 +33,7 @@ const {
   setLightColor,
   setLightDirection,
 } = nova64.light;
-const { enableBloom, enableDithering, enableFXAA, enablePixelation, enableVignette } = nova64.fx;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { isKeyPressed } = nova64.input;
 const {
   Screen,
@@ -82,9 +82,9 @@ export async function init() {
   setCameraFOV(70);
 
   // Enable all advanced effects — use real post-processing API
-  enablePixelation(1);
-  enableDithering(true);
-  enableBloom(0.8, 0.4, 0.5); // UnrealBloomPass: strength, radius, threshold
+  setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(0.8, 0.4, 0.8); // UnrealBloomPass: strength, radius, threshold
   enableFXAA(); // Smooth jagged edges
   enableVignette(1.4, 0.9); // Cinematic dark border
 
@@ -94,18 +94,25 @@ export async function init() {
   await addAtmosphericElements();
 
   // Set dramatic lighting
-  setLightDirection(-0.3, -1, -0.2);
+  setLightDirection(-0.3, 1, -0.2); // moonlight from above
   setLightColor(0xffffff);
   setAmbientLight(0x202040);
-  // Aurora night sky over the cathedral; its horizon sits in the same dark
-  // blue-violet range the animated fog cycles through.
-  createSkyPreset?.('aurora', {
-    horizonColor: 0x140c2c,
-    bottom: 0x10082a,
-    ocean: false,
-    auroraColors: [0x4bf0ff, 0xc04bff],
+  // A clear, starry night HDR over the cathedral (dimmed: Poly Haven skies are
+  // exposure-normalised). Hosts without HDR keep the animated aurora preset.
+  const aurora = () => {
+    createSkyPreset?.('aurora', {
+      horizonColor: 0x140c2c,
+      bottom: 0x10082a,
+      ocean: false,
+      auroraColors: [0x4bf0ff, 0xc04bff],
+    });
+    enableSkyboxAutoAnimate?.(0.8);
+  };
+  const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/qwantani_night_puresky_1k.hdr', {
+    intensity: 0.25,
   });
-  enableSkyboxAutoAnimate?.(0.8);
+  if (sky?.catch) sky.catch(aurora);
+  else aurora();
   setFog(0x000011, 40, 120);
 
   // Initialize start screen
@@ -174,6 +181,8 @@ async function buildCathedral() {
     [0, -1, 0]
   );
   setScale(floor, 60, 0.5, 60);
+  // Polished midnight marble: mirrors the pillars and the crystal glow
+  nova64.scene.setSurface?.(floor, 'marble', { color: 0x1a1a3a, roughness: 0.12, scale: 8 });
 
   // Create towering crystal pillars in a circle
   for (let i = 0; i < 12; i++) {
@@ -196,6 +205,12 @@ async function buildCathedral() {
       [x, height / 2, z]
     );
     setScale(pillar, 2, height, 2);
+    nova64.scene.setSurface?.(pillar, 'crystal', {
+      color: 0x4488ff,
+      emissive: 0x2a5aff,
+      emissiveIntensity: 0.8,
+      scale: 3,
+    });
 
     // Crystal cap
     const cap = createAdvancedSphere(
@@ -237,6 +252,7 @@ async function buildCathedral() {
     [0, 1, 0]
   );
   setScale(altarBase, 6, 2, 6);
+  nova64.scene.setSurface?.(altarBase, 'marble', { color: 0x8a8ab0, roughness: 0.2, scale: 3 });
 
   const masterCrystal = createAdvancedSphere(
     2,

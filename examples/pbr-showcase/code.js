@@ -484,7 +484,7 @@ function buildScene(idx) {
   applySky(s);
   clearFog();
   setAmbientLight(0x202634, 0.35);
-  setLightDirection(-0.5, -1, -0.4);
+  setLightDirection(-0.5, 1, -0.4);
   setLightColor(0xffffff);
   sweepLight = createPointLight(0xffffff, 18, 30, 0, 4, 6);
   BUILDERS[scene]();
@@ -537,7 +537,9 @@ function applySceneLook(s) {
     setToneMapping?.('linear', 1);
   } else {
     setToneMapping?.('aces', 1.15);
-    enableBloom(0.9, 0.5, 0.82);
+    // Bloom runs on linear HDR: photo skies sit well above 1, so only
+    // highlights brighter than the sky itself should glow.
+    enableBloom(0.9, 0.5, s.hdr ? 2.2 : 0.82);
     enableVignette(0.9, 0.85);
     enableFXAA();
   }

@@ -21,6 +21,27 @@ const {
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { setAmbientLight, setFog, setLightDirection } = nova64.light;
+
+// Every act gets an HDR sky: a vaporwave sunset for the intro, generated nebulae after.
+function demoSky(name, intensity, rotation = 0) {
+  const sky = nova64.light.createHDRSkybox?.(`/assets/sky/hdr/${name}.hdr`, {
+    intensity,
+    rotation,
+  });
+  const fallback = () => nova64.light.createSpaceSkybox?.({ starCount: 1200, nebulae: true });
+  if (sky?.catch) sky.catch(fallback);
+  else fallback();
+}
+function floorSurface(mesh, color) {
+  nova64.scene.setSurface?.(mesh, 'hex', {
+    color,
+    roughness: 0.22,
+    metalness: 0.7,
+    scale: 4,
+    emissive: color,
+    emissiveIntensity: 0.2,
+  });
+}
 const { enableBloom, enableChromaticAberration, enableFXAA, enableVignette, isEffectsEnabled } =
   nova64.fx;
 const { createTSLMaterial } = nova64.shader;
@@ -164,6 +185,8 @@ export async function init() {
   nova64.camera.setCameraTarget(0, 0, 0);
   nova64.camera.setCameraFOV(camera.fov);
 
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.35, metalness: 0.25 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
   // Enable post-processing effects with BALANCED settings
   console.log('🎨 Enabling post-processing effects...');
   const bloomEnabled = nova64.fx.enableBloom(1.2, 0.6, 0.3); // Balanced bloom: visible glow without washing out
@@ -181,7 +204,7 @@ export async function init() {
   nova64.fx.enableVignette(1.5, 0.85);
 
   // Scene lighting - Balanced for visibility with neon contrast
-  nova64.light.setLightDirection(-0.5, -0.8, -0.3);
+  nova64.light.setLightDirection(-0.5, 0.8, -0.3);
   nova64.light.setAmbientLight(0x1a1a2a); // Darker but not pitch black - you can see objects
 
   // Dark fog for TRON aesthetic
@@ -252,6 +275,7 @@ function initStartScreen() {
 }
 
 async function buildStartScene() {
+  demoSky('industrial_sunset_puresky_1k', 0.55, Math.PI);
   // === VAPORWAVE DEMOSCENE INTRO ===
   // 1. Procedural Noise Terrain
   for (let x = -60; x <= 60; x += 3) {
@@ -1127,7 +1151,7 @@ function createNeonTorus(x, y, z, radius, tube, color, emissiveIntensity = 1.0) 
 function buildGridAwakeningScene() {
   nova64.scene.setClearColor?.(0x180018);
   setAmbientLight(0x2a1830);
-  setLightDirection(0, -1, -0.2);
+  setLightDirection(0, 1, -0.2);
   setFog(0x361038, 70, 190);
   configureBloom(0.72, 0.32, 0.72);
   camera.fov = 70;
@@ -1145,6 +1169,8 @@ function buildGridAwakeningScene() {
   }
 
   gridFloor = createNeonCube(0, -2.98, -20, 72, 0.1, 72, 0x060018, 0.08);
+  floorSurface(gridFloor, 0x0c0428);
+  demoSky('nova64_space_violet_2k', 0.9);
 
   const pillar = createNeonCube(0, 0, 0, 0.8, 6, 0.8, COLORS.neonCyan, 1.2);
   digitalTowers.push({ mesh: pillar, isSun: true, rotSpeed: 0.4 });
@@ -1180,6 +1206,7 @@ function buildDataTunnelScene() {
   nova64.scene.setClearColor?.(0x001018);
   setAmbientLight(0x143038);
   setFog(0x073846, 85, 220);
+  demoSky('nova64_space_deep_2k', 0.8);
   configureBloom(0.5, 0.2, 0.88);
   camera.fov = 78;
   setCameraFOV(camera.fov);
@@ -1237,13 +1264,15 @@ function buildDataTunnelScene() {
 function buildDigitalCityScene() {
   nova64.scene.setClearColor?.(0x120010);
   setAmbientLight(0x281828);
-  setLightDirection(-0.6, -1, -0.4);
+  setLightDirection(-0.6, 1, -0.4);
   setFog(0x351033, 75, 210);
   configureBloom(0.55, 0.22, 0.86);
   camera.fov = 62;
   setCameraFOV(camera.fov);
 
   gridFloor = createNeonCube(0, -0.1, 0, 58, 0.2, 58, 0x0a0a1a, 0.25);
+  floorSurface(gridFloor, 0x0a0a22);
+  demoSky('nova64_space_violet_2k', 0.8, 2.6);
 
   const cityColors = [COLORS.neonCyan, COLORS.neonMagenta, COLORS.neonYellow, COLORS.electric];
 
@@ -1281,7 +1310,8 @@ function buildDigitalCityScene() {
 function buildEnergyCoreScene() {
   nova64.scene.setClearColor?.(0x130013);
   setAmbientLight(0x2a182c);
-  setLightDirection(0, -0.5, -1);
+  setLightDirection(0, 0.5, -1);
+  demoSky('nova64_space_ember_2k', 0.9);
   setFog(0x3a1238, 60, 170);
   configureBloom(0.45, 0.18, 0.9);
   camera.fov = 75;
@@ -1314,7 +1344,8 @@ function buildEnergyCoreScene() {
 function buildVoidScene() {
   nova64.scene.setClearColor?.(0x05000a);
   setAmbientLight(0x181020);
-  setLightDirection(0.2, -1, 0.4);
+  setLightDirection(0.2, 1, 0.4);
+  demoSky('nova64_space_deep_2k', 0.45, 3.5);
   setFog(0x020006, 35, 120);
   configureBloom(0.45, 0.2, 0.88);
   camera.fov = 58;
@@ -1355,7 +1386,7 @@ function buildVoidScene() {
 function _local_setupScene(sceneIndex, options = {}) {
   // Set theme lighting based on scene - balanced darkness
   nova64.scene.setClearColor?.(0x000010);
-  nova64.light.setLightDirection(-0.5, -0.8, -0.3);
+  nova64.light.setLightDirection(-0.5, 0.8, -0.3);
   nova64.light.setAmbientLight(0x1a1a2a);
   nova64.light.setFog(0x000020, 30, 150);
   configureBloom(0.6, 0.25, 0.8);
@@ -1414,8 +1445,8 @@ function drawStartScreen() {
     0,
     640,
     360,
-    nova64.draw.rgba8(0, 10, 20, 220),
-    nova64.draw.rgba8(20, 0, 40, 240),
+    nova64.draw.rgba8(0, 10, 20, 90),
+    nova64.draw.rgba8(20, 0, 40, 170),
     true
   );
 

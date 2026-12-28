@@ -29,7 +29,7 @@ const {
   setLightColor,
   setLightDirection,
 } = nova64.light;
-const { enableBloom, enableDithering, enableFXAA, enablePixelation, enableVignette } = nova64.fx;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
 const {
@@ -122,10 +122,11 @@ export async function init() {
   setCameraTarget(0, 0, 0);
   setCameraFOV(65);
 
-  // Enable all retro effects for maximum N64/PSX nostalgia
-  enablePixelation(1);
-  enableDithering(true);
-  enableBloom(0.7, 0.5, 0.82); // Soft magical glow (high threshold keeps the sky clean)
+  // Filmic tone mapping, PBR primitives, bloom on the magic only (the
+  // threshold is in linear HDR units, above the brightest sky)
+  setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(0.7, 0.5, 2.5);
   enableFXAA(); // Smooth edges
   enableVignette(1.2, 0.9); // Cinematic border
 
@@ -197,6 +198,7 @@ async function generateTerrain() {
   // Create main ground plane with texture-like pattern
   const mainGround = createPlane(100, 100, 0x2a4a2a, [0, 0, 0]);
   setRotation(mainGround, -Math.PI / 2, 0, 0);
+  nova64.scene.setSurface?.(mainGround, 'grass', { color: 0x3a5a2a, scale: 6 });
   world.terrain.push({ mesh: mainGround, type: 'ground' });
 
   // Generate procedural hills and mountains
@@ -207,6 +209,7 @@ async function generateTerrain() {
     const width = 4 + Math.random() * 6;
 
     const hill = createCube(width, height, width, 0x3a5a3a, [x, height / 2, z]);
+    nova64.scene.setSurface?.(hill, 'rock', { color: 0x5a6a4a, seed: (i % 4) + 1, scale: 3 });
     world.terrain.push({
       mesh: hill,
       type: 'hill',
@@ -238,6 +241,13 @@ async function generateTerrain() {
         },
         [x, height / 2, z]
       );
+      // Weathered standing stones with faintly glowing veins
+      nova64.scene.setSurface?.(stone, 'stone', {
+        color: 0x6a6a74,
+        emissive: 0x3a3aff,
+        emissiveIntensity: 0.3,
+        scale: 2,
+      });
 
       world.terrain.push({
         mesh: stone,
@@ -261,6 +271,12 @@ async function generateTerrain() {
   }
   finalizeInstances(treeTrunkInstanceId);
   finalizeInstances(treeCrownInstanceId);
+  nova64.scene.setSurface?.(treeTrunkInstanceId, 'wood', { color: 0x5a3a24, instanced: true });
+  nova64.scene.setSurface?.(treeCrownInstanceId, 'grass', {
+    color: 0x3a6a2a,
+    scale: 2,
+    instanced: true,
+  });
 }
 
 async function spawnCrystals() {
@@ -876,7 +892,25 @@ function updateWeather(dt) {
   }
 }
 
-// One sky per time of day; horizonColor always equals that phase's fog colour.
+// One HDR sky per time of day (backdrop + image-based light). Poly Haven
+// skies are exposure-normalised, so night is dimmed by its intensity.
+const PHASE_HDR = {
+  night: ['qwantani_night_puresky_1k.hdr', 0.2],
+  dawn: ['kloofendal_misty_morning_puresky_1k.hdr', 0.8],
+  day: ['kloofendal_48d_partly_cloudy_puresky_1k.hdr', 1],
+  dusk: ['belfast_sunset_puresky_1k.hdr', 0.7],
+};
+function phaseSky(phase) {
+  const [file, intensity] = PHASE_HDR[phase];
+  const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/' + file, { intensity });
+  if (sky?.catch) {
+    sky.catch(() => PHASE_SKIES[phase]());
+    return true;
+  }
+  return false;
+}
+
+// Fallback skies (hosts without HDR); horizonColor equals the phase's fog colour.
 const PHASE_SKIES = {
   night: () =>
     createSkyPreset?.('aurora', { horizonColor: 0x101030, bottom: 0x14143a, ocean: false }),
@@ -913,13 +947,13 @@ function updateLighting() {
     // Night
     lightColor = 0x4444aa;
     ambientColor = 0x202040;
-    fogColor = 0x101030;
+    fogColor = 0x2a3044; // the night HDR's horizon
     phase = 'night';
   } else if (dayPhase < 0.5) {
     // Dawn
     lightColor = 0xffaa44;
     ambientColor = 0x404030;
-    fogColor = 0xc08060;
+    fogColor = 0xb4b4ac; // misty-morning haze
     phase = 'dawn';
   } else if (dayPhase < 0.8) {
     // Day
@@ -931,12 +965,12 @@ function updateLighting() {
     // Dusk
     lightColor = 0xff6644;
     ambientColor = 0x404020;
-    fogColor = 0x7a3a3a;
+    fogColor = 0xb07a5a; // sunset horizon
     phase = 'dusk';
   }
 
   // Apply lighting
-  setLightDirection(-0.5, -1, -0.3);
+  setLightDirection(-0.5, 1, -0.3);
   setLightColor(lightColor);
   setAmbientLight(ambientColor);
   setFog(fogColor, 30, 80);
@@ -944,8 +978,10 @@ function updateLighting() {
   // Swap the sky dome only when the phase changes (rebuilding is not per-frame work).
   if (phase !== currentSkyPhase) {
     currentSkyPhase = phase;
-    PHASE_SKIES[phase]();
-    enableSkyboxAutoAnimate?.(0.6);
+    if (!phaseSky(phase)) {
+      PHASE_SKIES[phase]();
+      enableSkyboxAutoAnimate?.(0.6);
+    }
   }
 }
 

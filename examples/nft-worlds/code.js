@@ -37,11 +37,32 @@ const BIOME_COLORS = {
   floating: { grass: 0x60b060, dirt: 0x7a6a50, stone: 0x888888, accent: 0xaaddff },
 };
 
+// Each time of day gets a matching HDR sky; fog colours sit on its horizon.
 const TIME_LIGHT = {
-  dawn: { ambient: 0x443355, fog: 0xffaa77, dayTime: 0.25 },
-  noon: { ambient: 0x8899aa, fog: 0x88bbdd, dayTime: 0.5 },
-  dusk: { ambient: 0x553344, fog: 0xff7744, dayTime: 0.75 },
-  night: { ambient: 0x111122, fog: 0x222244, dayTime: 0.0 },
+  dawn: {
+    ambient: 0x443355,
+    fog: 0xc8a890,
+    dayTime: 0.25,
+    hdr: ['kloofendal_misty_morning_puresky_1k', 0.9],
+  },
+  noon: {
+    ambient: 0x8899aa,
+    fog: 0xb4c8da,
+    dayTime: 0.5,
+    hdr: ['kloofendal_48d_partly_cloudy_puresky_1k', 1],
+  },
+  dusk: {
+    ambient: 0x553344,
+    fog: 0xc08a62,
+    dayTime: 0.75,
+    hdr: ['belfast_sunset_puresky_1k', 0.8],
+  },
+  night: {
+    ambient: 0x111122,
+    fog: 0x1a2232,
+    dayTime: 0.0,
+    hdr: ['qwantani_night_puresky_1k', 0.2],
+  },
 };
 
 let currentSeed = '';
@@ -181,6 +202,11 @@ function generateWorld(seed) {
   nova64.voxel.setVoxelDayTime(timeLight.dayTime);
   nova64.light.setAmbientLight(timeLight.ambient);
   nova64.light.setFog(timeLight.fog, 20, 80);
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  const [hdr, intensity] = timeLight.hdr;
+  const sky = nova64.light.createHDRSkybox?.(`/assets/sky/hdr/${hdr}.hdr`, { intensity });
+  if (sky?.catch)
+    sky.catch(() => nova64.light.createGradientSkybox?.(timeLight.fog, timeLight.ambient));
 
   // Position camera
   const spawnY = traits.waterLevel + traits.hillHeight + 10;

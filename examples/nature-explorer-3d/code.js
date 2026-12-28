@@ -36,6 +36,7 @@ const {
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
   createGradientSkybox,
+  createHDRSkybox,
   createPointLight,
   setAmbientLight,
   setFog,
@@ -324,7 +325,7 @@ function createPOIMesh(type, x, z) {
         const pillar = createCylinder(0.4, h, c, [px, h / 2, pz]);
         if (Math.random() > 0.5) setScale(pillar, 1, 0.6, 1); // Broken
       }
-      createPlane(6, 6, 0x777766, [x, 0.05, z]);
+      setRotation(createPlane(6, 6, 0x777766, [x, 0.05, z]), -Math.PI / 2, 0, 0);
       break;
     }
     case 'Fairy Ring': {
@@ -513,15 +514,55 @@ function createPOIMesh(type, x, z) {
   }
 }
 
+// Day / dusk / night HDR skies, each with a matched horizon fog and a gradient fallback.
+const SKY_PHASES = {
+  day: {
+    hdr: 'kloofendal_48d_partly_cloudy_puresky_1k',
+    i: 1,
+    fog: [0xb8c8d8, 50, 150],
+    grad: [0x88ccee, 0x3366aa],
+  },
+  dusk: {
+    hdr: 'belfast_sunset_puresky_1k',
+    i: 0.7,
+    fog: [0xc08a62, 40, 130],
+    grad: [0xdd8844, 0x663322],
+  },
+  night: {
+    hdr: 'qwantani_night_puresky_1k',
+    i: 0.2,
+    fog: [0x1a2232, 30, 100],
+    grad: [0x112244, 0x000811],
+  },
+};
+let skyPhase = null;
+function setSkyPhase(name) {
+  if (skyPhase === name) return;
+  skyPhase = name;
+  const p = SKY_PHASES[name];
+  setFog(...p.fog);
+  const sky = createHDRSkybox?.(`/assets/sky/hdr/${p.hdr}.hdr`, { intensity: p.i });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(...p.grad));
+  else createGradientSkybox?.(...p.grad);
+}
+
 function generateWorld() {
   seed = 42;
 
   // Ground — layered for depth
-  createPlane(WORLD_SIZE * 2.5, WORLD_SIZE * 2.5, 0x4a8c3f, [0, 0, 0]);
-  // Dirt ring around world edge
-  createPlane(WORLD_SIZE * 4, WORLD_SIZE * 4, 0x8a7a5a, [0, -0.02, 0]);
+  const surface = (...a) => nova64.scene.setSurface?.(...a);
+  // createPlane stands upright (XY); lay the ground layers flat.
+  const grass = createPlane(WORLD_SIZE * 2.5, WORLD_SIZE * 2.5, 0x4a8c3f, [0, 0, 0]);
+  setRotation(grass, -Math.PI / 2, 0, 0);
+  surface(grass, 'grass', { color: 0x4a8c3f, scale: 9 });
+  // Sandy ring around world edge
+  const dirt = createPlane(WORLD_SIZE * 4, WORLD_SIZE * 4, 0x8a7a5a, [0, -0.1, 0]);
+  setRotation(dirt, -Math.PI / 2, 0, 0);
+  surface(dirt, 'sand', { color: 0x9a8a68, scale: 6 });
   // Water plane
   const water = createPlane(WORLD_SIZE * 5, WORLD_SIZE * 5, 0x2266aa, [0, -0.8, 0]);
+  setRotation(water, -Math.PI / 2, 0, 0);
+  surface(water, 'ice', { color: 0x1d4f80, roughness: 0.04, scale: 12, bump: 0.3 });
 
   // Hills with biome-colored grass
   for (let i = 0; i < 20; i++) {
@@ -530,8 +571,9 @@ function generateWorld() {
     const biome = getBiome(x, z);
     const height = 2 + seededRandom() * 10;
     const radius = 5 + seededRandom() * 12;
-    const hill = createSphere(radius, biome.ground, [x, -radius + height, z]);
+    const hill = createSphere(radius, biome.ground, [x, -radius + height, z], 32);
     setScale(hill, 1, 0.35, 1);
+    surface(hill, 'grass', { color: biome.ground, scale: 5 });
   }
 
   // Trees — biome-dependent styles
@@ -547,18 +589,23 @@ function generateWorld() {
       height / 2,
       z,
     ]);
+    surface(trunk, 'wood', { color: 0x7a4f2a, scale: 1 });
 
     if (biome.name === 'Pine Forest') {
       // Cone-shaped pine
       for (let layer = 0; layer < 3; layer++) {
         const ly = height * 0.5 + layer * 1.2;
         const lr = 2 - layer * 0.5;
-        createCone(lr, 2, biome.tree, [x, ly, z]);
+        surface(createCone(lr, 2, biome.tree, [x, ly, z]), 'grass', {
+          color: biome.tree,
+          scale: 1.5,
+        });
       }
     } else {
       // Round canopy
       const canopySize = 1.5 + seededRandom() * 2.5;
-      const canopy = createSphere(canopySize, biome.tree, [x, height + canopySize * 0.4, z]);
+      const canopy = createSphere(canopySize, biome.tree, [x, height + canopySize * 0.4, z], 20);
+      surface(canopy, 'grass', { color: biome.tree, scale: 1.5 });
       if (biome.name === 'Cherry Grove' && seededRandom() > 0.5) {
         // Cherry blossoms particle
         const blossom = createParticleSystem(30, {
@@ -770,15 +817,15 @@ export async function init() {
   models = {};
 
   // Atmosphere
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.7 });
+  nova64.fx.setToneMapping?.('aces', 1);
   setAmbientLight(0xffeedd, 0.5);
-  setLightDirection(0.5, -1, 0.3);
-  setFog(0x88bbdd, 50, 150);
-  enableBloom(0.35, 0.3, 0.5);
+  setLightDirection(0.5, 1, 0.3);
+  setFog(0xb8c8d8, 50, 150);
+  enableBloom(0.35, 0.4, 3);
   enableVignette(0.8, 0.88);
-
-  if (typeof createGradientSkybox === 'function') {
-    createGradientSkybox(0x88ccee, 0x3366aa);
-  }
+  skyPhase = null;
+  setSkyPhase('day');
 
   setCameraFOV(65);
 
@@ -826,21 +873,10 @@ export function update(dt) {
   const nightTint = Math.max(0, 1 - daylight * 2);
 
   setAmbientLight(0xffeedd, daylight * 0.5 + 0.05);
-  setLightDirection(Math.cos(sunAngle), -Math.abs(Math.cos(sunAngle)) - 0.3, 0.3);
+  setLightDirection(Math.cos(sunAngle), Math.abs(Math.cos(sunAngle)) + 0.3, 0.3);
 
-  // Sky color shift with time of day
-  if (typeof createGradientSkybox === 'function') {
-    if (daylight > 0.6) {
-      createGradientSkybox(0x88ccee, 0x3366aa);
-    } else if (daylight > 0.3) {
-      createGradientSkybox(0xdd8844, 0x663322);
-      setFog(0xcc8855, 40, 130);
-    } else {
-      createGradientSkybox(0x112244, 0x000811);
-      setFog(0x112233, 30, 100);
-    }
-  }
-  if (daylight > 0.6) setFog(0x88bbdd, 50, 150);
+  // Sky shifts with time of day: swap HDRs only when the phase changes.
+  setSkyPhase(daylight > 0.6 ? 'day' : daylight > 0.3 ? 'dusk' : 'night');
 
   // Weather system
   weatherTimer -= dt;

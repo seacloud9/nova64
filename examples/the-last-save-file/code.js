@@ -162,13 +162,28 @@ function setupWorld() {
   setupInvitation();
 }
 
+// HDR skies: a dim city night around the room, an industrial sunset for the outrun city.
+function sceneSky(file, opts, fallback) {
+  const create = nova64.light.createHDRSkybox;
+  let sky = null;
+  if (typeof create === 'function') {
+    try {
+      sky = create(`/assets/sky/hdr/${file}.hdr`, opts);
+    } catch (_error) {
+      sky = null;
+    }
+  }
+  if (sky && typeof sky.catch === 'function') sky.catch(fallback);
+  else fallback();
+}
+
 function setupEffects() {
-  tryCall(nova64.fx.enableDithering, true);
-  tryCall(nova64.fx.enablePixelation, 1.5);
+  tryCall(nova64.scene.setDefaultMaterial, 'standard', { roughness: 0.5 });
+  tryCall(nova64.fx.setToneMapping, 'aces', 1.1);
   tryCall(nova64.fx.enableVignette, 0.55);
   tryCall(nova64.fx.enableBloom, 0.85);
   tryCall(nova64.light.setAmbientLight, 0x1a1b2d, 1.2);
-  tryCall(nova64.light.setLightDirection, -0.4, -0.8, -0.2);
+  tryCall(nova64.light.setLightDirection, -0.4, 0.8, -0.2);
   tryCall(nova64.light.setFog, 0x05060e, 12, 42);
 }
 
@@ -177,10 +192,15 @@ function setupRoom() {
 
   const floor = addMesh(roomMeshes, s.createPlane(9, 9, 0x2c2a3d, [0, 0, 0]));
   s.setRotation(floor, -Math.PI / 2, 0, 0);
+  tryCall(s.setSurface, floor, 'wood', { color: 0x4a3a40, roughness: 0.45, scale: 1.5 });
 
-  addMesh(roomMeshes, s.createCube(9, 4.5, 0.18, 0x2a2f48, [0, 2.2, -3.2]));
-  addMesh(roomMeshes, s.createCube(0.18, 4.5, 7, 0x232844, [-4.4, 2.2, 0.1]));
-  addMesh(roomMeshes, s.createCube(0.18, 4.5, 7, 0x2b2440, [4.4, 2.2, 0.1]));
+  for (const wall of [
+    addMesh(roomMeshes, s.createCube(9, 4.5, 0.18, 0x2a2f48, [0, 2.2, -3.2])),
+    addMesh(roomMeshes, s.createCube(0.18, 4.5, 7, 0x232844, [-4.4, 2.2, 0.1])),
+    addMesh(roomMeshes, s.createCube(0.18, 4.5, 7, 0x2b2440, [4.4, 2.2, 0.1])),
+  ]) {
+    tryCall(s.setSurface, wall, 'concrete', { color: 0x2a2c46, scale: 2 });
+  }
 
   addMesh(roomMeshes, s.createCube(1.9, 1.25, 0.12, 0x0a0e18, [2.35, 2.45, -3.02]));
   addMesh(
@@ -191,7 +211,11 @@ function setupRoom() {
   );
 
   addMesh(roomMeshes, s.createCube(2.35, 0.35, 1.65, 0x252032, [-2.35, 0.25, -1.25]));
-  addMesh(roomMeshes, s.createCube(2.0, 0.18, 1.5, 0x41304e, [-2.35, 0.55, -1.25]));
+  const mattress = addMesh(
+    roomMeshes,
+    s.createCube(2.0, 0.18, 1.5, 0x41304e, [-2.35, 0.55, -1.25])
+  );
+  tryCall(s.setSurface, mattress, 'fabric', { color: 0x41304e, scale: 0.6 });
   addMesh(roomMeshes, s.createCube(0.72, 0.2, 0.48, 0x786a86, [-3.05, 0.8, -1.75]));
 
   for (let i = 0; i < 5; i++) {
@@ -781,7 +805,9 @@ function enterScene(next) {
   if (inviteLight !== null && typeof nova64.light.setLightVisible === 'function') {
     nova64.light.setLightVisible(inviteLight, next === 'invite');
   }
-  if (next !== 'city') tryCall(nova64.light.clearSkybox);
+  if (next !== 'city') {
+    sceneSky('rooftop_night_1k', { intensity: 0.12 }, () => tryCall(nova64.light.clearSkybox));
+  }
 
   if (next === 'bars') {
     tryCall(nova64.light.setAmbientLight, 0x101524, 1.0);
@@ -793,7 +819,7 @@ function enterScene(next) {
   }
   if (next === 'glitch') {
     tryCall(nova64.light.setAmbientLight, 0x0c1020, 1.0);
-    tryCall(nova64.light.setLightDirection, -0.2, -0.65, -0.7);
+    tryCall(nova64.light.setLightDirection, -0.2, 0.65, -0.7);
     tryCall(nova64.light.setFog, 0x02040a, 7, 28);
   }
   if (next === 'room') memory.furthestScene = 'room';
@@ -804,20 +830,23 @@ function enterScene(next) {
     // pool of screen-light fading into the dark — the emissive TV + bloom stays
     // the brightest thing in frame.
     tryCall(nova64.light.setAmbientLight, 0x191f33, 1.0);
-    tryCall(nova64.light.setLightDirection, -0.2, -0.65, -0.7);
+    tryCall(nova64.light.setLightDirection, -0.2, 0.65, -0.7);
     tryCall(nova64.light.setFog, 0x070a16, 14, 52);
   }
   if (next === 'city') {
     // Vaporwave sunset: purple zenith → hot-pink horizon, with STRONG bloom so
     // the grid, neon windows, sun and street dashes all glow. Low ambient keeps
     // the towers as dark silhouettes against the sun.
-    tryCall(nova64.light.createGradientSkybox, 0x180a2e, 0xff4d72);
+    sceneSky('industrial_sunset_puresky_1k', { intensity: 0.55, rotation: Math.PI }, () =>
+      tryCall(nova64.light.createGradientSkybox, 0x180a2e, 0xff4d72)
+    );
     // Low threshold + wide radius so SATURATED neon (not just whites) blooms —
     // the default 0.6 threshold is above magenta/orange luminance, which is why
     // the grid/sun looked flat. This is what makes the outrun scene glow.
-    tryCall(nova64.fx.enableBloom, 1.15, 0.85, 0.18);
-    tryCall(nova64.light.setAmbientLight, 0x241a44, 1.35);
-    tryCall(nova64.light.setLightDirection, 0.0, -0.6, -0.8);
+    // (With the HDR sky behind it the threshold sits just above the sky glow.)
+    tryCall(nova64.fx.enableBloom, 1.1, 0.85, 0.7);
+    tryCall(nova64.light.setAmbientLight, 0x241a44, 1.0);
+    tryCall(nova64.light.setLightDirection, 0.0, 0.6, -0.8);
     // Push fog far out so the distant sun/bands aren't muted by haze; the grid
     // and skybox still give depth.
     tryCall(nova64.light.setFog, 0x3a1450, 62, 190);
@@ -825,7 +854,7 @@ function enterScene(next) {
   if (next === 'invite') {
     tryCall(nova64.fx.enableBloom, 0.85); // reset the city's heavy bloom
     tryCall(nova64.light.setAmbientLight, 0x3a4a78, 2.5);
-    tryCall(nova64.light.setLightDirection, -0.55, -0.55, -0.35);
+    tryCall(nova64.light.setLightDirection, -0.55, 0.55, -0.35);
     tryCall(nova64.light.setFog, 0x070a18, 16, 50);
   }
   if ((next === 'glitch' || next === 'room') && tv) {

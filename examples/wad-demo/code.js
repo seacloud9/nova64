@@ -130,18 +130,21 @@ const FOG_COLORS = [0x001122, 0x221100, 0x110022, 0x002211, 0x220011, 0x111122];
 export function init() {
   exposeDebugState();
   shake = createShake({ maxIntensity: 8, decay: 0.88, noiseScale: 0.15 });
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.6 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  nova64.fx.enableBloom?.(0.6, 0.4, 1.2);
   setFog(0x001122, 8, 80);
   setAmbientLight(0x334466, 0.4);
-  setDirectionalLight([-1, -2, -1], 0xaabbdd, 0.8);
+  setDirectionalLight([-1, 2, -1], 0xaabbdd, 0.8);
+  // Open sky over the maps: an industrial dusk HDR instead of a flat ceiling plane.
+  const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/industrial_sunset_puresky_1k.hdr', {
+    intensity: 0.45,
+  });
+  if (sky?.catch) sky.catch(() => nova64.light.createGradientSkybox?.(0x1a0a14, 0x442211));
 
   floorMesh = createPlane(400, 400, 0x112233, [0, 0, 0], MAT.floor);
   setRotation(floorMesh, -Math.PI / 2, 0, 0);
-  ceilingMesh = createPlane(400, 400, 0x0a0a15, [0, 12, 0], {
-    material: 'standard',
-    color: 0x0a0a15,
-    roughness: 1.0,
-  });
-  setRotation(ceilingMesh, Math.PI / 2, 0, 0);
+  nova64.scene.setSurface?.(floorMesh, 'concrete', { color: 0x2a3440, scale: 4 });
 
   const canUseDocumentEvents = typeof document !== 'undefined' && canUseEventTarget(document);
   if (canUseDocumentEvents && !mouseInit) {

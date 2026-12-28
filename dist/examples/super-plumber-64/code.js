@@ -17,6 +17,7 @@ const {
 } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
+  createHDRSkybox,
   createSkyPreset,
   enableSkyboxAutoAnimate,
   setAmbientLight,
@@ -25,25 +26,52 @@ const {
   setLightDirection,
 } = nova64.light;
 
-// Per-zone sky dome; each horizonColor matches that zone's fog colour.
+// Per-zone HDR sky (procedural preset as fallback); each fog colour matches its horizon.
 const ZONE_SKIES = [
   {
+    hdr: ['kloofendal_48d_partly_cloudy_puresky_1k', 1],
     preset: 'meadow',
-    fog: 0x7cbcec,
+    fog: 0xb8c8d8,
     opts: { top: 0x1a62d0, bottom: 0x6cb4ec, rainbow: 0.6, reflectIntensity: 0.5 },
   },
   {
+    hdr: ['belfast_sunset_puresky_1k', 0.8],
     preset: 'sunset',
-    fog: 0xddaa66,
+    fog: 0xc8a07a,
     opts: { top: 0x3a6ab8, bottom: 0xf0b070, clouds: 0.3, rays: 0.4 },
   },
-  { preset: 'highlands', fog: 0x889fbb, opts: { top: 0x46607e, bottom: 0xaabbd0, clouds: 0.9 } },
+  {
+    hdr: ['kloppenheim_06_puresky_1k', 0.9],
+    preset: 'highlands',
+    fog: 0x8a9aae,
+    opts: { top: 0x46607e, bottom: 0xaabbd0, clouds: 0.9 },
+  },
 ];
 
 function applyZoneSky(zone) {
   const z = ZONE_SKIES[zone];
-  createSkyPreset?.(z.preset, { ...z.opts, horizonColor: z.fog });
+  const preset = () => {
+    createSkyPreset?.(z.preset, { ...z.opts, horizonColor: z.fog });
+    enableSkyboxAutoAnimate?.(0.6);
+  };
+  const sky = createHDRSkybox?.(`/assets/sky/hdr/${z.hdr[0]}.hdr`, {
+    intensity: z.hdr[1],
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(preset);
+  else preset();
 }
+
+// Platform colour → procedural PBR surface (fallback: weathered stone).
+const PLATFORM_SURFACES = {
+  [0x228811]: 'grass',
+  [0xcc6600]: 'brick',
+  [0xccaa55]: 'sand',
+  [0xbb8833]: 'stone',
+  [0x88bbdd]: 'ice',
+  [0xddeeff]: 'snow',
+  [0x553311]: 'dirt',
+};
 const { enableBloom, enableFXAA } = nova64.fx;
 const { btn, key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
@@ -131,15 +159,16 @@ export function init() {
   setCameraPosition(0, 12, 18);
   setCameraTarget(0, 2, -5);
 
-  setAmbientLight(0xffffff, 0.75);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.5 });
+  nova64.fx.setToneMapping?.('aces', 1);
+  setAmbientLight(0xffffff, 0.5);
   setLightDirection(1, 2, 1);
   setLightColor(0xffffff);
 
   applyZoneSky(0);
-  enableSkyboxAutoAnimate?.(0.6);
   setFog(ZONE_SKIES[0].fog, 60, 180);
-  // High threshold keeps the bright sky from flooding the screen with glow.
-  enableBloom(0.35, 0.4, 0.9);
+  // Bloom runs on linear HDR: only highlights brighter than the daylight sky glow.
+  enableBloom(0.35, 0.4, 3);
   enableFXAA();
 
   shake = createShake({ decay: 0.88, maxMag: 6 });
@@ -402,6 +431,8 @@ function addPlatform(x, y, z, sx, sy, sz, color, isBrick = false, isTrampoline =
     roughness: isBrick ? 0.9 : isTrampoline ? 0.3 : 0.6,
   });
   setScale(mesh, sx, sy, sz);
+  const surface = isTrampoline ? 'plastic' : PLATFORM_SURFACES[color] || 'stone';
+  nova64.scene.setSurface?.(mesh, surface, { color, scale: 2 });
   g.platforms.push({ mesh, x, y, z, sx, sy, sz, isBrick, isTrampoline, destroyed: false });
 }
 
@@ -775,13 +806,13 @@ function updateAtmosphere(zone) {
   applyZoneSky(zone);
   if (zone === 0) {
     setFog(ZONE_SKIES[0].fog, 60, 180);
-    setAmbientLight(0xffffff, 0.75);
+    setAmbientLight(0xffffff, 0.5);
   } else if (zone === 1) {
     setFog(ZONE_SKIES[1].fog, 50, 150);
-    setAmbientLight(0xffeedd, 0.85);
+    setAmbientLight(0xffeedd, 0.55);
   } else {
     setFog(ZONE_SKIES[2].fog, 40, 130);
-    setAmbientLight(0xccddff, 0.6);
+    setAmbientLight(0xccddff, 0.45);
   }
 }
 

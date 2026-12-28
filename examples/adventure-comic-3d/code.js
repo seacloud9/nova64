@@ -4,11 +4,18 @@
 
 // ── State ────────────────────────────────────────────────────────────────────
 const { print, rect, rectfill, rgba8, screenHeight, screenWidth } = nova64.draw;
-const { createCube, createPlane, setPosition, setRotation, setScale } = nova64.scene;
+const { createCube, createPlane, setPosition, setRotation, setScale, setSurface } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { createPointLight, setAmbientLight, setFog, setLightColor, setLightDirection } =
-  nova64.light;
-const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
+const {
+  createGradientSkybox,
+  createHDRSkybox,
+  createPointLight,
+  setAmbientLight,
+  setFog,
+  setLightColor,
+  setLightDirection,
+} = nova64.light;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { btn, key } = nova64.input;
 const { sfx } = nova64.audio;
 let state = 'title'; // 'title' | 'explore' | 'dialogue'
@@ -66,21 +73,28 @@ const SCRIPT_CONFRONT = [
 export function init() {
   W = typeof screenWidth === 'function' ? screenWidth() : 640;
   H = typeof screenHeight === 'function' ? screenHeight() : 360;
-  // Atmosphere
-  setFog(0x0a0a14, 8, 28);
-  enableBloom(1.0, 0.5, 0.4);
+  // Atmosphere: the city at night over the open-roofed set. Dim, so it only
+  // gives the brass, glass and wet wood something to reflect.
+  const sky = createHDRSkybox?.('/assets/sky/hdr/rooftop_night_1k.hdr', { intensity: 0.3 });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x05060c, 0x2a2430));
+  else createGradientSkybox?.(0x05060c, 0x2a2430);
+  setFog(0x0a0a14, 10, 32);
+  setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom(0.9, 0.5, 0.8);
   enableFXAA();
   enableVignette(1.0, 0.85);
 
   // Lighting — visible but dramatic
-  setAmbientLight(0x2a3040, 1.2); // dark blue-gray, still readable
-  setLightDirection(-0.4, -1.0, -0.3);
+  setAmbientLight(0x2a3040, 0.6); // dark blue-gray, still readable
+  setLightDirection(-0.4, 1.0, -0.3); // moonlight from above
   setLightColor(0xaabbcc); // cool off-white overhead
   deskLamp = createPointLight(0xff9933, 6.0, 14, 0, 2.8, -0.2); // warm amber desk lamp
 
   // ── Floor ──────────────────────────────────────────────────────────────────
   const floor = createPlane(20, 20, 0x2a1800, [0, 0, 0], { material: 'standard', roughness: 0.9 });
   setRotation(floor, -Math.PI / 2, 0, 0);
+  setSurface?.(floor, 'wood', { color: 0x3a2414, roughness: 0.4, scale: 5 });
 
   // ── Walls ──────────────────────────────────────────────────────────────────
   // Back wall
@@ -93,6 +107,10 @@ export function init() {
   // Right wall (has moonlit window)
   const wallRight = createPlane(20, 6, 0x1e1e1e, [8, 3, 0]);
   setRotation(wallRight, 0, -Math.PI / 2, 0);
+  // Old brick, soot-dark
+  for (const wall of [wallBack, wallLeft, wallRight]) {
+    setSurface?.(wall, 'brick', { color: 0x3a2a24, scale: 5 });
+  }
 
   // Moonlit window (emissive blue-white glow inset on right wall)
   const window1 = createPlane(3, 2.5, 0x8ab4d4, [7.9, 3, 0], {
@@ -104,6 +122,7 @@ export function init() {
   // ── Desk ──────────────────────────────────────────────────────────────────
   const desk = createCube(1, 0x2a1600, [0, 0.4, 0], { material: 'standard', roughness: 0.5 });
   setScale(desk, 5, 0.8, 2.5);
+  setSurface?.(desk, 'wood', { color: 0x4a2a14, roughness: 0.3, clearcoat: 0.6 });
 
   // Desk lamp post
   const lampPost = createCube(0.12, 0x222222, [1.5, 1.5, -0.3], {
@@ -111,6 +130,7 @@ export function init() {
     metalness: 0.8,
   });
   setScale(lampPost, 1, 4, 1);
+  setSurface?.(lampPost, 'metal', { color: 0xc8a060, roughness: 0.25 }); // brass
 
   // Desk lamp shade (emissive)
   const lampShade = createCube(0.5, 0xffdd88, [1.5, 2.8, -0.3], {
@@ -124,6 +144,8 @@ export function init() {
   setScale(cab1, 2, 1.5, 1.5);
   const cab2 = createCube(1, 0x2a2a2a, [-6, 2.25, -6.5], { material: 'metallic', metalness: 0.6 });
   setScale(cab2, 2, 1.5, 1.5);
+  setSurface?.(cab1, 'scratched', { color: 0x4a5048 });
+  setSurface?.(cab2, 'scratched', { color: 0x444a42, seed: 2 });
   // Cabinet handle details
   const handle = createCube(0.08, 0x888888, [-6.9, 0.85, -6.5], {
     material: 'metallic',
@@ -141,6 +163,7 @@ export function init() {
     roughness: 0.6,
   });
   setScale(detective.body, 0.9, 1.8, 0.7);
+  setSurface?.(detective.body, 'fabric', { color: 0x3a4a6a }); // trench coat
   detective.head = createCube(0.7, 0x556688, [playerPos.x, 2.2, playerPos.z], {
     material: 'standard',
     roughness: 0.5,
@@ -149,6 +172,7 @@ export function init() {
   // ── Suspect (multi-part) ──────────────────────────────────────────────────
   suspect.body = createCube(1, 0x883322, [3, 0.9, -2], { material: 'standard', roughness: 0.6 });
   setScale(suspect.body, 0.9, 1.8, 0.7);
+  setSurface?.(suspect.body, 'fabric', { color: 0x7a2a1e, seed: 3 });
   suspect.head = createCube(0.7, 0xaa4433, [3, 2.2, -2], { material: 'standard', roughness: 0.5 });
 
   // Camera

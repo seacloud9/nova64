@@ -24,7 +24,6 @@ const {
   drawPulsingText,
   drawRadialGradient,
   drawRoundedRect,
-  drawScanlines,
   drawSkyGradient,
   drawStarburst,
   drawTriangle,
@@ -121,7 +120,6 @@ const {
   enableLowPolyMode,
   enableN64Mode,
   enablePSXMode,
-  enablePixelation,
   enableRetroEffects,
   enableVignette,
   getParticleStats,
@@ -553,6 +551,19 @@ const SHOP_ITEMS = [
 ];
 
 // Floor atmosphere themes
+// Per-floor HDR sky + procedural PBR surfaces, parallel to FLOOR_THEMES.
+const FLOOR_LOOKS = [
+  { hdr: 'qwantani_night_puresky_1k', sky: 0.3, walls: 'brick', floor: 'cobblestone' },
+  { hdr: 'kloppenheim_02_puresky_1k', sky: 0.4, walls: 'stone', floor: 'tiles' },
+  { hdr: 'kloppenheim_07_puresky_1k', sky: 0.4, walls: 'rock', floor: 'dirt' },
+  { hdr: 'nova64_space_violet_2k', sky: 0.7, walls: 'marble', floor: 'tiles' },
+  { hdr: 'nova64_space_ember_2k', sky: 0.9, walls: 'rock', floor: 'cobblestone' },
+  { hdr: 'kloppenheim_06_puresky_1k', sky: 0.5, walls: 'ice', floor: 'snow' },
+  { hdr: 'nova64_space_ember_2k', sky: 0.8, walls: 'rock', floor: 'stone' },
+  { hdr: 'nova64_space_deep_2k', sky: 0.8, walls: 'stone', floor: 'hex' },
+];
+const surface = (...a) => nova64.scene.setSurface?.(...a);
+
 const FLOOR_THEMES = [
   {
     name: 'Musty Cellars',
@@ -1006,16 +1017,22 @@ function buildLevel() {
   const theme = FLOOR_THEMES[Math.min(floor - 1, FLOOR_THEMES.length - 1)];
 
   // Update atmosphere per floor
+  const look = FLOOR_LOOKS[Math.min(floor - 1, FLOOR_LOOKS.length - 1)];
   setAmbientLight(theme.ambColor, theme.ambInt);
   setFog(theme.fogColor, 2, 20 - floor);
-  // Dragon's Lair gets a dramatic space skybox; other floors use gradient
-  if (floor === 5) {
-    createSpaceSkybox({ starCount: 600, nebula: true });
-  } else {
-    createGradientSkybox(theme.skyTop, theme.skyBot);
-  }
+  // Each floor has its own HDR sky (it also lights the PBR walls); the old
+  // gradient / space skyboxes remain as fallbacks.
+  const fallbackSky = () => {
+    if (floor === 5) createSpaceSkybox({ starCount: 600, nebula: true });
+    else createGradientSkybox(theme.skyTop, theme.skyBot);
+  };
+  const sky = nova64.light.createHDRSkybox?.(`/assets/sky/hdr/${look.hdr}.hdr`, {
+    intensity: look.sky,
+  });
+  if (sky?.catch) sky.catch(fallbackSky);
+  else fallbackSky();
   // Set directional light angle per floor for varied shadow casting
-  const lightAngle = -0.8 - floor * 0.1;
+  const lightAngle = 0.8 + floor * 0.1;
   setDirectionalLight([0.3, lightAngle, -0.5], theme.ambColor, 0.6 + floor * 0.08);
   // Vary skybox rotation speed per floor depth
   setSkyboxSpeed(0.2 + floor * 0.1);
@@ -1039,6 +1056,7 @@ function buildLevel() {
         }
         if (visible) {
           const m = createCube(TILE, theme.wallColor, [wx, TILE / 2, wz], { roughness: 0.9 });
+          surface(m, look.walls, { color: theme.wallColor, scale: TILE });
           currentLevelMeshes.push(m);
         }
       } else {
@@ -1046,11 +1064,13 @@ function buildLevel() {
         const f = createPlane(TILE, TILE, theme.floorColor, [wx, 0.01, wz]);
         rotateMesh(f, -HALF_PI, 0, 0);
         setReceiveShadow(f, true);
+        surface(f, look.floor, { color: theme.floorColor, scale: TILE });
         currentLevelMeshes.push(f);
 
         // Ceiling
         const c = createPlane(TILE, TILE, theme.ceilColor, [wx, TILE, wz]);
         rotateMesh(c, HALF_PI, 0, 0);
+        surface(c, 'stone', { color: theme.ceilColor, scale: TILE });
         currentLevelMeshes.push(c);
 
         // Special tiles
@@ -2189,10 +2209,6 @@ function enterFloor(newFloor) {
   dungeon = generateDungeon(18 + floor * 2, 18 + floor * 2);
   buildLevel();
 
-  // Subtle pixelation effect on deep floors only
-  if (floor >= 7) enablePixelation(1);
-  else enablePixelation(0);
-
   // Richer noise detail on deeper floors for more complex fog wisps
   noiseDetail(Math.min(2 + floor, 6), 0.5);
 
@@ -2394,21 +2410,22 @@ export function init() {
   enemyDelay = 0;
   autoPlay = false;
 
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.6 });
+  nova64.fx.setToneMapping?.('aces', 1.1);
   setAmbientLight(0x332222, 0.5);
-  setLightDirection(0, -1, 0);
+  setLightDirection(0.3, 1, 0.2);
   setLightColor(0xaa8866);
   setFog(0x050308, 3, 25);
   setCameraFOV(75);
 
   setVolume(0.6);
   enableRetroEffects({
-    bloom: { strength: 1.2, radius: 0.5, threshold: 0.2 },
+    bloom: { strength: 1.2, radius: 0.5, threshold: 0.6 },
     vignette: { darkness: 0.9, offset: 0.85 },
     fxaa: true,
-    dithering: true,
   });
   setBloomRadius(0.5);
-  setBloomThreshold(0.2);
+  setBloomThreshold(0.6);
   createGradientSkybox(0x0a0515, 0x020108);
   enableSkyboxAutoAnimate(0.3);
 
@@ -3382,12 +3399,10 @@ export function draw() {
     });
   }
 
-  // Subtle noise grain + CRT scanlines for retro feel
-  // Only apply full-screen noise on states with 2D backgrounds;
+  // Subtle noise grain on states with 2D backgrounds;
   // in explore/combat the 3D scene must show through the overlay.
   if (gameState !== 'explore' && gameState !== 'combat') {
     drawNoise(0, 0, W, H, 12, Math.floor(animTimer * 10));
-    drawScanlines(25, 3);
   }
 
   // Perlin noise atmospheric fog wisps in explore/combat (subtle 2D overlay)

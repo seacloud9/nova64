@@ -9256,6 +9256,8 @@
      * @param {'left'|'center'} [o.align]
      * @param {number} [o.slant]         0 upright, 0.2 for speed
      * @param {number} [o.size]          lettering height in pixels
+     * @returns {{ itemAt: (x: number, y: number) => number }}  which menu entry sits
+     *   under a point (mouseX(), mouseY()), or -1; lets a click or tap pick it directly
      */
     function drawTitleScreen(o) {
       const W = 640,
@@ -9303,6 +9305,7 @@
       }
       const lineH = size + 14;
       const items = o.items || null;
+      const rows = [];
       const blockH =
         (o.kicker ? 20 : 0) +
         drawn.length * lineH +
@@ -9338,6 +9341,7 @@
           const on = i === (o.selected || 0);
           const w = Math.max(190, textW(label, 2) + 34);
           const x = atPrompt(w);
+          rows.push([x, y, w, 24]);
           if (on) h.rect(x, y, w, 21, col(accent), true);
           else h.rect(x, y, 3, 21, col(mix(accent, BLACK, 0.5)), true);
           h.print(label, x + 14, y + 4, col(on ? mix(accent, BLACK, 0.88) : [205, 212, 228]), 2);
@@ -9376,6 +9380,10 @@
           x += widths[i] + gap;
         });
       }
+      return {
+        itemAt: (px, py) =>
+          rows.findIndex(r => px >= r[0] && px <= r[0] + r[2] && py >= r[1] && py < r[1] + r[3]),
+      };
     }
 
     return { drawTitleScreen };

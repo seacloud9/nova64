@@ -21,7 +21,7 @@ function block(path) {
 function draw(options, isTouch = false) {
   const texts = [];
   const rects = [];
-  createTitleScreen({
+  const screen = createTitleScreen({
     cls() {},
     rgba8: (r, g, b, a = 255) => {
       for (const v of [r, g, b, a]) assert.ok(v >= 0 && v <= 255, `channel ${v} out of range`);
@@ -31,7 +31,7 @@ function draw(options, isTouch = false) {
     print: (text, x, y, _c, scale = 1) => texts.push({ text, x, y, scale }),
     isTouch: () => isTouch,
   }).drawTitleScreen({ title: 'NOVA', time: 5, ...options });
-  return { texts, rects, find: s => texts.find(t => t.text === s) };
+  return { screen, texts, rects, find: s => texts.find(t => t.text === s) };
 }
 
 const hints = [
@@ -73,4 +73,16 @@ test('a phone is told to tap and sees only buttons it has', () => {
 test('a menu replaces the prompt', () => {
   const { find } = draw({ items: ['NEW GAME', 'CONTINUE'], selected: 1 });
   assert.ok(find('NEW GAME') && find('CONTINUE') && !find('PRESS SPACE'));
+});
+
+test('a click or tap finds the menu entry under it', () => {
+  for (const touch of [false, true]) {
+    const { screen, find } = draw({ items: ['NEW GAME', 'CONTINUE'], selected: 0 }, touch);
+    ['NEW GAME', 'CONTINUE'].forEach((label, i) => {
+      const { x, y } = find(label);
+      assert.equal(screen.itemAt(x + 4, y + 4), i);
+    });
+    assert.equal(screen.itemAt(2, 2), -1);
+  }
+  assert.equal(draw({}).screen.itemAt(320, 180), -1);
 });

@@ -2,13 +2,11 @@
 // Enter any token ID, hash, or text to generate a unique deterministic world.
 // Same seed = same world, always.
 
-const { drawRect, prinprintCentered } = nova64.draw;
-const { clearScene, getPosition } = nova64.scene;
+const { print, rect } = nova64.draw;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
-const { setAmbientLight, setFog } = nova64.light;
-const { key, keyp } = nova64.input;
-const { configureVoxelWorld, resetVoxelWorld, setVoxelDayTime, updateVoxelWorld } = nova64.voxel;
-const { createSeedFromHash, createSeedRNG, exportSeedMetadata, seedToTraits, t } = nova64.data;
+const { key } = nova64.input;
+const { clearButtons, createButton, updateAllButtons } = nova64.ui;
+const { updateVoxelWorld } = nova64.voxel;
 const WORLD_SCHEMA = {
   biome: {
     values: ['forest', 'desert', 'tundra', 'ocean', 'mushroom', 'crystal', 'volcanic', 'floating'],
@@ -74,6 +72,9 @@ let showMetadata = false;
 let metadataJSON = '';
 let worldGenerated = false;
 let cursorBlink = 0;
+let orbit = 0.8;
+let lift = 26;
+let groundY = 40;
 
 // Preset seeds for quick browsing
 const PRESETS = [
@@ -93,10 +94,13 @@ export function init() {
   inputActive = true;
   worldGenerated = false;
   showMetadata = false;
+  setupButtons();
 }
 
 export function update(dt) {
   cursorBlink += dt;
+
+  if (!showMetadata && updateAllButtons()) return;
 
   if (showMetadata) {
     if (nova64.input.keyp('Escape') || nova64.input.keyp('KeyM')) {
@@ -129,10 +133,7 @@ export function update(dt) {
     }
 
     // Enter to generate
-    if (nova64.input.keyp('Enter') && seedInput.length > 0) {
-      generateWorld(seedInput);
-      inputActive = false;
-    }
+    if (nova64.input.keyp('Enter')) enterWorld();
 
     // Tab to cycle presets
     if (nova64.input.keyp('Tab')) {
@@ -145,10 +146,8 @@ export function update(dt) {
 
   // World navigation
   if (nova64.input.keyp('Escape')) {
-    inputActive = true;
-    worldGenerated = false;
-    nova64.voxel.resetVoxelWorld();
-    nova64.scene.clearScene();
+    leaveWorld();
+    return;
   }
   if (nova64.input.keyp('KeyM')) {
     metadataJSON = nova64.data.exportSeedMetadata(currentSeed, currentTraits, {
@@ -160,21 +159,20 @@ export function update(dt) {
     console.log('📋 NFT Metadata:\n' + metadataJSON);
   }
 
-  // Arrow keys to try adjacent seeds
-  if (nova64.input.keyp('BracketRight')) {
-    presetIdx = (presetIdx + 1) % PRESETS.length;
-    generateWorld(PRESETS[presetIdx]);
-  }
-  if (nova64.input.keyp('BracketLeft')) {
-    presetIdx = (presetIdx - 1 + PRESETS.length) % PRESETS.length;
-    generateWorld(PRESETS[presetIdx]);
-  }
+  // Brackets step through the presets
+  if (nova64.input.keyp('BracketRight')) browse(1);
+  if (nova64.input.keyp('BracketLeft')) browse(-1);
 
-  // Standard voxel world update
-  const cam = nova64.scene.getPosition(null); // camera
-  if (cam) {
-    nova64.voxel.updateVoxelWorld(cam[0] || 0, cam[1] || 0, cam[2] || 0);
-  }
+  // Circle the island; left and right steer, up and down climb
+  const turn = (key('ArrowRight') ? 1 : 0) - (key('ArrowLeft') ? 1 : 0);
+  const climb = (key('ArrowUp') ? 1 : 0) - (key('ArrowDown') ? 1 : 0);
+  orbit += dt * (turn ? turn * 0.9 : 0.12);
+  lift = Math.max(8, Math.min(60, lift + climb * dt * 20));
+  const x = Math.cos(orbit) * 44;
+  const z = Math.sin(orbit) * 44;
+  setCameraPosition(x, groundY + lift, z);
+  setCameraTarget(0, groundY + 2, 0);
+  updateVoxelWorld(0, groundY, 0);
 }
 
 function generateWorld(seed) {
@@ -201,17 +199,17 @@ function generateWorld(seed) {
   // Apply time of day
   nova64.voxel.setVoxelDayTime(timeLight.dayTime);
   nova64.light.setAmbientLight(timeLight.ambient);
-  nova64.light.setFog(timeLight.fog, 20, 80);
+  nova64.light.setFog(timeLight.fog, 60, 130);
   nova64.fx.setToneMapping?.('aces', 1.1);
   const [hdr, intensity] = timeLight.hdr;
   const sky = nova64.light.createHDRSkybox?.(`/assets/sky/hdr/${hdr}.hdr`, { intensity });
   if (sky?.catch)
     sky.catch(() => nova64.light.createGradientSkybox?.(timeLight.fog, timeLight.ambient));
 
-  // Position camera
-  const spawnY = traits.waterLevel + traits.hillHeight + 10;
-  nova64.camera.setCameraPosition(8, spawnY, 8);
-  nova64.camera.setCameraTarget(32, traits.waterLevel, 32);
+  // The camera circles above the middle of the world
+  nova64.voxel.updateVoxelWorld(0, 40, 0);
+  groundY = Math.max(traits.waterLevel, nova64.voxel.getVoxelHighestBlock?.(0, 0) || 40);
+  lift = 26;
 
   worldGenerated = true;
   seedInput = String(seed);
@@ -231,55 +229,107 @@ export function draw() {
   drawWorldHUD();
 }
 
-function drawSeedInput() {
-  // Title
-  nova64.draw.printCentered('🌐 NFT WORLDS', 30, 0x44ddff);
-  nova64.draw.printCentered('Seed-Generated Voxel Worlds', 50, 0x888888);
+// Everything on the seed screen can be tapped as well as typed
+const GO = [430, 110, 120, 30];
+const presetBox = i => [90 + (i % 2) * 232, 184 + Math.floor(i / 2) * 32, 224, 26];
 
-  // Input box
-  const boxY = 100;
-  nova64.draw.drawRect(80, boxY - 5, 480, 30, 0x1a1a2e);
-  nova64.draw.drawRect(82, boxY - 3, 476, 26, 0x2a2a4e);
-
-  const cursor = Math.floor(cursorBlink * 2) % 2 === 0 ? '▋' : '';
-  nova64.draw.print('> ' + seedInput + cursor, 90, boxY + 2, 0x44ff44);
-
-  // Instructions
-  nova64.draw.printCentered('Type a seed (token ID, hash, or any text)', 155, 0x666688);
-  nova64.draw.printCentered('ENTER to generate  |  TAB to cycle presets', 175, 0x666688);
-
-  // Preset list
-  nova64.draw.print('Presets:', 90, 210, 0x888888);
-  for (let i = 0; i < PRESETS.length; i++) {
-    const c = i === presetIdx ? 0x44ddff : 0x555566;
-    const arrow = i === presetIdx ? '▸ ' : '  ';
-    nova64.draw.print(arrow + PRESETS[i], 100, 230 + i * 16, c);
+function setupButtons() {
+  clearButtons();
+  if (inputActive) {
+    createButton(...GO, '', enterWorld);
+    PRESETS.forEach((seed, i) =>
+      createButton(...presetBox(i), '', () => {
+        presetIdx = i;
+        seedInput = seed;
+        enterWorld();
+      })
+    );
+  } else {
+    createButton(8, 326, 110, 34, '', leaveWorld);
+    createButton(124, 326, 110, 34, '', () => browse(1));
   }
+}
+
+function enterWorld() {
+  if (!seedInput) return;
+  generateWorld(seedInput);
+  inputActive = false;
+  setupButtons();
+}
+
+function leaveWorld() {
+  inputActive = true;
+  worldGenerated = false;
+  nova64.voxel.resetVoxelWorld();
+  nova64.scene.clearScene();
+  setupButtons();
+}
+
+function browse(step) {
+  presetIdx = (presetIdx + step + PRESETS.length) % PRESETS.length;
+  generateWorld(PRESETS[presetIdx]);
+}
+
+function drawSeedInput() {
+  // Night gradient with a skyline of blocks that changes with the seed
+  for (let y = 0; y < 360; y += 6) {
+    const t = y / 360;
+    rect(0, y, 640, 6, ((10 + t * 20) << 16) | ((14 + t * 34) << 8) | (38 + t * 50), true);
+  }
+  const rng = nova64.data.createSeedRNG(nova64.data.createSeedFromHash(seedInput || '0'));
+  const hue = [0x2c7a68, 0x7a4a8c, 0x9a6a34, 0x34689a][rng.range(0, 3)];
+  let height = 2;
+  for (let x = 0; x < 640; x += 16) {
+    height = Math.max(1, Math.min(6, height + rng.range(-1, 1)));
+    for (let k = 0; k < height; k++) {
+      const top = k === height - 1;
+      rect(x, 344 - k * 16, 15, 15, top ? hue : (hue >> 1) & 0x7f7f7f, true);
+    }
+  }
+
+  print('NFT WORLDS', 90, 34, 0xffffff, 4);
+  print('Type any word or number. The same seed always builds the same world.', 90, 76, 0xb4c6e8);
+
+  rect(90, 110, 334, 30, 0x0a1020, true);
+  rect(90, 138, 334, 2, 0x54e0c0, true);
+  print(seedInput.slice(-25), 100, 118, 0x9dffe0, 2);
+  if (Math.floor(cursorBlink * 2) % 2 === 0) {
+    rect(100 + Math.min(25, seedInput.length) * 12, 116, 9, 18, 0x54e0c0, true);
+  }
+  rect(...GO, 0x54e0c0, true);
+  print('ENTER  BUILD', GO[0] + 24, GO[1] + 12, 0x04201a);
+
+  print('OR START FROM ONE OF THESE (TAB)', 90, 166, 0xb4c6e8);
+  PRESETS.forEach((seed, i) => {
+    const [x, y, w, h] = presetBox(i);
+    const on = i === presetIdx;
+    rect(x, y, w, h, on ? 0x25507a : 0x141f3a, true);
+    if (on) rect(x, y, 3, h, 0x54e0c0, true);
+    print(seed, x + 14, y + 9, on ? 0xffffff : 0xb4c6e8);
+  });
 }
 
 function drawWorldHUD() {
   if (!currentTraits) return;
   const t = currentTraits;
+  const panel = nova64.draw.rgba8(10, 16, 32, 205);
 
-  // Seed info (top left)
-  nova64.draw.print('SEED: ' + seedInput, 10, 10, 0x44ff44);
-  nova64.draw.print('ID: ' + nova64.data.createSeedFromHash(currentSeed), 10, 26, 0x888888);
+  rect(0, 0, 640, 32, panel, true);
+  print(t.biome.toUpperCase(), 12, 9, 0xffffff, 2);
+  print(`SEED ${String(currentSeed).slice(0, 26)}`, 150, 13, 0x9dffe0);
+  print(
+    `${t.timeOfDay}   hills ${t.hillHeight.toFixed(0)}m   water ${t.waterLevel}   caves ${(t.caveDepth * 100).toFixed(0)}%`,
+    372,
+    13,
+    0xd4e0f6
+  );
 
-  // Traits (top right)
-  const rx = 440;
-  nova64.draw.print('TRAITS', rx, 10, 0x44ddff);
-  nova64.draw.print('Biome: ' + t.biome, rx, 28, 0xdddddd);
-  nova64.draw.print('Palette: ' + t.palette, rx, 44, 0xdddddd);
-  nova64.draw.print('Time: ' + t.timeOfDay, rx, 60, 0xdddddd);
-  nova64.draw.print('Terrain: ' + t.hillHeight.toFixed(0) + 'm', rx, 76, 0xdddddd);
-  nova64.draw.print('Density: ' + (t.density * 100).toFixed(0) + '%', rx, 92, 0xdddddd);
-  nova64.draw.print('Caves: ' + (t.caveDepth * 100).toFixed(0) + '%', rx, 108, 0xdddddd);
-  nova64.draw.print('Ores: ' + (t.oreRichness * 100).toFixed(1) + '%', rx, 124, 0xdddddd);
-  nova64.draw.print('Water: Y' + t.waterLevel, rx, 140, 0x4488cc);
-  nova64.draw.print('Features: ' + t.features, rx, 156, 0xdddddd);
-
-  // Controls (bottom)
-  nova64.draw.print('[ESC] New Seed  [M] Metadata  [/] Browse', 10, 340, 0x555566);
+  rect(8, 330, 110, 22, panel, true);
+  print('ESC  NEW SEED', 20, 337, 0xffffff);
+  rect(124, 330, 110, 22, panel, true);
+  print(']  NEXT WORLD', 138, 337, 0xffffff);
+  rect(476, 330, 156, 22, panel, true);
+  print('ARROWS FLY   M METADATA', 484, 337, 0xd4e0f6);
 }
 
 function drawMetadataOverlay() {

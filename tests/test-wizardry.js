@@ -249,6 +249,8 @@ function buildMockGlobal() {
 
   // UI
   for (const fn of ['drawPanel', 'drawHealthBar', 'drawProgressBar']) g[fn] = stub(fn);
+  for (const fn of ['clearButtons', 'updateAllButtons']) g[fn] = stub(fn);
+  g.drawTitleScreen = stub('drawTitleScreen', () => ({ itemAt: () => -1 }));
   g.uiProgressBar = stub('uiProgressBar');
   g.createButton = stub('createButton', retId);
   g.updateButton = stub('updateButton');

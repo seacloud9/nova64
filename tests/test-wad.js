@@ -128,7 +128,10 @@ export async function runWadTests() {
           /keyTarget\.addEventListener\(\s*'keydown'[\s\S]*?,\s*true\s*\)/.test(source),
         'wad-demo must guard browser keydown capture before using window.addEventListener'
       );
-      assert(source.includes("e.code === 'Enter' && !e.repeat"), 'wad-demo must ignore repeated Enter');
+      assert(
+        /e\.code === 'Enter'( \|\| e\.code === 'Space'\))? && !e\.repeat/.test(source),
+        'wad-demo must ignore repeated start keys'
+      );
       assert(
         source.includes("'res://carts/wad-demo/freedoom1.wad'") &&
           source.includes("'/examples/wad-demo/freedoom1.wad'"),

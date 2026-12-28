@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ExtensionManifest } from '../types';
 import { UISounds } from '../os/sounds';
 import { useI18n } from '../i18n';
+import { useDesktopBackgroundStore } from '../os/stores';
 
 const EXTENSION_DURATION = 200;
 
@@ -20,6 +21,8 @@ interface BootScreenProps {
 
 export function BootScreen({ onComplete }: BootScreenProps) {
   const { t } = useI18n();
+  // Live wallpapers are already painting behind this screen; let them through.
+  const overWallpaper = useDesktopBackgroundStore((s) => s.backgroundType === 'art' || s.backgroundType === 'saver');
   const EXTENSIONS: ExtensionManifest[] = EXTENSION_KEYS.map((k) => ({
     id: k.id,
     name: t(k.key),
@@ -77,8 +80,9 @@ export function BootScreen({ onComplete }: BootScreenProps) {
         left: 0,
         right: 0,
         bottom: 0,
-        background:
-          'url("/os9-shell/wallpapers/deep-blue-crystal.svg") center/cover no-repeat, linear-gradient(160deg, #061326 0%, #123a66 48%, #07192f 100%)',
+        background: overWallpaper
+          ? 'rgba(4, 8, 24, 0.28)'
+          : 'url("/os9-shell/wallpapers/deep-blue-crystal.svg") center/cover no-repeat, linear-gradient(160deg, #061326 0%, #123a66 48%, #07192f 100%)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

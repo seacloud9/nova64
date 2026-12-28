@@ -5,6 +5,8 @@ import { openFinderAt } from '../apps/Finder';
 import { showContextMenu, ContextMenuItem } from './ContextMenu';
 import { UISounds } from '../os/sounds';
 import { AppIcon } from './AppIcon';
+import { ARTWORKS } from '../wallpapers';
+import { screensaverHacks } from '../screensavers';
 import {
   BACKGROUND_PRESETS,
   HTML_BACKGROUND_EXAMPLES,
@@ -90,9 +92,14 @@ export function Desktop() {
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const {
     backgroundType,
+    artId,
+    saverId,
     presetId,
     imageUrl,
     iframeUrl,
+    setArt,
+    shuffleArt,
+    setSaver,
     setPreset,
     setImageUrl,
     setIframeUrl,
@@ -193,11 +200,37 @@ export function Desktop() {
         label: 'Desktop Background',
         icon: '🎨',
         submenu: [
-          ...BACKGROUND_PRESETS.map(preset => ({
-            label: preset.name,
-            icon: backgroundType === 'preset' && presetId === preset.id ? '✓' : '',
-            onClick: () => setPreset(preset.id),
-          })),
+          {
+            label: 'Living Wallpapers',
+            icon: backgroundType === 'art' ? '✓' : '',
+            submenu: [
+              ...ARTWORKS.map(art => ({
+                label: art.name,
+                icon: backgroundType === 'art' && artId === art.id ? '✓' : '',
+                onClick: () => setArt(art.id),
+              })),
+              { type: 'separator' as const, label: '' },
+              { label: 'New Variation', icon: '🎲', onClick: shuffleArt },
+            ],
+          },
+          {
+            label: 'Screensavers',
+            icon: backgroundType === 'saver' ? '✓' : '',
+            submenu: screensaverHacks.map(hack => ({
+              label: hack.name,
+              icon: backgroundType === 'saver' && saverId === hack.id ? '✓' : '',
+              onClick: () => setSaver(hack.id),
+            })),
+          },
+          {
+            label: 'Still Wallpapers',
+            icon: backgroundType === 'preset' ? '✓' : '',
+            submenu: BACKGROUND_PRESETS.map(preset => ({
+              label: preset.name,
+              icon: backgroundType === 'preset' && presetId === preset.id ? '✓' : '',
+              onClick: () => setPreset(preset.id),
+            })),
+          },
           { type: 'separator' as const, label: '' },
           {
             label: 'Use Image URL...',
@@ -285,8 +318,9 @@ export function Desktop() {
 
   return (
     <div
-      className="desktop"
+      className={`desktop ${backgroundType === 'art' ? 'desktop--live desktop--art' : backgroundType === 'saver' ? 'desktop--live' : ''}`}
       data-background-type={backgroundType}
+      data-art={backgroundType === 'art' ? artId : undefined}
       style={{ background: backgroundType === 'iframe' ? '#07192f' : getBackgroundStyle() }}
       onClick={handleDesktopClick}
       onMouseMove={postBackgroundPointer}

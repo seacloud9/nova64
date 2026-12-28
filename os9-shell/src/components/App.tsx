@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
+  useDesktopBackgroundStore,
   useDesktopThemeStore,
   useStyleStore,
   useUIStore,
@@ -19,6 +20,7 @@ import { AppSwitcher } from './AppSwitcher';
 import { ScreensaverOverlay } from './ScreensaverOverlay';
 import { useScreensaverStore } from '../os/screensaverStore';
 import { novaContext } from '../os/context';
+import { LiveWallpaper } from '../wallpapers/LiveWallpaper';
 import '../theme/platinum.css';
 import '../theme/window-styles.css';
 
@@ -40,6 +42,12 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-window-style', windowStyle);
   }, [windowStyle]);
+
+  const { backgroundType, artId, artSeed, saverId } = useDesktopBackgroundStore();
+  // Hold the wallpaper still when nobody can see it, so games get the GPU.
+  const desktopCovered =
+    screensaverActive ||
+    windows.some((w) => w.workspaceId === activeWorkspace && w.isMaximized && !w.isMinimized);
 
   // ── Keyboard shortcuts for workspace switching ──
   const handleKeyDown = useCallback(
@@ -150,6 +158,16 @@ export function App() {
 
   return (
     <div className={scanlines ? 'scanlines' : ''}>
+      {backgroundType === 'art' && (
+        <LiveWallpaper
+          source={{ kind: 'art', id: artId, seed: artSeed, light: desktopTheme === 'light' }}
+          animate={!desktopCovered}
+        />
+      )}
+      {backgroundType === 'saver' && (
+        <LiveWallpaper source={{ kind: 'saver', id: saverId }} animate={!desktopCovered} />
+      )}
+
       {!booted && <BootScreen onComplete={handleBootComplete} />}
       
       {booted && (

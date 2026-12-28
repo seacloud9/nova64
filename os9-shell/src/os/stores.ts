@@ -1,6 +1,7 @@
 // Zustand stores for nova64 OS state management
 import { create } from 'zustand';
 import { useWorkspaceStore } from './workspaceStore';
+import { DEFAULT_ART, getArtwork, randomSeed, type ArtId } from '../wallpapers';
 import type {
   WindowState,
   Nova64App,
@@ -438,10 +439,65 @@ export const useDesktopThemeStore = create<DesktopThemeStore>((set, get) => ({
 }));
 
 // ============================================================================
+// Style Store — window chrome and icon treatment (shared with the mobile shell)
+// ============================================================================
+
+export const WINDOW_STYLES = [
+  { id: 'glass', name: 'Glass', blurb: 'Clear panes, soft depth' },
+  { id: 'minimal', name: 'Minimal', blurb: 'Hairlines, no decoration' },
+  { id: 'platinum', name: 'Platinum', blurb: 'Pinstripes and bevels' },
+  { id: 'nova', name: 'Nova', blurb: 'The original dark glass' },
+] as const;
+
+export const ICON_STYLES = [
+  { id: 'vivid', name: 'Vivid' },
+  { id: 'glass', name: 'Glass' },
+  { id: 'line', name: 'Line' },
+  { id: 'pixel', name: 'Pixel' },
+  { id: 'emoji', name: 'Emoji' },
+] as const;
+
+export type WindowStyle = (typeof WINDOW_STYLES)[number]['id'];
+export type IconStyle = (typeof ICON_STYLES)[number]['id'];
+
+interface StyleStore {
+  windowStyle: WindowStyle;
+  iconStyle: IconStyle;
+  setWindowStyle: (id: WindowStyle) => void;
+  setIconStyle: (id: IconStyle) => void;
+}
+
+const _savedStyle = <T extends string>(key: string, options: readonly { id: T }[]): T => {
+  try {
+    const saved = localStorage.getItem(key);
+    const match = options.find((o) => o.id === saved);
+    if (match) return match.id;
+  } catch { /* ignore */ }
+  return options[0].id;
+};
+
+const _saveStyle = (key: string, value: string) => {
+  try { localStorage.setItem(key, value); } catch { /* ignore */ }
+};
+
+export const useStyleStore = create<StyleStore>((set) => ({
+  windowStyle: _savedStyle('nova64-window-style', WINDOW_STYLES),
+  iconStyle: _savedStyle('nova64-icon-style', ICON_STYLES),
+  setWindowStyle(id) {
+    _saveStyle('nova64-window-style', id);
+    set({ windowStyle: id });
+  },
+  setIconStyle(id) {
+    _saveStyle('nova64-icon-style', id);
+    set({ iconStyle: id });
+  },
+}));
+
+// ============================================================================
 // Desktop Background Store — background customization
 // ============================================================================
 
-export type BackgroundType = 'preset' | 'color' | 'url' | 'iframe';
+export type BackgroundType = 'art' | 'saver' | 'preset' | 'color' | 'url' | 'iframe';
 
 export interface BackgroundPreset {
   id: string;
@@ -555,12 +611,23 @@ export const HTML_BACKGROUND_EXAMPLES: HtmlBackgroundExample[] = [
   },
 ];
 
-interface DesktopBackgroundStore {
+interface BackgroundSettings {
   backgroundType: BackgroundType;
+  artId: ArtId;
+  artSeed: number;
+  saverId: string;
   presetId: string;
   solidColor: string;
   imageUrl: string;
   iframeUrl: string;
+}
+
+interface DesktopBackgroundStore extends BackgroundSettings {
+  setArt: (id: ArtId, seed?: number) => void;
+  /** New seed for the current artwork: same piece, different composition. */
+  shuffleArt: () => void;
+  /** Runs a screensaver behind the desktop. */
+  setSaver: (id: string) => void;
   setPreset: (id: string) => void;
   setSolidColor: (color: string) => void;
   setImageUrl: (url: string) => void;
@@ -569,119 +636,84 @@ interface DesktopBackgroundStore {
   getIframeUrl: () => string;
 }
 
-const _loadBackgroundSettings = (): { type: BackgroundType; presetId: string; solidColor: string; imageUrl: string; iframeUrl: string } => {
+const _loadBackgroundSettings = (): BackgroundSettings => {
+  let saved: Record<string, unknown> = {};
   try {
-    const saved = localStorage.getItem('nova64-desktop-background');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      const type = parsed.type === 'iframe' ? 'iframe' : parsed.type || 'preset';
-      return {
-        type,
-        presetId: parsed.presetId || 'crystal-blue',
-        solidColor: parsed.solidColor || '#1a3a5c',
-        imageUrl: parsed.imageUrl || '',
-        iframeUrl: parsed.iframeUrl || HTML_BACKGROUND_EXAMPLES[0].url,
-      };
-    }
+    saved = JSON.parse(localStorage.getItem('nova64-desktop-background') || '{}');
   } catch { /* ignore */ }
+  const text = (key: string, fallback: string) => (typeof saved[key] === 'string' && saved[key] ? (saved[key] as string) : fallback);
   return {
-    type: 'preset',
-    presetId: 'crystal-blue',
-    solidColor: '#1a3a5c',
-    imageUrl: '',
-    iframeUrl: HTML_BACKGROUND_EXAMPLES[0].url,
+    backgroundType: text('type', 'art') as BackgroundType,
+    artId: getArtwork(text('artId', DEFAULT_ART)).id,
+    artSeed: typeof saved.artSeed === 'number' ? saved.artSeed : 17,
+    saverId: text('saverId', 'starfield'),
+    presetId: text('presetId', 'crystal-blue'),
+    solidColor: text('solidColor', '#1a3a5c'),
+    imageUrl: text('imageUrl', ''),
+    iframeUrl: text('iframeUrl', HTML_BACKGROUND_EXAMPLES[0].url),
   };
 };
 
-const _saveBackgroundSettings = (settings: {
-  type: BackgroundType;
-  presetId: string;
-  solidColor: string;
-  imageUrl: string;
-  iframeUrl: string;
-}) => {
+const _saveBackgroundSettings = (s: BackgroundSettings) => {
   try {
-    localStorage.setItem('nova64-desktop-background', JSON.stringify(settings));
+    localStorage.setItem(
+      'nova64-desktop-background',
+      JSON.stringify({
+        type: s.backgroundType,
+        artId: s.artId,
+        artSeed: s.artSeed,
+        saverId: s.saverId,
+        presetId: s.presetId,
+        solidColor: s.solidColor,
+        imageUrl: s.imageUrl,
+        iframeUrl: s.iframeUrl,
+      })
+    );
   } catch { /* ignore */ }
 };
 
 const _cssUrl = (url: string) => url.replace(/"/g, '%22');
 
-const _initialBg = _loadBackgroundSettings();
+export const useDesktopBackgroundStore = create<DesktopBackgroundStore>((set, get) => {
+  const update = (changes: Partial<BackgroundSettings>) => {
+    set(changes);
+    _saveBackgroundSettings(get());
+  };
 
-export const useDesktopBackgroundStore = create<DesktopBackgroundStore>((set, get) => ({
-  backgroundType: _initialBg.type,
-  presetId: _initialBg.presetId,
-  solidColor: _initialBg.solidColor,
-  imageUrl: _initialBg.imageUrl,
-  iframeUrl: _initialBg.iframeUrl,
+  return {
+    ..._loadBackgroundSettings(),
 
-  setPreset(id) {
-    set({ backgroundType: 'preset', presetId: id });
-    _saveBackgroundSettings({
-      type: 'preset',
-      presetId: id,
-      solidColor: get().solidColor,
-      imageUrl: get().imageUrl,
-      iframeUrl: get().iframeUrl,
-    });
-  },
+    setArt: (id, seed = get().artSeed) => update({ backgroundType: 'art', artId: id, artSeed: seed }),
+    shuffleArt: () => update({ backgroundType: 'art', artSeed: randomSeed() }),
+    setSaver: (id) => update({ backgroundType: 'saver', saverId: id }),
+    setPreset: (id) => update({ backgroundType: 'preset', presetId: id }),
+    setSolidColor: (color) => update({ backgroundType: 'color', solidColor: color }),
+    setImageUrl: (url) => update({ backgroundType: 'url', imageUrl: url }),
+    setIframeUrl: (url) => update({ backgroundType: 'iframe', iframeUrl: url }),
 
-  setSolidColor(color) {
-    set({ backgroundType: 'color', solidColor: color });
-    _saveBackgroundSettings({
-      type: 'color',
-      presetId: get().presetId,
-      solidColor: color,
-      imageUrl: get().imageUrl,
-      iframeUrl: get().iframeUrl,
-    });
-  },
+    getBackgroundStyle() {
+      const { backgroundType, presetId, solidColor, imageUrl } = get();
 
-  setImageUrl(url) {
-    set({ backgroundType: 'url', imageUrl: url });
-    _saveBackgroundSettings({
-      type: 'url',
-      presetId: get().presetId,
-      solidColor: get().solidColor,
-      imageUrl: url,
-      iframeUrl: get().iframeUrl,
-    });
-  },
+      if (backgroundType === 'color') {
+        return solidColor;
+      }
 
-  setIframeUrl(url) {
-    set({ backgroundType: 'iframe', iframeUrl: url });
-    _saveBackgroundSettings({
-      type: 'iframe',
-      presetId: get().presetId,
-      solidColor: get().solidColor,
-      imageUrl: get().imageUrl,
-      iframeUrl: url,
-    });
-  },
+      if (backgroundType === 'url' && imageUrl) {
+        return `url("${_cssUrl(imageUrl)}") center/cover no-repeat, #07192f`;
+      }
 
-  getBackgroundStyle() {
-    const { backgroundType, presetId, solidColor, imageUrl } = get();
+      // Find preset
+      const preset = BACKGROUND_PRESETS.find(p => p.id === presetId);
+      if (preset) {
+        return preset.value;
+      }
 
-    if (backgroundType === 'color') {
-      return solidColor;
-    }
+      // Fallback to crystal-blue
+      return BACKGROUND_PRESETS[0].value;
+    },
 
-    if (backgroundType === 'url' && imageUrl) {
-      return `url("${_cssUrl(imageUrl)}") center/cover no-repeat, #07192f`;
-    }
-
-    // Find preset
-    const preset = BACKGROUND_PRESETS.find(p => p.id === presetId);
-    if (preset) {
-      return preset.value;
-    }
-
-    // Fallback to crystal-blue
-    return BACKGROUND_PRESETS[0].value;
-  },
-
-  getIframeUrl() {
-    return get().iframeUrl || HTML_BACKGROUND_EXAMPLES[0].url;
-  },
-}));
+    getIframeUrl() {
+      return get().iframeUrl || HTML_BACKGROUND_EXAMPLES[0].url;
+    },
+  };
+});

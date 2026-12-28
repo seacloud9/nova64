@@ -24,6 +24,7 @@ const {
   setMeshVisible,
   setPosition,
   setScale,
+  setSurface,
 } = nova64.scene;
 
 const COLS = 22;
@@ -138,11 +139,19 @@ function buildScene() {
   const hidden = new Array(maxSegs * 16).fill(0);
   for (let i = 0; i < maxSegs; i++) hidden[i * 16 + 15] = 1;
   setInstanceTransforms(segMesh, 0, hidden);
+  // Glossy carbon scales; per-instance colours tint them, the glow stays
+  setSurface?.(segMesh, 'carbon', {
+    color: 0xffffff,
+    clearcoat: 1,
+    emissive: COL_BODY_A,
+    emissiveIntensity: 0.5,
+    instanced: true,
+  });
 
-  foodMesh = createSphere(0.5, COL_FOOD);
+  foodMesh = createSphere(0.5, COL_FOOD, [0, 0, 0], 32);
   setMeshEmissive(foodMesh, COL_FOOD, 1.8);
 
-  bonusMesh = createSphere(0.42, COL_BONUS);
+  bonusMesh = createSphere(0.42, COL_BONUS, [0, 0, 0], 32);
   setMeshEmissive(bonusMesh, COL_BONUS, 2.4);
   setMeshVisible(bonusMesh, false);
 
@@ -151,6 +160,14 @@ function buildScene() {
   floorMesh = createCube(floorW, 0.2, floorD, COL_FLOOR);
   setMeshEmissive(floorMesh, rgba8(28, 16, 50, 255), 0.18);
   setPosition(floorMesh, 0, -0.55, 0);
+  // Polished black hex deck with faint violet seams; mirrors the neon
+  setSurface?.(floorMesh, 'hex', {
+    color: 0x14101e,
+    roughness: 0.25,
+    emissive: 0x5a1a9a,
+    emissiveIntensity: 0.35,
+    scale: 3,
+  });
 
   const railH = 0.6,
     railT = 0.25;
@@ -163,6 +180,7 @@ function buildScene() {
   for (const s of sides) {
     const m = createCube(s.w, s.h, s.d, COL_WALL);
     setMeshEmissive(m, COL_WALL, 1.4);
+    setSurface?.(m, 'metal', { color: 0x8a5ab0, emissive: COL_WALL, emissiveIntensity: 1.2 });
     setPosition(m, s.x, railH / 2 - 0.45, s.z);
     wallMeshes.push(m);
   }
@@ -207,15 +225,21 @@ export function init() {
   setCameraPosition(0, 18, 14);
   setCameraTarget(0, 0, -1);
   setCameraFOV(58);
-  setAmbientLight(rgba8(180, 200, 240, 255), 0.95);
-  setLightDirection(-0.3, -1, -0.2);
+  setAmbientLight(rgba8(180, 200, 240, 255), 0.4);
+  setLightDirection(-0.3, 1, -0.2);
   setFog(rgba8(8, 6, 22, 255), 24, 70);
 
-  nova64.post.setBloom(2.1);
-  nova64.post.setChromatic(0.004);
+  nova64.post.setBloom(1.6, 0.6, 0.7);
+  nova64.post.setChromatic(0.002);
   nova64.post.setVignette(0.18, 0.78);
-  nova64.post.setCRT(true);
-  setSkyColor(rgba8(18, 8, 40, 255), rgba8(4, 2, 12, 255));
+  nova64.fx?.setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  // Night-sky HDR: mostly seen as reflections in the glossy deck and scales
+  const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/kloppenheim_07_puresky_1k.hdr', {
+    intensity: 0.3,
+  });
+  if (sky?.catch) sky.catch(() => setSkyColor(rgba8(18, 8, 40, 255), rgba8(4, 2, 12, 255)));
+  else setSkyColor(rgba8(18, 8, 40, 255), rgba8(4, 2, 12, 255));
 
   buildScene();
   resetSnake();
@@ -334,11 +358,11 @@ function drawHud() {
 }
 
 export function draw() {
-  cls(rgba8(2, 2, 10, 255));
+  cls(rgba8(0, 0, 0, 0)); // transparent: an opaque clear would hide the 3D scene
 
   if (state === 'start') {
-    rectfill(120, 96, 520, 184, rgba8(6, 6, 22, 232));
-    glowRect(120, 96, 520, 184, rgba8(80, 255, 230, 220), 6);
+    rectfill(120, 96, 400, 88, rgba8(6, 6, 22, 232));
+    glowRect(120, 96, 400, 88, rgba8(80, 255, 230, 220), 6);
     printBold('NEON SNAKE', 230, 110, rgba8(80, 255, 230, 255));
     printTight('Eat orbs to grow. Speed increases!', 178, 134, rgba8(200, 220, 255, 220));
     printTight('Orange orb = 3x points (limited time).', 170, 148, rgba8(255, 180, 80, 220));
@@ -350,15 +374,15 @@ export function draw() {
   drawHud();
 
   if (paused) {
-    rectfill(240, 158, 400, 198, rgba8(6, 6, 22, 232));
-    glowRect(240, 158, 400, 198, rgba8(80, 255, 230, 220), 5);
+    rectfill(240, 158, 160, 40, rgba8(6, 6, 22, 232));
+    glowRect(240, 158, 160, 40, rgba8(80, 255, 230, 220), 5);
     printBold('PAUSED', 286, 172, rgba8(80, 255, 230, 255));
     printTight('X to resume', 280, 188, rgba8(200, 220, 255, 220));
   }
 
   if (state === 'over') {
-    rectfill(180, 134, 460, 220, rgba8(8, 4, 18, 240));
-    glowRect(180, 134, 460, 220, rgba8(255, 80, 160, 230), 6);
+    rectfill(180, 134, 280, 86, rgba8(8, 4, 18, 240));
+    glowRect(180, 134, 280, 86, rgba8(255, 80, 160, 230), 6);
     printBold('GAME OVER', 250, 148, rgba8(255, 80, 160, 255));
     printTight('Score: ' + score, 268, 170, rgba8(255, 220, 80, 255));
     printTight('Best:  ' + best, 268, 184, rgba8(120, 200, 255, 255));

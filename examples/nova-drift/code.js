@@ -13,7 +13,7 @@ const { setAmbientLight, setFog, setLightDirection } = nova64.light;
 const { circ, circfill, hline, printBold, printFlash, printTight, vline } = nova64.draw;
 const { rngRandom } = nova64.util;
 const { setInstanceTransforms } = nova64.scene;
-const { createSkyPreset, enableSkyboxAutoAnimate } = nova64.light;
+const { createHDRSkybox, createSkyPreset, enableSkyboxAutoAnimate } = nova64.light;
 const {
   createCube,
   createInstancedMesh,
@@ -23,6 +23,7 @@ const {
   setMeshColor,
   setMeshEmissive,
   setPosition,
+  setSurface,
 } = nova64.scene;
 
 const TOTAL = 15;
@@ -110,22 +111,30 @@ export function init() {
   planets = [];
   drones = [];
 
-  // Deep-space nebula dome around the asteroid field.
-  createSkyPreset?.('deepspace');
-  enableSkyboxAutoAnimate?.(0.25);
+  // Ember-nebula HDR around the asteroid field: backdrop, reflections, and
+  // its key star is the sun. Hosts without HDR keep the animated preset.
+  const fallback = () => {
+    createSkyPreset?.('deepspace');
+    enableSkyboxAutoAnimate?.(0.25);
+  };
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_ember_2k.hdr', { sunLight: true });
+  if (sky?.catch) sky.catch(fallback);
+  else fallback();
   setFog(rgba8(0, 5, 17, 255), 80, 420);
-  setAmbientLight(rgba8(40, 50, 90, 255), 1.0);
-  setLightDirection(-0.4, -1, -0.3);
-  nova64.post.setBloom(1.3, 0.6, 0.75); // threshold keeps the nebula from washing out
-  nova64.post.setChromatic(0.003);
+  setAmbientLight(rgba8(40, 50, 90, 255), 0.4);
+  setLightDirection(-0.4, 1, -0.3);
+  nova64.fx?.setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  nova64.post.setBloom(1.0, 0.6, 0.9);
+  nova64.post.setChromatic(0.002);
   nova64.post.setVignette(0.1, 0.85);
-  nova64.post.setCRT(true);
   setCameraFOV(75);
 
   // Asteroid field (instanced)
-  const aMesh = createInstancedMesh('sphere', 45);
+  const aMesh = createInstancedMesh('sphere', 45, rgba8(85, 68, 51, 255), { segments: 20 });
   setMeshColor(aMesh, rgba8(85, 68, 51, 255));
   setMeshEmissive(aMesh, rgba8(34, 28, 22, 255), 0.06);
+  setSurface?.(aMesh, 'rock', { color: 0x6a5a4a, scale: 2, instanced: true });
   const aData = new Array(45 * 16);
   for (let i = 0; i < 45; i++) {
     const a = rng() * Math.PI * 2;
@@ -142,14 +151,37 @@ export function init() {
 
   // Planets
   const planetDefs = [
-    { x: 250, y: -40, z: -300, r: 50, color: rgba8(0x33, 0x55, 0xaa, 255) },
-    { x: -400, y: 30, z: -150, r: 70, color: rgba8(0xaa, 0x33, 0x33, 255) },
-    { x: 80, y: 60, z: 320, r: 35, color: rgba8(0x22, 0x88, 0x55, 255) },
+    {
+      x: 250,
+      y: -40,
+      z: -300,
+      r: 50,
+      color: rgba8(0x33, 0x55, 0xaa, 255),
+      look: ['ice', 0x4a6aaa],
+    },
+    {
+      x: -400,
+      y: 30,
+      z: -150,
+      r: 70,
+      color: rgba8(0xaa, 0x33, 0x33, 255),
+      look: ['lava', 0x5a1e14, 0xff5a1a],
+    },
+    {
+      x: 80,
+      y: 60,
+      z: 320,
+      r: 35,
+      color: rgba8(0x22, 0x88, 0x55, 255),
+      look: ['marble', 0x2a7a5a],
+    },
   ];
   for (const p of planetDefs) {
-    const m = createSphere(p.r, p.color);
+    const m = createSphere(p.r, p.color, [0, 0, 0], 48);
     setMeshEmissive(m, p.color, 0.18);
     setPosition(m, p.x, p.y, p.z);
+    const [surface, color, emissive] = p.look;
+    setSurface?.(m, surface, { color, emissive, scale: 3 });
     planets.push(m);
   }
 
@@ -163,6 +195,7 @@ export function init() {
     const color = CRYSTAL_PALETTE[i % CRYSTAL_PALETTE.length];
     const m = createCube(2.5, 2.5, 2.5, color);
     setMeshEmissive(m, color, 1.6);
+    setSurface?.(m, 'crystal', { color, emissive: color, emissiveIntensity: 1.5 });
     setPosition(m, x, y, z);
     crystals.push({ mesh: m, x, y, z, active: true, color });
   }

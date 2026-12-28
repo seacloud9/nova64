@@ -12,6 +12,7 @@ const { printBold, printFlash, printTight } = nova64.draw;
 const { project3DToScreen } = nova64.camera;
 const {
   clearSkybox,
+  createHDRSkybox,
   createSpaceSkybox,
   enableSkyboxAutoAnimate,
   setAmbientLight,
@@ -64,18 +65,36 @@ let rapidTimer, spreadTimer;
 // ── Scene init ────────────────────────────────────────────────────────────────
 function initScene() {
   clearSkybox();
-  createSpaceSkybox({ starCount: 1200, nebulae: true, nebulaColor: 0x2244cc });
-  enableSkyboxAutoAnimate(0.4);
+  nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.3, metalness: 0.4 });
+  nova64.fx?.setToneMapping?.('aces', 1.15);
+  // HDR nebula (procedural starfield where HDR skies aren't available).
+  const spaceSky = () => {
+    createSpaceSkybox({ starCount: 1200, nebulae: true, nebulaColor: 0x2244cc });
+    enableSkyboxAutoAnimate(0.4);
+  };
+  const sky = createHDRSkybox?.('/assets/sky/hdr/nova64_space_deep_2k.hdr', {
+    intensity: 1.1,
+    rotation: 1.9,
+  });
+  if (sky?.catch) sky.catch(spaceSky);
+  else spaceSky();
   setFog(rgba8(2, 4, 16, 255), 22, 70);
   setCameraPosition(0, 4, 12);
   setCameraTarget(0, 0, 0);
-  setLightDirection(-0.4, -1, -0.3);
-  setAmbientLight(rgba8(80, 120, 220, 255), 0.7);
-  nova64.post.setBloom(2.4);
-  nova64.post.setChromatic(0.003);
+  setLightDirection(-0.4, 1, 0.6);
+  setAmbientLight(rgba8(80, 120, 220, 255), 0.5);
+  nova64.post.setBloom(1.3, 0.5, 0.7);
+  nova64.post.setChromatic(0.0015);
   nova64.post.setVignette(0.2, 0.75);
-  nova64.post.setCRT(true);
-  ringMesh = createTorus(3.5, 0.12, rgba8(60, 120, 220, 100));
+  ringMesh = createTorus(3.5, 0.12, rgba8(60, 120, 220, 100), [0, 0, 0], {
+    radialSegments: 16,
+    tubularSegments: 128,
+  });
+  nova64.scene.setSurface?.(ringMesh, 'scratched', {
+    color: 0x3c78dc,
+    metalness: 1,
+    roughness: 0.25,
+  });
   setPosition(ringMesh, 0, 0, -10);
 }
 
@@ -133,7 +152,7 @@ function spawnWave(w) {
         const x = (col - (cols - 1) / 2) * 1.65;
         const y = 1.2 + row * 1.25;
         const col3 = eColPalette[row % eColPalette.length];
-        const mesh = createSphere(0.35, col3);
+        const mesh = createSphere(0.35, col3, [0, 0, 0], 20);
         setMeshEmissive(mesh, col3, 0.7);
         setPosition(mesh, x, y, 0);
         enemies.push({
@@ -198,7 +217,7 @@ export function init() {
   boss = null;
 
   initScene();
-  player = createCone(0.4, 0.9, COL_PLAYER);
+  player = createCone(0.4, 0.9, COL_PLAYER, [0, 0, 0], { segments: 24 });
   setMeshEmissive(player, COL_PLAYER, 1.5);
   playerX = 0;
   playerY = -2.8;
@@ -473,7 +492,7 @@ export function update(dt) {
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
 export function draw() {
-  cls(rgba8(2, 3, 12, 255));
+  cls(rgba8(0, 0, 0, 0)); // transparent: the 3D nebula shows through
 
   // Explosions projected to screen
   for (const ex of explosions) {
@@ -492,8 +511,8 @@ export function draw() {
   }
 
   if (state === 'start') {
-    rectfill(148, 96, 492, 210, rgba8(4, 6, 22, 232));
-    glowRect(148, 96, 492, 210, rgba8(80, 180, 255, 220), 6);
+    rectfill(148, 96, 344, 114, rgba8(4, 6, 22, 200));
+    glowRect(148, 96, 344, 114, rgba8(80, 180, 255, 220), 6);
     printBold('STAR RIFT', 246, 110, rgba8(80, 200, 255, 255));
     printTight('Arrows move  |  Z shoots (hold)', 196, 136, rgba8(200, 220, 255, 220));
     printTight(
@@ -551,8 +570,8 @@ export function draw() {
     const bossKill = wave % 3 === 2;
     const msg = bossKill ? 'BOSS DESTROYED!' : 'WAVE ' + (wave + 1) + ' CLEAR!';
     const glow = bossKill ? rgba8(200, 60, 255, 230) : rgba8(80, 255, 200, 220);
-    rectfill(172, 154, 468, 208, rgba8(4, 6, 22, 232));
-    glowRect(172, 154, 468, 208, glow, 6);
+    rectfill(172, 154, 296, 54, rgba8(4, 6, 22, 200));
+    glowRect(172, 154, 296, 54, glow, 6);
     printBold(
       msg,
       bossKill ? 206 : 224,
@@ -564,8 +583,8 @@ export function draw() {
 
   // Game over overlay
   if (state === 'game_over') {
-    rectfill(178, 136, 462, 222, rgba8(8, 4, 18, 240));
-    glowRect(178, 136, 462, 222, rgba8(255, 60, 60, 240), 7);
+    rectfill(178, 136, 284, 86, rgba8(8, 4, 18, 210));
+    glowRect(178, 136, 284, 86, rgba8(255, 60, 60, 240), 7);
     printBold('GAME OVER', 238, 150, rgba8(255, 60, 60, 255));
     printTight('Score: ' + score, 268, 172, rgba8(255, 220, 80, 255));
     printTight('Best:  ' + best, 268, 186, rgba8(120, 200, 255, 255));

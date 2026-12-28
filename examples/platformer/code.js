@@ -6,8 +6,14 @@ const { sfx } = nova64.audio;
 const { loadData, saveData } = nova64.data;
 const { cls, glowCircle, glowRect, line, rectfill, rgba8, setCamera } = nova64.draw;
 const { btn, btnp } = nova64.input;
-const { clearSkybox, createGradientSkybox, setAmbientLight, setFog, setLightDirection } =
-  nova64.light;
+const {
+  clearSkybox,
+  createGradientSkybox,
+  createHDRSkybox,
+  setAmbientLight,
+  setFog,
+  setLightDirection,
+} = nova64.light;
 // Libretro-core parity helpers
 const { printBold, printFlash, printTight } = nova64.draw;
 const {
@@ -20,6 +26,7 @@ const {
   setPosition,
   setRotation,
   setScale,
+  setSurface,
 } = nova64.scene;
 // Button indices (PICO-8 order) used by btn()/btnp() on every Nova64 host.
 const BUTTON_LEFT = 0,
@@ -93,13 +100,16 @@ function buildLevel() {
   for (const def of PLATFORM_DEFS) {
     const mesh = createCube(def.w, 0.5, def.d, def.color, [def.x, def.y - 0.25, def.z]);
     setMeshEmissive(mesh, def.color, 0.22);
+    // Floating slabs of glacier ice, each in its own shade of blue
+    setSurface?.(mesh, 'ice', { color: def.color, scale: 2 });
     platforms.push({ mesh, baseX: def.x, baseZ: def.z, cx: def.x, cz: def.z, ...def });
   }
 
   for (let i = 1; i < PLATFORM_DEFS.length - 1; i++) {
     const p = PLATFORM_DEFS[i];
-    const mesh = createSphere(0.18, COL_COIN, [p.x, p.y + 0.85, p.z]);
+    const mesh = createSphere(0.18, COL_COIN, [p.x, p.y + 0.85, p.z], 24);
     setMeshEmissive(mesh, COL_COIN, 2.0);
+    setSurface?.(mesh, 'metal', { color: 0xffc83a, roughness: 0.15 }); // polished gold
     coins.push({ mesh, x: p.x, z: p.z, baseY: p.y + 0.85, collected: false });
   }
 }
@@ -121,22 +131,39 @@ export function init() {
   best = loadData('pj_best', 0);
 
   clearSkybox();
-  createGradientSkybox(0x2a5fa0, 0x080820);
-  setFog(rgba8(18, 24, 52, 255), 28, 80);
-  setAmbientLight(rgba8(120, 160, 220, 255), 0.85);
-  setLightDirection(-0.3, -1, -0.2);
-  nova64.post.setBloom(1.8);
+  // High above the clouds: the HDR is backdrop, reflections and sun in one
+  const sky = createHDRSkybox?.('/assets/sky/hdr/kloofendal_48d_partly_cloudy_puresky_1k.hdr', {
+    sunLight: true,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x2a5fa0, 0xc8d8e8));
+  else createGradientSkybox?.(0x2a5fa0, 0xc8d8e8);
+  setFog(rgba8(170, 190, 215, 255), 40, 120);
+  setAmbientLight(rgba8(120, 160, 220, 255), 0.3);
+  setLightDirection(-0.3, 1, -0.2);
+  nova64.fx?.setToneMapping?.('aces', 1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  nova64.post.setBloom(0.5, 0.5, 3); // linear-HDR threshold: sun and speculars only
   nova64.post.setChromatic(0.002);
   nova64.post.setVignette(0.22, 0.78);
 
   if (player) destroyMesh(player);
   if (goalMesh) destroyMesh(goalMesh);
 
-  player = createSphere(0.4, COL_PLAYER);
+  player = createSphere(0.4, COL_PLAYER, [0, 0, 0], 32);
   setMeshEmissive(player, COL_PLAYER, 1.2);
+  setSurface?.(player, 'plastic', { color: 0xffc850, clearcoat: 1 });
 
-  goalMesh = createTorus(0.5, 0.12, COL_GOAL);
+  goalMesh = createTorus(0.5, 0.12, COL_GOAL, [0, 0, 0], {
+    radialSegments: 16,
+    tubularSegments: 64,
+  });
   setMeshEmissive(goalMesh, COL_GOAL, 2.2);
+  setSurface?.(goalMesh, 'metal', {
+    color: 0xffc83a,
+    roughness: 0.2,
+    emissive: COL_GOAL,
+    emissiveIntensity: 2.5,
+  });
   const gp = PLATFORM_DEFS[PLATFORM_DEFS.length - 1];
   setPosition(goalMesh, gp.x, gp.y + 1.2, gp.z);
 
@@ -321,11 +348,11 @@ export function update(dt) {
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
 export function draw() {
-  cls(rgba8(8, 12, 28, 255));
+  cls(rgba8(0, 0, 0, 0)); // transparent: an opaque clear would hide the 3D scene
 
   if (state === 'game_over') {
-    rectfill(178, 136, 462, 220, rgba8(8, 4, 18, 240));
-    glowRect(178, 136, 462, 220, rgba8(255, 60, 60, 240), 7);
+    rectfill(178, 136, 284, 84, rgba8(8, 4, 18, 240));
+    glowRect(178, 136, 284, 84, rgba8(255, 60, 60, 240), 7);
     printBold('GAME OVER', 238, 150, rgba8(255, 60, 60, 255));
     printTight('Score: ' + score, 268, 172, rgba8(255, 220, 80, 255));
     printTight('Best:  ' + best, 268, 186, rgba8(120, 200, 255, 255));
@@ -334,8 +361,8 @@ export function draw() {
   }
 
   if (state === 'won') {
-    rectfill(172, 134, 468, 218, rgba8(4, 16, 6, 240));
-    glowRect(172, 134, 468, 218, rgba8(80, 255, 160, 240), 7);
+    rectfill(172, 134, 296, 84, rgba8(4, 16, 6, 240));
+    glowRect(172, 134, 296, 84, rgba8(80, 255, 160, 240), 7);
     printBold('YOU WIN!', 242, 148, rgba8(80, 255, 160, 255));
     printTight('Score: ' + score, 268, 170, rgba8(255, 220, 80, 255));
     printTight('Best:  ' + best, 268, 184, rgba8(120, 200, 255, 255));
@@ -356,8 +383,8 @@ export function draw() {
   }
 
   if (state === 'dead') {
-    rectfill(218, 152, 422, 202, rgba8(8, 4, 18, 230));
-    glowRect(218, 152, 422, 202, rgba8(255, 80, 80, 220), 5);
+    rectfill(218, 152, 204, 50, rgba8(8, 4, 18, 230));
+    glowRect(218, 152, 204, 50, rgba8(255, 80, 80, 220), 5);
     printBold('FELL OFF!', 240, 166, rgba8(255, 80, 80, 255));
     printTight('Lives: ' + lives + '  —  Z to respawn', 232, 184, rgba8(200, 220, 255, 255));
   }

@@ -25,7 +25,10 @@ const {
   setMeshVisible,
   setPosition,
   setRotation,
+  setSurface,
 } = nova64.scene;
+const { createGradientSkybox, createHDRSkybox, setAmbientLight, setLightDirection } = nova64.light;
+const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 
 const CELL = 2; // world units per tile
 const ROOM_W = 9;
@@ -87,9 +90,24 @@ export function init() {
   attackTimer = 0;
   invincTimer = 0;
 
-  // Floor
+  // Torch-lit dusk: the HDR gives the stone and metal something to reflect
+  setLightDirection?.(-0.4, 1, 0.6);
+  setAmbientLight?.(0x302838, 0.3);
+  const sky = createHDRSkybox?.('/assets/sky/hdr/qwantani_dusk_2_puresky_1k.hdr', {
+    intensity: 0.7,
+  });
+  if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x1a1a40, 0xd08a6a));
+  else createGradientSkybox?.(0x1a1a40, 0xd08a6a);
+  setToneMapping?.('aces', 1.1);
+  nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
+  enableBloom?.(0.7, 0.4, 1.2);
+  enableFXAA?.();
+  enableVignette?.(1.1, 0.8);
+
+  // Floor: worn cobblestones
   floorMesh = createCube(ROOM_W * CELL, 0.1, ROOM_H * CELL, rgba8(30, 40, 60, 255));
   setPosition(floorMesh, ((ROOM_W - 1) * CELL) / 2, -0.05, ((ROOM_H - 1) * CELL) / 2);
+  setSurface?.(floorMesh, 'cobblestone', { color: 0x6a6258, scale: 3 });
 
   // Walls via instanced mesh
   const wallCount = countTiles(1);
@@ -118,28 +136,33 @@ export function init() {
         wz,
         1,
       ]);
-      const shade = 50 + ((tx + ty) % 5) * 8;
-      setInstanceColor(wallInstanced, wi, rgba8(shade, shade + 10, shade + 30, 255));
+      const shade = 120 + ((tx + ty) % 5) * 12;
+      setInstanceColor(wallInstanced, wi, rgba8(shade, shade - 6, shade - 18, 255));
       wi++;
     }
   }
+  // Dressed stone blocks; each instance's colour tints the map
+  setSurface?.(wallInstanced, 'brick', { color: 0x9a7a64, scale: 1, instanced: true });
 
   // Exit tile
   const [ex, ez] = tileToWorld(7, 5);
   exitMesh = createCylinder(0.6, 0.6, 0.08, rgba8(80, 255, 120, 200));
   setPosition(exitMesh, ex, 0.04, ez);
+  setSurface?.(exitMesh, 'hex', { color: 0x1a3a24, emissive: 0x50ff78, emissiveIntensity: 1.2 });
 
   // Crystal on exit
   crystalMesh = createTorus(0.3, 0.08, rgba8(140, 240, 255, 255));
   setPosition(crystalMesh, ex, 1.0, ez);
+  setSurface?.(crystalMesh, 'crystal', { color: 0x8cf0ff, emissive: 0x8cf0ff });
 
   // Player (sphere)
   const [spx, spz] = tileToWorld(1, 1);
   px = spx;
   pz = spz;
   pAngle = 0;
-  player = createSphere(0.38, rgba8(255, 220, 80, 255));
+  player = createSphere(0.38, rgba8(255, 220, 80, 255), [0, 0, 0], 32);
   setPosition(player, px, 0.38, pz);
+  setSurface?.(player, 'metal', { color: 0xffd060, roughness: 0.2 }); // polished gold
 
   // Attack swing indicator (thin cylinder)
   swingMesh = createCylinder(0.06, 0.06, 1.4, rgba8(255, 200, 40, 200));
@@ -149,7 +172,7 @@ export function init() {
   enemies = [];
   for (const sp of ENEMY_SPAWNS) {
     const [ex2, ez2] = tileToWorld(sp.tx, sp.ty);
-    const m = createSphere(0.36, rgba8(220, 60, 80, 255));
+    const m = createSphere(0.36, rgba8(220, 60, 80, 255), [0, 0, 0], 24);
     setPosition(m, ex2, 0.36, ez2);
     enemies.push({ mesh: m, x: ex2, z: ez2, hp: 2, maxHp: 2, hitTimer: 0 });
   }
@@ -314,7 +337,7 @@ export function update(dt) {
 
 // ─── Draw ─────────────────────────────────────────────────────────────────────
 export function draw() {
-  cls(rgba8(6, 8, 18, 255));
+  cls(rgba8(0, 0, 0, 0)); // transparent: an opaque clear would hide the 3D scene
 
   if (won) {
     printBold('ROOM CLEARED!', 196, 140, rgba8(80, 255, 160, 255));

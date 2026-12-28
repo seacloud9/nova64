@@ -23,6 +23,7 @@ import { novaContext } from '../os/context';
 import { LiveWallpaper } from '../wallpapers/LiveWallpaper';
 import '../theme/platinum.css';
 import '../theme/window-styles.css';
+import '../theme/style-pickers.css';
 
 export function App() {
   const [booted, setBooted] = useState(false);

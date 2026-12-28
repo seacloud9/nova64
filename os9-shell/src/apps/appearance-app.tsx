@@ -1,4 +1,4 @@
-// Appearance — desktop theme switcher (Glass Dark / Glass Light)
+// Appearance — theme, window style, icons and desktop background
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Nova64App } from '../types';
@@ -9,8 +9,11 @@ import {
   useDesktopThemeStore,
 } from '../os/stores';
 import { novaContext } from '../os/context';
+import { ArtPicker, IconStylePicker, SaverPicker, WindowStylePicker } from '../components/StylePickers';
 
 // ─── Component ────────────────────────────────────────────────────────────────
+
+const sectionTitle = { fontSize: 13, fontWeight: 700, marginBottom: 10, color: 'var(--gnome-text)' };
 
 function AppearancePanel() {
   const { theme, setTheme } = useDesktopThemeStore();
@@ -35,7 +38,7 @@ function AppearancePanel() {
       id: 'dark' as const,
       label: 'Dark',
       icon: '🌙',
-      desc: 'Smoky glass · deep space',
+      desc: 'Easy on the eyes',
       wallpaper: 'linear-gradient(135deg, #050714 0%, #0d0d2b 50%, #130d2e 100%)',
       accent: '#7c8cff',
       winBg: 'rgba(14,14,28,0.88)',
@@ -50,7 +53,7 @@ function AppearancePanel() {
       id: 'light' as const,
       label: 'Light',
       icon: '☀️',
-      desc: 'Clear glass · daylight',
+      desc: 'Bright and airy',
       wallpaper: 'linear-gradient(145deg, #e8f4fd 0%, #ddeeff 50%, #f0e8ff 100%)',
       accent: '#4c5ee8',
       winBg: 'rgba(255,255,255,0.55)',
@@ -83,7 +86,7 @@ function AppearancePanel() {
           Appearance
         </h2>
         <p style={{ fontSize: 12, color: 'var(--gnome-text-secondary)', lineHeight: 1.5 }}>
-          Choose the desktop theme and background. Your selection is persisted automatically.
+          Changes apply right away and are remembered on this device.
         </p>
       </div>
 
@@ -207,54 +210,74 @@ function AppearancePanel() {
         })}
       </div>
 
+      <section>
+        <h3 style={sectionTitle}>Windows</h3>
+        <WindowStylePicker />
+      </section>
+
+      <section>
+        <h3 style={sectionTitle}>Icons</h3>
+        <IconStylePicker />
+      </section>
+
+      <section>
+        <h3 style={sectionTitle}>Living Wallpapers</h3>
+        <ArtPicker light={theme === 'light'} />
+      </section>
+
+      <section>
+        <h3 style={sectionTitle}>Screensavers as Wallpaper</h3>
+        <SaverPicker />
+      </section>
+
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div>
-          <h3 style={{ fontSize: 13, fontWeight: 700, marginBottom: 4, color: 'var(--gnome-text)' }}>
-            Desktop Background
-          </h3>
+          <h3 style={{ ...sectionTitle, marginBottom: 4 }}>Other Backgrounds</h3>
           <p style={{ fontSize: 12, color: 'var(--gnome-text-secondary)', lineHeight: 1.5 }}>
-            Pick a built-in wallpaper, a solid color, an image URL, or a visual-only HTML iframe.
+            A still wallpaper, a solid color, an image URL, or a visual-only HTML page.
           </p>
         </div>
 
-        <div
-          style={{
-            height: 118,
-            borderRadius: 12,
-            border: '1px solid var(--gnome-border)',
-            background: backgroundType === 'iframe' ? '#07192f' : getBackgroundStyle(),
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.06), 0 12px 30px rgba(0,0,0,0.22)',
-            overflow: 'hidden',
-            position: 'relative',
-          }}
-        >
-          {backgroundType === 'iframe' && (
-            <iframe
-              title="HTML background preview"
-              src={getIframeUrl()}
-              sandbox="allow-same-origin allow-scripts"
-              referrerPolicy="no-referrer"
+        {backgroundType !== 'art' && backgroundType !== 'saver' && (
+          <div
+            style={{
+              height: 118,
+              borderRadius: 12,
+              border: '1px solid var(--gnome-border)',
+              background: backgroundType === 'iframe' ? '#07192f' : getBackgroundStyle(),
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.06), 0 12px 30px rgba(0,0,0,0.22)',
+              overflow: 'hidden',
+              position: 'relative',
+            }}
+          >
+            {backgroundType === 'iframe' && (
+              <iframe
+                title="HTML background preview"
+                src={getIframeUrl()}
+                sandbox="allow-same-origin allow-scripts"
+                referrerPolicy="no-referrer"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  border: 0,
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
+            <div
               style={{
                 position: 'absolute',
                 inset: 0,
-                width: '100%',
-                height: '100%',
-                border: 0,
-                pointerEvents: 'none',
+                background:
+                  'linear-gradient(135deg, rgba(255,255,255,0.16), transparent 38%, rgba(0,0,0,0.18))',
               }}
             />
-          )}
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background:
-                'linear-gradient(135deg, rgba(255,255,255,0.16), transparent 38%, rgba(0,0,0,0.18))',
-            }}
-          />
-        </div>
+          </div>
+        )}
 
         <div
           style={{
@@ -494,7 +517,7 @@ export const appearanceApp: Nova64App = {
     return {
       name: 'Appearance',
       version: '1.0',
-      description: 'Desktop theme switcher — Glass Dark / Glass Light',
+      description: 'Themes, window styles, icons and wallpapers',
       author: 'Nova64 OS',
       icon: '🎨',
     };

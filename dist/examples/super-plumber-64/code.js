@@ -4,6 +4,7 @@
 
 // ── Constants ────────────────────────────────────────────────
 const { drawGlowText, print, printCentered, rect, rectfill, rgba8 } = nova64.draw;
+const { drawTitleScreen, createButton, clearButtons, updateAllButtons } = nova64.ui;
 const {
   createCube,
   createCylinder,
@@ -230,6 +231,9 @@ function resetGame() {
 
   buildWorld();
   buildPlumber();
+  // Tap or click anywhere to start.
+  clearButtons();
+  createButton(0, 0, 640, 360, '', startGame);
   inputLock = 0.3;
 }
 
@@ -750,7 +754,14 @@ export function update(dt) {
 
   if (gameState !== 'playing') {
     if (inputLock > 0) inputLock -= dt;
-    if (gameState === 'start' && inputLock <= 0 && (keyp('Space') || keyp('Enter'))) startGame();
+    if (gameState === 'start') {
+      updateAllButtons();
+      if (gameState === 'start' && inputLock <= 0 && (keyp('Space') || keyp('Enter'))) startGame();
+      // Glide along the first stretch of the course.
+      const z = Math.sin(t * 0.12) * 14;
+      setCameraPosition(-7 + Math.sin(t * 0.2) * 2, 8, 16 + z);
+      setCameraTarget(-3, 2, -6 + z);
+    }
     if (
       (gameState === 'gameover' || gameState === 'win') &&
       inputLock <= 0 &&
@@ -1308,33 +1319,20 @@ function drawHUD() {
 }
 
 function drawStartScreen() {
-  rectfill(0, 0, 640, 360, rgba8(0, 0, 0, 180));
-  drawGlowText(
-    'SUPER PLUMBER',
-    165,
-    45 + Math.sin(t * 3) * 5,
-    rgba8(255, 50, 50),
-    rgba8(150, 0, 0)
-  );
-  printCentered('NOVA 64', 320, 95 + Math.sin(t * 3) * 5, rgba8(255, 200, 0));
-
-  rectfill(140, 130, 360, 120, rgba8(10, 20, 50, 220));
-  rect(140, 130, 360, 120, rgba8(100, 150, 255, 200), false);
-
-  printCentered('3 ZONES: Grassland  Desert  Ice', 320, 140, rgba8(200, 200, 255));
-  printCentered('WASD / Arrows = Move', 320, 162, rgba8(200, 200, 200));
-  printCentered('SPACE = Jump (collect Speed Shoes for 2x)', 320, 178, rgba8(200, 200, 200));
-  printCentered('Stomp enemies! Collect ALL coins to win!', 320, 194, rgba8(255, 255, 100));
-  printCentered('Power-ups: Star, Mushroom, Speed Shoes', 320, 214, rgba8(100, 255, 150));
-  printCentered('Touch checkpoints to save your position!', 320, 230, rgba8(255, 180, 100));
-
-  const pulse = Math.sin(t * 3) * 0.5 + 0.5;
-  printCentered(
-    'PRESS SPACE TO PLAY',
-    320,
-    290,
-    rgba8(255, 255, 100, Math.floor(100 + pulse * 155))
-  );
+  drawTitleScreen({
+    title: ['SUPER', 'PLUMBER 64'],
+    time: t,
+    kicker: 'THREE WORLDS, ONE PAIR OF BOOTS',
+    tag: 'Stomp enemies, find the speed shoes, collect every coin',
+    hints: [
+      ['WASD', 'RUN'],
+      ['SPACE', 'JUMP'],
+    ],
+    top: [255, 236, 110],
+    bottom: [230, 40, 40],
+    accent: [255, 210, 60],
+    shade: [10, 24, 70],
+  });
 }
 
 function drawGameOver() {
@@ -1375,6 +1373,7 @@ function drawWinScreen() {
 }
 
 function startGame() {
+  clearButtons();
   gameState = 'playing';
   sfx('confirm');
 }

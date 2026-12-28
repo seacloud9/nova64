@@ -186,11 +186,10 @@ export async function init() {
   nova64.camera.setCameraFOV(camera.fov);
 
   nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.35, metalness: 0.25 });
-  nova64.fx.setToneMapping?.('aces', 1.1);
+  nova64.fx.setToneMapping?.('aces', 0.8);
   // Enable post-processing effects with BALANCED settings
   console.log('🎨 Enabling post-processing effects...');
-  const bloomEnabled = nova64.fx.enableBloom(1.2, 0.6, 0.3); // Balanced bloom: visible glow without washing out
-  console.log('✨ Bloom enabled:', bloomEnabled);
+  configureBloom(0.6, 0.25, 0.8);
   nova64.fx.enableFXAA(); // Smooth edges
   console.log('✨ FXAA enabled');
 
@@ -219,59 +218,20 @@ export async function init() {
   console.log('✨ Demoscene initialized - Ready to journey!');
 }
 
-function initStartScreen() {
-  // Clear any existing buttons first
+function startShow() {
+  cleanupScene();
   nova64.ui.clearButtons();
+  gameState = 'playing';
+  currentScene = 0;
+  sceneTime = 0;
+  _local_setupScene(currentScene);
+}
 
-  console.log('🎬 Initializing start screen buttons...');
-
-  // Main start button - extra large and flashy
-  const startBtn = nova64.ui.createButton(
-    _local_centerX(280),
-    180,
-    280,
-    70,
-    '▶ BEGIN ODYSSEY ▶',
-    () => {
-      console.log('🚀🚀🚀 START BUTTON CLICKED! 🚀🚀🚀');
-      console.log('Setting gameState from', gameState, 'to playing');
-      cleanupScene();
-      gameState = 'playing';
-      currentScene = 0;
-      sceneTime = 0;
-      _local_setupScene(currentScene);
-      console.log('gameState is now:', gameState);
-    },
-    {
-      normalColor: nova64.draw.rgba8(0, 255, 255, 255),
-      hoverColor: nova64.draw.rgba8(100, 255, 255, 255),
-      pressedColor: nova64.draw.rgba8(0, 200, 200, 255),
-    }
-  );
-
-  console.log('✅ Start button created:', startBtn);
-
-  // Info button
-  const infoBtn = nova64.ui.createButton(
-    _local_centerX(240),
-    270,
-    240,
-    50,
-    '💡 ABOUT DEMO',
-    () => {
-      console.log('ℹ️ ABOUT BUTTON CLICKED!');
-      console.log('TRON ODYSSEY - A visual showcase of Nova64 capabilities');
-      console.log('Features: Bloom, Particles, Shaders, Dynamic Scenes');
-    },
-    {
-      normalColor: nova64.draw.rgba8(255, 0, 255, 255),
-      hoverColor: nova64.draw.rgba8(255, 100, 255, 255),
-      pressedColor: nova64.draw.rgba8(200, 0, 200, 255),
-    }
-  );
-
-  console.log('✅ Info button created:', infoBtn);
-  console.log('🎬 Start screen initialization complete');
+function initStartScreen() {
+  startScreenTime = 0;
+  nova64.ui.clearButtons();
+  // Tap or click anywhere to start.
+  nova64.ui.createButton(0, 0, 640, 360, '', startShow);
 }
 
 async function buildStartScene() {
@@ -423,29 +383,9 @@ export function update(dt) {
   if (gameState === 'start') {
     startScreenTime += dt;
 
-    // Update buttons - this handles mouse clicks
-    const clicked = nova64.ui.updateAllButtons();
-    if (clicked) {
-      console.log('🖱️ A button was clicked!');
-      // Extra safety: force state change if button was clicked but callback didn't fire
-      if (gameState === 'start') {
-        console.log('💡 Button clicked but state not changed, forcing...');
-        gameState = 'playing';
-        currentScene = 0;
-        sceneTime = 0;
-      }
-    }
-
-    // KEYBOARD SUPPORT: Press SPACE or ENTER to start (use isKeyDown for continuous detection)
-    if (nova64.input.isKeyDown('Space') || nova64.input.isKeyDown('Enter')) {
-      console.log('⌨️ Keyboard pressed! Starting demoscene journey...');
-      cleanupScene();
-      gameState = 'playing';
-      currentScene = 0;
-      sceneTime = 0;
-      _local_setupScene(currentScene);
-      nova64.ui.clearButtons(); // Clear buttons when starting
-    }
+    nova64.ui.updateAllButtons();
+    if (gameState === 'start' && nova64.input.isKeyDown('Space')) startShow();
+    if (gameState !== 'start') return;
 
     // Animated camera orbit on start screen
     const radius = 40;
@@ -707,7 +647,7 @@ function updateEnergyCore(dt, progress) {
   camera.y = spiralHeight;
 
   // Increase bloom intensity for energy core climax
-  nova64.fx.setBloomStrength(1.2 + progress * 1.0); // Goes from 1.2 to 2.2 - dramatic but visible
+  nova64.fx.setBloomStrength(0.3 + progress * 0.7); // swells towards the climax
 }
 
 // Scene 4: THE VOID
@@ -726,7 +666,7 @@ function updateTheVoid(dt, progress) {
   camera.y = 5 + progress * 30;
 
   // Gradually reduce bloom as we fade to void
-  nova64.fx.setBloomStrength(1.2 - progress * 1.0); // Fades from 1.2 to 0.2
+  nova64.fx.setBloomStrength(0.6 - progress * 0.5);
 }
 
 // Helper functions for creating scene elements
@@ -1112,6 +1052,9 @@ function cleanupScene() {
 }
 
 function configureBloom(strength, radius = 0.3, threshold = 0.75) {
+  // The neon blocks fill the frame, so only their hottest edges may glow.
+  strength *= 0.45;
+  threshold += 0.6;
   nova64.fx.enableBloom?.(strength, radius, threshold);
   nova64.fx.setBloomStrength?.(strength);
   nova64.fx.setBloomRadius?.(radius);
@@ -1439,108 +1382,17 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  // Dark gradient overlay
-  nova64.ui.drawGradientRect(
-    0,
-    0,
-    640,
-    360,
-    nova64.draw.rgba8(0, 10, 20, 90),
-    nova64.draw.rgba8(20, 0, 40, 170),
-    true
-  );
-
-  // Animated title
-  const pulse = Math.sin(startScreenTime * 3) * 0.3 + 0.7;
-  const bounce = Math.sin(startScreenTime * 2) * 8;
-
-  nova64.ui.setFont('huge');
-  nova64.ui.setTextAlign('center');
-
-  // Title with color shift
-  const r = Math.floor(128 + Math.sin(startScreenTime * 2) * 127);
-  const g = Math.floor(128 + Math.sin(startScreenTime * 2 + 2) * 127);
-  const b = Math.floor(128 + Math.sin(startScreenTime * 2 + 4) * 127);
-
-  nova64.ui.drawTextShadow(
-    'NOVA64',
-    320,
-    50 + bounce,
-    nova64.draw.rgba8(r, g, b, 255),
-    nova64.draw.rgba8(0, 0, 0, 255),
-    6,
-    1
-  );
-
-  nova64.ui.setFont('large');
-  const cyan = nova64.draw.rgba8(0, 255, 255, Math.floor(pulse * 255));
-  nova64.ui.drawTextOutline('DEMOSCENE', 320, 110, cyan, nova64.draw.rgba8(0, 0, 0, 255), 2);
-
-  // Subtitle
-  nova64.ui.setFont('normal');
-  const magenta = nova64.draw.rgba8(255, 0, 255, 255);
-  nova64.ui.drawText('▶ TRON ODYSSEY ◀', 320, 145, magenta, 1);
-
-  // Info panel
-  const panel = nova64.ui.createPanel(_local_centerX(500), 210, 500, 200, {
-    bgColor: nova64.draw.rgba8(10, 0, 20, 200),
-    borderColor: nova64.draw.rgba8(0, 255, 255, 255),
-    borderWidth: 3,
-    shadow: true,
-    gradient: true,
-    gradientColor: nova64.draw.rgba8(20, 0, 40, 200),
+  nova64.ui.drawTitleScreen({
+    title: ['TRON', 'ODYSSEY'],
+    time: startScreenTime,
+    kicker: 'A NOVA64 DEMOSCENE PRODUCTION',
+    tag: 'Lean back: the whole show plays itself',
+    top: [170, 250, 255],
+    bottom: [0, 120, 220],
+    accent: [90, 240, 255],
+    shade: [0, 6, 18],
+    slant: 0.14,
   });
-  nova64.draw.drawPanel(panel);
-
-  nova64.ui.setFont('small');
-  nova64.ui.setTextAlign('center');
-  nova64.ui.drawText('A VISUAL SHOWCASE OF NOVA64 CAPABILITIES', 320, 225, uiColors.warning, 1);
-  nova64.ui.drawText('', 320, 240, uiColors.light, 1);
-  nova64.ui.drawText('✨ BLOOM & POST-PROCESSING EFFECTS', 320, 255, uiColors.light, 1);
-  nova64.ui.drawText('🎨 DYNAMIC SHADER MATERIALS', 320, 270, uiColors.light, 1);
-  nova64.ui.drawText('💫 GPU-ACCELERATED PARTICLES', 320, 285, uiColors.light, 1);
-  nova64.ui.drawText('🎬 CINEMATIC CAMERA CHOREOGRAPHY', 320, 300, uiColors.light, 1);
-  nova64.ui.drawText('🌈 PROCEDURAL NEON GEOMETRY', 320, 315, uiColors.light, 1);
-
-  nova64.ui.setFont('tiny');
-  nova64.ui.drawText(
-    'Journey through 5 unique scenes showcasing the engine',
-    320,
-    335,
-    uiColors.secondary,
-    1
-  );
-
-  // Draw buttons
-  nova64.ui.drawAllButtons();
-
-  // Pulsing prompt
-  const alpha = Math.floor((Math.sin(startScreenTime * 5) * 0.5 + 0.5) * 255);
-  nova64.ui.setFont('normal');
-  nova64.ui.drawText(
-    '▶ PRESS BEGIN OR SPACEBAR TO START ◀',
-    320,
-    375,
-    nova64.draw.rgba8(0, 255, 255, alpha),
-    1
-  );
-
-  // Credits
-  nova64.ui.setFont('tiny');
-  nova64.ui.drawText(
-    'CONTROLS: CLICK BUTTON OR PRESS SPACE/ENTER',
-    320,
-    395,
-    nova64.draw.rgba8(150, 150, 200, 200),
-    1
-  );
-  nova64.ui.drawText(
-    'NOVA64 - THE ULTIMATE FANTASY CONSOLE',
-    320,
-    410,
-    nova64.draw.rgba8(100, 100, 150, 180),
-    1
-  );
 }
 
 function drawDemoHUD() {

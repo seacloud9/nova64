@@ -2,19 +2,7 @@
 // Ultimate 3D Edition with Holographic Materials, Barrel Rolls, and Cinematic Lighting
 
 // ── State ──────────────────────────────────────────────
-const {
-  cls,
-  drawGlowTextCentered,
-  drawGradient,
-  drawNoise,
-  drawPanel,
-  drawRadialGradient,
-  drawStarburst,
-  drawWave,
-  line,
-  rect,
-  rgba8,
-} = nova64.draw;
+const { drawNoise, line, rect, rgba8 } = nova64.draw;
 const {
   createCube,
   createInstancedMesh,
@@ -45,15 +33,14 @@ const {
   centerX,
   clearButtons,
   createButton,
-  createPanel,
   drawAllButtons,
   drawText,
   drawTextShadow,
   grid,
   setFont,
   setTextAlign,
-  uiColors,
   updateAllButtons,
+  drawTitleScreen,
 } = nova64.ui;
 const {
   color,
@@ -1006,21 +993,8 @@ function updateRings(dt) {
 // ── Screens ────────────────────────────────────────────
 function initStartScreen() {
   clearButtons();
-  createButton(
-    centerX(260),
-    250,
-    260,
-    52,
-    '▶ LAUNCH ARWING',
-    () => {
-      startGame();
-    },
-    {
-      normalColor: rgba8(0, 180, 255, 255),
-      hoverColor: rgba8(60, 220, 255, 255),
-      pressedColor: rgba8(0, 120, 200, 255),
-    }
-  );
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startGame);
 }
 
 function initGameOverScreen() {
@@ -1060,65 +1034,21 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  cls(rgba8(0, 0, 0, 0)); // transparent: the 3D nebula shows behind the title
-  drawGradient(0, 0, 640, 360, rgba8(2, 6, 20, 110), rgba8(1, 2, 8, 200), 'v');
-
-  // Intense Nebula glow
-  drawRadialGradient(320, 90, 280, rgba8(0, 100, 255, 50), rgba8(0, 0, 0, 0));
-  drawRadialGradient(320, 90, 140, rgba8(0, 220, 255, 40), rgba8(0, 0, 0, 0));
-
-  drawNoise(0, 0, 640, 360, 12, Math.floor(gameTime * 5));
-
-  const sp = Math.sin(gameTime * 3.5) * 0.5 + 0.5;
-  drawStarburst(40, 35, 16, 6, 8, rgba8(0, 200, 255, Math.floor(sp * 200)), true);
-  drawStarburst(600, 35, 16, 6, 8, rgba8(0, 200, 255, Math.floor(sp * 200)), true);
-
-  drawWave(0, 180, 640, 6, 0.03, gameTime * 3.2, rgba8(0, 150, 255, 100), 2);
-  drawWave(0, 184, 640, 4, 0.045, gameTime * 3.8 + 1, rgba8(0, 255, 200, 70), 1);
-
-  const bob = Math.sin(gameTime * 2.0) * 8;
-  drawGlowTextCentered(
-    'STAR FOX',
-    320,
-    46 + bob,
-    rgba8(0, 220, 255, 255),
-    rgba8(0, 80, 255, 200),
-    3
-  );
-  drawGlowTextCentered(
-    'NOVA 64',
-    320,
-    100 + bob,
-    rgba8(140, 200, 255, 255),
-    rgba8(20, 60, 180, 180),
-    2
-  );
-
-  setFont('large');
-  setTextAlign('center');
-  const subPulse = Math.sin(gameTime * 4) * 0.25 + 0.75;
-  drawText('ULTIMATE SPACE COMBAT', 320, 148, rgba8(0, 255, 200, Math.floor(subPulse * 255)), 1);
-
-  const panel = createPanel(centerX(440), 190, 440, 92, {
-    bgColor: rgba8(4, 10, 30, 230),
-    borderColor: rgba8(0, 180, 255, 255),
-    borderWidth: 2,
-    shadow: true,
+  drawTitleScreen({
+    title: ['STAR FOX', 'NOVA 64'],
+    time: gameTime,
+    kicker: 'ULTIMATE SPACE COMBAT',
+    tag: 'Blast the enemy wing, thread the rings, barrel roll through fire',
+    hints: [
+      ['WASD', 'STEER'],
+      ['SPACE', 'FIRE'],
+      ['Q / E', 'BARREL ROLL'],
+    ],
+    top: [150, 230, 255],
+    bottom: [20, 90, 255],
+    accent: [70, 215, 255],
+    slant: 0.22,
   });
-  drawPanel(panel);
-
-  setFont('small');
-  drawText('◆ Blast enemy forces and avoid asteroids', 320, 208, uiColors.light, 1);
-  drawText('◆ Collect rings to heal and points', 320, 223, uiColors.light, 1);
-  drawText('◆ Press Q or E to BARREL ROLL! (Invincibility)', 320, 240, rgba8(255, 220, 50, 255), 1);
-
-  drawAllButtons();
-
-  setFont('tiny');
-  setTextAlign('center');
-  drawText('WASD / Arrows: Steer  ◆  Space: Fire', 320, 316, uiColors.secondary, 1);
-  const alpha = Math.floor((Math.sin(gameTime * 6) * 0.5 + 0.5) * 255);
-  drawText('◆ PRESS SPACE TO LAUNCH ◆', 320, 335, rgba8(0, 220, 255, alpha), 1);
 }
 
 function drawGameOverScreen() {
@@ -1143,6 +1073,17 @@ function drawGameOverScreen() {
 }
 
 function drawHUD() {
+  // Invuln flash / barrel roll glow. First, because 2D fills erase what is under them.
+  if (isInvulnerable(playerHit)) {
+    if (game.player.isBarrelRolling) {
+      const rollAlpha = Math.floor(Math.sin(gameTime * 40) * 30 + 30);
+      rect(0, 0, 640, 360, rgba8(0, 180, 255, rollAlpha), true);
+    } else {
+      const flashAlpha = Math.floor(Math.sin(gameTime * 30) * 40 + 40);
+      rect(0, 0, 640, 360, rgba8(255, 0, 0, flashAlpha), true);
+    }
+  }
+
   setFont('normal');
   setTextAlign('left');
 
@@ -1194,15 +1135,4 @@ function drawHUD() {
   line(cx, cy + 5, cx, cy + 15, retColor);
   // Center dot
   rect(cx - 1, cy - 1, 3, 3, rgba8(255, 0, 0, 200), true);
-
-  // Invuln flash / barrel roll glow
-  if (isInvulnerable(playerHit)) {
-    if (game.player.isBarrelRolling) {
-      const rollAlpha = Math.floor(Math.sin(gameTime * 40) * 30 + 30);
-      rect(0, 0, 640, 360, rgba8(0, 180, 255, rollAlpha), true);
-    } else {
-      const flashAlpha = Math.floor(Math.sin(gameTime * 30) * 40 + 40);
-      rect(0, 0, 640, 360, rgba8(255, 0, 0, flashAlpha), true);
-    }
-  }
 }

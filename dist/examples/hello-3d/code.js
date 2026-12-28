@@ -7,12 +7,12 @@
 //   const { createCube, setPosition, rotateMesh } = nova64.scene;
 //   const { setCameraPosition, setCameraTarget } = nova64.camera;
 //   const { print, rgba8, cls } = nova64.draw;
-//   const { key, isKeyPressed } = nova64.input;
+//   const { isKeyPressed } = nova64.input;
 
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
-const { cls, drawPanel, line, print, rgba8 } = nova64.draw;
+const { cls, print, rgba8 } = nova64.draw;
 const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
-const { isKeyPressed, mouseX, mouseY } = nova64.input;
+const { isKeyPressed } = nova64.input;
 const {
   createGradientSkybox,
   createHDRSkybox,
@@ -33,20 +33,7 @@ const {
   setRotation,
   setSurface,
 } = nova64.scene;
-const {
-  centerX,
-  createButton,
-  createPanel,
-  drawAllButtons,
-  drawGradientRect,
-  drawText,
-  drawTextOutline,
-  drawTextShadow,
-  setFont,
-  setTextAlign,
-  uiColors,
-  updateAllButtons,
-} = nova64.ui;
+const { createButton, updateAllButtons, drawTitleScreen, clearButtons } = nova64.ui;
 
 let cubes = [];
 let spheres = [];
@@ -57,7 +44,6 @@ let initialized = false; // Prevents update() from running during scene transiti
 // Screen management
 let gameState = 'start'; // 'start', 'playing'
 let startScreenTime = 0;
-let uiButtons = [];
 
 export async function init() {
   // Clear arrays immediately to prevent update() from accessing deleted meshes
@@ -103,48 +89,16 @@ export async function init() {
   console.log('🎮 Hello 3D World - Nintendo 64/PlayStation style demo loaded!');
 }
 
+function startCart() {
+  clearButtons();
+  gameState = 'playing';
+}
+
 function initStartScreen() {
-  uiButtons = [];
-
-  // Start button - positioned higher for easier clicking
-  uiButtons.push(
-    createButton(
-      centerX(220),
-      150,
-      220,
-      55,
-      '▶ START DEMO',
-      () => {
-        console.log('🎯 START BUTTON CLICKED! Changing gameState to playing...');
-        gameState = 'playing';
-        console.log('✅ gameState is now:', gameState);
-      },
-      {
-        normalColor: rgba8(50, 180, 255, 255),
-        hoverColor: rgba8(80, 200, 255, 255),
-        pressedColor: rgba8(20, 140, 220, 255),
-      }
-    )
-  );
-
-  // Info button
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      350,
-      200,
-      45,
-      'ℹ INFO',
-      () => {
-        console.log('Hello 3D World - Basic 3D demo with GPU acceleration');
-      },
-      {
-        normalColor: rgba8(100, 100, 255, 255),
-        hoverColor: rgba8(130, 130, 255, 255),
-        pressedColor: rgba8(70, 70, 220, 255),
-      }
-    )
-  );
+  startScreenTime = 0;
+  clearButtons();
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startCart);
 }
 
 // One procedural surface per cube. The colour is passed to createCube too, so
@@ -231,13 +185,7 @@ export function update(dt) {
   if (gameState === 'start') {
     startScreenTime += dt;
     updateAllButtons();
-
-    // KEYBOARD FALLBACK: Press ENTER or SPACE to start
-    if (isKeyPressed('Enter') || isKeyPressed(' ') || isKeyPressed('Space')) {
-      console.log('🎮 Keyboard start pressed!');
-      gameState = 'playing';
-      return;
-    }
+    if (isKeyPressed('Space')) startCart();
 
     // Still animate 3D scene in background
     cubes.forEach(cube => {
@@ -326,83 +274,14 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  // Bright gradient background
-  drawGradientRect(0, 0, 640, 360, rgba8(30, 60, 120, 230), rgba8(10, 30, 80, 240), true);
-
-  // Animated title with rainbow glow
-  const rainbow = [
-    rgba8(255, 0, 0, 255),
-    rgba8(255, 127, 0, 255),
-    rgba8(255, 255, 0, 255),
-    rgba8(0, 255, 0, 255),
-    rgba8(0, 0, 255, 255),
-    rgba8(148, 0, 211, 255),
-  ];
-  const colorIndex = Math.floor(startScreenTime * 2) % rainbow.length;
-
-  setFont('huge');
-  setTextAlign('center');
-  const bounce = Math.sin(startScreenTime * 3) * 8;
-  drawTextShadow('HELLO', 320, 60 + bounce, rainbow[colorIndex], rgba8(0, 0, 0, 255), 5, 1);
-  drawTextShadow('3D WORLD', 320, 110 + bounce, rgba8(0, 255, 255, 255), rgba8(0, 0, 0, 255), 5, 1);
-
-  // Subtitle
-  setFont('large');
-  const pulse = Math.sin(startScreenTime * 4) * 0.3 + 0.7;
-  drawTextOutline(
-    'PBR + Procedural Surfaces',
-    320,
-    160,
-    rgba8(255, 200, 0, Math.floor(pulse * 255)),
-    rgba8(0, 0, 0, 255),
-    1
-  );
-
-  // Info panel
-  const panel = createPanel(centerX(450), 200, 450, 180, {
-    bgColor: rgba8(20, 40, 80, 200),
-    borderColor: rgba8(50, 180, 255, 255),
-    borderWidth: 3,
-    shadow: true,
-    gradient: true,
-    gradientColor: rgba8(30, 50, 100, 200),
+  drawTitleScreen({
+    title: ['HELLO', '3D WORLD'],
+    time: startScreenTime,
+    kicker: 'YOUR FIRST NOVA64 SCENE',
+    tag: 'Gold, marble, carbon, crystal and glass at golden hour',
+    top: [255, 240, 190],
+    bottom: [240, 110, 50],
+    accent: [255, 196, 90],
+    shade: [34, 16, 44],
   });
-  drawPanel(panel);
-
-  setFont('normal');
-  setTextAlign('center');
-  drawText('BASIC 3D RENDERING DEMO', 320, 220, rgba8(0, 255, 255, 255), 1);
-
-  setFont('small');
-  drawText('Experience GPU-accelerated 3D graphics with Three.js', 320, 245, uiColors.light, 1);
-  drawText('Watch spinning cubes and bouncing spheres', 320, 260, uiColors.light, 1);
-  drawText('Noise-generated stone, gold, carbon, crystal and glass', 320, 275, uiColors.light, 1);
-
-  setFont('tiny');
-  drawText('Camera rotates automatically around the scene', 320, 300, uiColors.secondary, 1);
-
-  // Draw buttons
-  drawAllButtons();
-
-  // DEBUG: Show mouse position and button bounds
-  const mx = mouseX();
-  const my = mouseY();
-  if (mx >= 0 && my >= 0) {
-    setFont('tiny');
-    setTextAlign('left');
-    drawText(`Mouse: ${mx}, ${my}`, 10, 10, rgba8(255, 255, 0, 255), 1);
-    // Draw crosshair at mouse position
-    line(mx - 10, my, mx + 10, my, rgba8(0, 255, 0, 255));
-    line(mx, my - 10, mx, my + 10, rgba8(0, 255, 0, 255));
-  }
-
-  // Pulsing start prompt
-  const alpha = Math.floor((Math.sin(startScreenTime * 6) * 0.5 + 0.5) * 255);
-  setFont('normal');
-  setTextAlign('center');
-  drawText('▶ PRESS START DEMO ◀', 320, 425, rgba8(50, 200, 255, alpha), 1);
-
-  // Nova64 branding
-  setFont('tiny');
-  drawText('Nova64 v0.2.0 - Fantasy Console', 320, 345, rgba8(150, 150, 200, 150), 1);
 }

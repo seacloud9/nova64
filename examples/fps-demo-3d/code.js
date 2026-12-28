@@ -3,7 +3,8 @@
 // NEO-DOOM: FAST, BRIGHT, FUN ARENA SHOOTER
 // 3 levels, 4 enemy types, pickups, boss fights — now with .WAD file support!
 
-const { drawProgressBar, prinprintCentered, rectfill, rgba8 } = nova64.draw;
+const { drawProgressBar, rectfill, rgba8 } = nova64.draw;
+const { drawTitleScreen } = nova64.ui;
 const { createCube, createPlane, destroyMesh, getMesh, setPosition, setRotation, setScale } =
   nova64.scene;
 const engine = nova64.scene.engine ?? globalThis.engine;
@@ -133,7 +134,7 @@ const LEVEL_SKIES = [
 
 const MAT = {
   floor: { material: 'standard', color: 0x223344, roughness: 1.0 },
-  wall: { material: 'standard', color: 0xdddddd, roughness: 0.8 },
+  wall: { material: 'standard', color: 0x77808e, roughness: 0.8 },
   wallColor: { material: 'standard', color: 0x00aaff, roughness: 0.8 },
   wall2: { material: 'standard', color: 0xff6600, roughness: 0.8 },
   wall3: { material: 'standard', color: 0xcc00ff, roughness: 0.8 },
@@ -165,7 +166,7 @@ export function init() {
 
   nova64.scene.setDefaultMaterial?.('standard', { roughness: 0.5 });
   nova64.fx.setToneMapping?.('aces', 1.1);
-  nova64.fx.enableBloom?.(0.7, 0.4, 0.9);
+  nova64.fx.enableBloom?.(0.5, 0.35, 1.6);
   nova64.fx.enableFXAA?.();
   setFog(0x001122, 8, 60);
   setAmbientLight(0x334466, 0.4);
@@ -228,6 +229,10 @@ export function init() {
       }
     });
   }
+
+  // Build level 1 now so the title has a real arena behind it.
+  startGame(1);
+  gameState = 'start';
 
   // Auto-load the bundled freedoom1.wad on boot (Godot host). DO NOT REMOVE.
   tryAutoLoadDefaultWAD();
@@ -332,7 +337,8 @@ function startGame(lvl) {
         setScale(m, 1, 1.5, 1);
         nova64.scene.setSurface?.(m, isColor ? 'metal' : 'hull', {
           color: wallMat.color,
-          roughness: isColor ? 0.3 : 0.55,
+          roughness: isColor ? 0.55 : 0.75,
+          metalness: 0.2, // near-mirrors burned out facing the sun
           scale: 2,
         });
         entities.walls.push({ m, x: px, z: pz, r: SIZE / 2 });
@@ -887,9 +893,10 @@ export function update(dt) {
         startGame(1);
       }
     }
-    let r = 40;
-    setCameraPosition(Math.sin(gameTime * 0.3) * r, 30, Math.cos(gameTime * 0.3) * r);
-    setCameraTarget(0, 0, 0);
+    // Look slowly around the level from where the player will stand.
+    const yaw = player.yaw + Math.sin(gameTime * 0.12) * 1.6;
+    setCameraPosition(player.x, player.y + 0.6, player.z);
+    setCameraTarget(player.x + Math.sin(yaw), player.y + 0.55, player.z + Math.cos(yaw));
     return;
   }
 
@@ -1246,85 +1253,50 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  let W = 640,
-    H = 360;
-  rectfill(0, 0, W, H, rgba8(0, 0, 0, 210));
-
-  // Title with glow effect
-  let pulse = Math.sin(gameTime * 4) * 0.3 + 0.7;
-  let g = Math.floor(pulse * 255);
-  printCentered('N E O - D O O M', W / 2, 68, rgba8(0, g, 204, 255));
-
-  // Subtitle
-  printCentered('ARENA SHOOTER', W / 2, 98, rgba8(255, 100, 0, 255));
-
-  // Animated separator
-  let sepW = 240 + Math.sin(gameTime * 2) * 40;
-  rectfill(W / 2 - sepW / 2, 120, sepW, 3, rgba8(0, 255, 204, 180));
-
-  // Instructions
-  printCentered('CLICK TO START', W / 2, 150, rgba8(255, 255, 255, 255));
-  printCentered('WASD - Move  |  SHIFT - Sprint', W / 2, 188, rgba8(150, 150, 150, 255));
-  printCentered('Mouse - Aim  |  Click - Shoot', W / 2, 210, rgba8(150, 150, 150, 255));
-
-  // Game info + WAD status
-  if (isWADMode) {
-    const total = wadMapNames.length;
-    printCentered(
-      `WAD LOADED: ${total} MAP${total !== 1 ? 'S' : ''}`,
-      W / 2,
-      233,
-      rgba8(0, 255, 100, 255)
-    );
-
-    // ── Scrollable 5-entry map picker ────────────────────────────────────
-    // Shows 2 entries above and 2 below the selected map, wrapping at the
-    // edges. Works correctly with WADs that have more than 7 maps.
-    const WINDOW = 2; // entries above/below the selection
-    const ROW_H = 14; // pixels between rows
-    const baseY = 250; // y-position of the top row in the window
-
-    for (let offset = -WINDOW; offset <= WINDOW; offset++) {
-      const idx = (wadMapIndex + offset + total) % total;
-      const mapId = wadMapNames[idx];
-      const title = wadMapTitles[mapId];
-      const label = title ? `${mapId}  ${title}` : mapId;
-      const y = baseY + (offset + WINDOW) * ROW_H;
-
-      if (offset === 0) {
-        // Selected entry — bright with angle-bracket indicators
-        printCentered(`< ${label} >`, W / 2, y, rgba8(255, 170, 0, 255));
-      } else {
-        // Neighbour entries — progressively dimmer as they get farther
-        const alpha = Math.abs(offset) === 1 ? 180 : 110;
-        printCentered(label, W / 2, y, rgba8(160, 160, 160, alpha));
-      }
-    }
-
-    // Position indicator and controls hint
-    const posLabel = `${wadMapIndex + 1} / ${total}`;
-    printCentered(posLabel, W / 2, baseY + (WINDOW * 2 + 1) * ROW_H + 2, rgba8(100, 100, 100, 180));
-    printCentered(
-      'LEFT / RIGHT - Pick map  |  R - Original levels',
-      W / 2,
-      baseY + (WINDOW * 2 + 1) * ROW_H + 16,
-      rgba8(130, 130, 130, 200)
-    );
-  } else {
-    printCentered(
-      '3 LEVELS  |  4 ENEMY TYPES  |  BOSS FIGHTS',
-      W / 2,
-      233,
-      rgba8(255, 170, 0, 200)
-    );
-    printCentered('DROP .WAD FILE or press L to load', W / 2, 267, rgba8(100, 200, 255, 180));
-  }
-
-  // Blinking prompt
-  if (Math.sin(gameTime * 5) > 0) {
-    printCentered('>>> CLICK TO BEGIN <<<', W / 2, 336, rgba8(0, 255, 204, 255));
-  }
+  const wad = isWADMode && wadMapNames.length > 0;
+  const total = wadMapNames.length;
+  // Scrolling map picker: the selected map sits in the middle of the list.
+  const row = offset => {
+    const id = wadMapNames[(wadMapIndex + offset + total) % total];
+    return wadMapTitles[id] ? `${id}  ${wadMapTitles[id]}` : id;
+  };
+  const shown = Math.min(total, 5);
+  const above = shown >> 1;
+  drawTitleScreen({
+    title: 'NEO-DOOM',
+    time: gameTime,
+    kicker: 'ARENA SHOOTER',
+    tag: wad
+      ? 'Pick a map, then fire to begin'
+      : 'Three levels, four kinds of demon, one very big boss',
+    items: wad ? Array.from({ length: shown }, (_, i) => row(i - above)) : undefined,
+    selected: above,
+    prompt: isTouch() ? undefined : 'CLICK TO START',
+    stat: wad
+      ? `MAP ${wadMapIndex + 1} OF ${total}`
+      : 'DROP A .WAD FILE HERE, OR PRESS L TO LOAD ONE',
+    hints: wad
+      ? [
+          ['LEFT/RIGHT', 'PICK MAP'],
+          ['CLICK', 'PLAY + SHOOT'],
+          ['WASD', 'MOVE'],
+          ['SHIFT', 'SPRINT'],
+          ['R', 'ORIGINAL LEVELS'],
+        ]
+      : [
+          ['WASD', 'MOVE'],
+          ['MOUSE', 'AIM'],
+          ['CLICK', 'SHOOT'],
+          ['SHIFT', 'SPRINT'],
+        ],
+    top: [255, 210, 120],
+    bottom: [200, 30, 20],
+    accent: [255, 120, 60],
+    shade: [24, 4, 4],
+  });
 }
+
+const isTouch = () => !!nova64.touch?.isTouchDevice?.();
 
 function drawGameOver() {
   let W = 640,

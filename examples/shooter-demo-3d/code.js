@@ -2,7 +2,7 @@
 // Nintendo 64 / PlayStation style 3D space combat with full GPU acceleration
 
 // Screen management
-const { drawPanel, print, printCentered, rect, rgba8 } = nova64.draw;
+const { print, printCentered, rect, rgba8 } = nova64.draw;
 const {
   createCube,
   createPlane,
@@ -21,28 +21,24 @@ const { createHDRSkybox, createSkyPreset, enableSkyboxAutoAnimate, setFog, setLi
   nova64.light;
 const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
 const setSurface = (...a) => nova64.scene.setSurface?.(...a);
-const { btn, btnp, isKeyPressed, key } = nova64.input;
+const { btn, btnp, isKeyPressed } = nova64.input;
 const { sfx } = nova64.audio;
 const {
   Screen,
   addScreen,
-  centerX,
   createButton,
-  createPanel,
-  drawAllButtons,
   drawGradientRect,
   drawText,
-  drawTextOutline,
   drawTextShadow,
   setFont,
   setTextAlign,
   switchToScreen,
-  uiColors,
   updateAllButtons,
+  drawTitleScreen,
+  clearButtons,
 } = nova64.ui;
 let gameState = 'start'; // 'start', 'playing', 'gameOver'
 let startScreenTime = 0;
-let uiButtons = [];
 
 // Game data with screen management
 let gameData = {
@@ -105,13 +101,12 @@ export async function init() {
   enableFXAA();
   enableVignette(1.4, 0.88);
 
-  // Initialize start screen
-  initStartScreen();
-
   // Setup screen management
   addScreen('title', {
-    draw: drawTitleScreen,
-    update: updateTitleScreen,
+    enter: enterTitle,
+    draw: drawTitle,
+    update: updateTitle,
+    exit: exitTitle,
   });
 
   addScreen('game', {
@@ -131,50 +126,60 @@ export async function init() {
 }
 
 // === TITLE SCREEN ===
-function drawTitleScreen() {
-  // Background gradient
-  drawGradientRect(0, 0, 640, 360, rgba8(0, 10, 40, 255), rgba8(0, 0, 20, 255), true);
-
-  // Title
-  setFont('huge');
-  setTextAlign('center');
-  drawTextShadow('STAR COMBAT 64', 320, 120, rgba8(255, 102, 0, 255), rgba8(0, 0, 0, 255), 4, 1);
-
-  // Subtitle
-  setFont('large');
-  drawText('3D Space Fighter', 320, 160, rgba8(0, 255, 255, 255), 1);
-
-  // Prompt
-  setFont('normal');
-  const pulse = Math.sin(Date.now() * 0.005) * 0.5 + 0.5;
-  drawText(
-    'Press SPACE, ENTER, or A Button',
-    320,
-    200,
-    rgba8(255, 255, 0, Math.floor(pulse * 255)),
-    1
-  );
-
-  // Controls
-  setFont('small');
-  drawText('ARROWS: Move • Z: Fire • X: Charge Shot', 320, 240, rgba8(255, 255, 255, 255), 1);
-
-  // Draw buttons if they exist
-  if (uiButtons && uiButtons.length > 0) {
-    drawAllButtons();
-  }
+function enterTitle() {
+  gameState = 'start';
+  startScreenTime = 0;
+  clearButtons();
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startGame);
+  gameData.playerShip = createPlayerShip();
 }
 
-function updateTitleScreen() {
-  // Check for Space key, Enter, or gamepad button
-  if (isKeyPressed('Space') || isKeyPressed('Enter') || btnp(4) || btnp(12)) {
-    switchToScreen('game');
-  }
+function exitTitle() {
+  clearButtons();
+  destroyPlayerShip();
+}
 
-  // Also update buttons if they exist
-  if (uiButtons && uiButtons.length > 0) {
-    updateAllButtons();
-  }
+function startGame() {
+  gameState = 'playing';
+  switchToScreen('game');
+}
+
+function drawTitle() {
+  drawTitleScreen({
+    title: ['STAR', 'COMBAT 64'],
+    time: startScreenTime,
+    kicker: 'TRUE 3D SPACE FIGHTER',
+    tag: 'Break the wave, grab the power-ups, charge the big shot',
+    hints: [
+      ['ARROWS', 'MOVE'],
+      ['X', 'FIRE'],
+      ['Z', 'CHARGE SHOT'],
+    ],
+    top: [255, 232, 150],
+    bottom: [240, 84, 20],
+    accent: [255, 160, 70],
+    slant: 0.2,
+  });
+}
+
+function updateTitle(dt) {
+  startScreenTime += dt;
+  // The fighter banks in the space to the right of the title.
+  const t = startScreenTime;
+  setCameraPosition(-3.6 + Math.sin(t * 0.4) * 0.5, 1.6, 1.5);
+  setCameraTarget(-2.4, 0.4 + Math.sin(t * 0.3) * 0.2, -6);
+  const ship = gameData.playerShip;
+  const bank = Math.sin(t * 0.9) * 0.35;
+  const y = Math.sin(t * 1.3) * 0.25;
+  setPosition(ship.body, 0, y, -5);
+  setPosition(ship.leftWing, -1.2 * Math.cos(bank), y - 1.2 * Math.sin(bank), -5);
+  setPosition(ship.rightWing, 1.2 * Math.cos(bank), y + 1.2 * Math.sin(bank), -5);
+  setPosition(ship.cockpit, -0.3 * Math.sin(bank), y + 0.3 * Math.cos(bank), -4.5);
+  for (const part of Object.values(ship)) setRotation(part, 0, 0, bank);
+
+  updateAllButtons();
+  if (gameState === 'start' && (isKeyPressed('Space') || btnp(12))) startGame();
 }
 
 // === GAME SCREEN ===
@@ -249,14 +254,13 @@ function updateGameScreen(dt) {
   }
 }
 
+function destroyPlayerShip() {
+  if (gameData.playerShip) Object.values(gameData.playerShip).forEach(destroyMesh);
+  gameData.playerShip = null;
+}
+
 function exitGameScreen() {
-  // Clean up 3D objects
-  if (gameData.playerShip) {
-    if (gameData.playerShip.body) destroyMesh(gameData.playerShip.body);
-    if (gameData.playerShip.leftWing) destroyMesh(gameData.playerShip.leftWing);
-    if (gameData.playerShip.rightWing) destroyMesh(gameData.playerShip.rightWing);
-    if (gameData.playerShip.cockpit) destroyMesh(gameData.playerShip.cockpit);
-  }
+  destroyPlayerShip();
 
   // Clean up all other 3D objects
   [
@@ -294,132 +298,19 @@ function drawGameOverScreen() {
 }
 
 function updateGameOverScreen() {
-  if (isKeyPressed(' ')) {
-    switchToScreen('game');
+  if (isKeyPressed('Space')) {
+    startGame();
   } else if (isKeyPressed('Escape')) {
     switchToScreen('title');
   }
 }
 
-function initStartScreen() {
-  uiButtons = [];
-
-  uiButtons.push(
-    createButton(
-      centerX(240),
-      150,
-      240,
-      60,
-      '🚀 LAUNCH FIGHTER',
-      () => {
-        gameState = 'playing';
-        switchToScreen('game');
-      },
-      {
-        normalColor: rgba8(255, 100, 0, 255),
-        hoverColor: rgba8(255, 130, 30, 255),
-        pressedColor: rgba8(220, 70, 0, 255),
-      }
-    )
-  );
-
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      355,
-      200,
-      45,
-      '🎮 CONTROLS',
-      () => {
-        // Controls info shown on screen
-      },
-      {
-        normalColor: rgba8(0, 255, 255, 255),
-        hoverColor: rgba8(60, 255, 255, 255),
-        pressedColor: rgba8(0, 220, 220, 255),
-      }
-    )
-  );
-}
-
-export function update(dt) {
-  if (gameState === 'start') {
-    startScreenTime += dt;
-    updateAllButtons();
-    return;
-  }
+export function update() {
   // Screen management handles updates
 }
 
 export function draw() {
-  if (gameState === 'start') {
-    drawStartScreen();
-    return;
-  }
   // Screen management handles drawing
-}
-
-function drawStartScreen() {
-  // Space gradient background
-  drawGradientRect(0, 0, 640, 360, rgba8(10, 5, 25, 235), rgba8(5, 2, 12, 250), true);
-
-  // Animated title
-  setFont('huge');
-  setTextAlign('center');
-  const pulse = Math.sin(startScreenTime * 4) * 0.3 + 0.7;
-  const fireColor = rgba8(255, Math.floor(pulse * 150), 0, 255);
-
-  const shake = Math.sin(startScreenTime * 15) * 2;
-  drawTextShadow('STAR', 320 + shake, 50, fireColor, rgba8(0, 0, 0, 255), 7, 1);
-  drawTextShadow('COMBAT 64', 320, 105, rgba8(0, 255, 255, 255), rgba8(0, 0, 0, 255), 7, 1);
-
-  // Subtitle
-  setFont('large');
-  const glow = Math.sin(startScreenTime * 5) * 0.2 + 0.8;
-  drawTextOutline(
-    '🚀 3D Space Fighter 🚀',
-    320,
-    165,
-    rgba8(255, 255, 0, Math.floor(glow * 255)),
-    rgba8(0, 0, 0, 255),
-    1
-  );
-
-  // Info panel
-  const panel = createPanel(centerX(480), 210, 480, 190, {
-    bgColor: rgba8(15, 10, 30, 215),
-    borderColor: rgba8(255, 100, 0, 255),
-    borderWidth: 3,
-    shadow: true,
-    gradient: true,
-    gradientColor: rgba8(25, 15, 45, 215),
-  });
-  drawPanel(panel);
-
-  setFont('normal');
-  setTextAlign('center');
-  drawText('MISSION BRIEFING', 320, 230, rgba8(255, 100, 0, 255), 1);
-
-  setFont('small');
-  drawText('🚀 Pilot advanced fighter spacecraft', 320, 255, uiColors.light, 1);
-  drawText('🚀 Destroy enemy forces and collect powerups', 320, 270, uiColors.light, 1);
-  drawText('🚀 Use charge shots for devastating attacks', 320, 285, uiColors.light, 1);
-  drawText('🚀 Nintendo 64 / PlayStation style combat', 320, 300, uiColors.light, 1);
-
-  setFont('tiny');
-  drawText('ARROWS: Move | Z: Fire | X: Charge Shot', 320, 320, uiColors.secondary, 1);
-
-  // Draw buttons
-  drawAllButtons();
-
-  // Pulsing prompt
-  const alpha = Math.floor((Math.sin(startScreenTime * 6) * 0.5 + 0.5) * 255);
-  setFont('normal');
-  drawText('🚀 PREPARE FOR COMBAT 🚀', 320, 430, rgba8(255, 150, 0, alpha), 1);
-
-  // Info
-  setFont('tiny');
-  drawText('3D Space Combat Simulator', 320, 345, rgba8(150, 150, 200, 150), 1);
 }
 
 function createPlayerShip() {

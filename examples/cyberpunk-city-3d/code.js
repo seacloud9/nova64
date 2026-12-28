@@ -3,19 +3,7 @@
 // (setSurface: noise-generated albedo/normal/roughness maps), hovercars have
 // clear-coated paint, and coloured point lights spill onto the streets.
 
-const {
-  cls,
-  drawGlowTextCentered,
-  drawGradient,
-  drawNoise,
-  drawPanel,
-  drawRadialGradient,
-  drawScanlines,
-  drawWave,
-  print,
-  rect,
-  rgba8,
-} = nova64.draw;
+const { cls, print, rect, rgba8 } = nova64.draw;
 const {
   createAdvancedCube,
   createCube,
@@ -46,21 +34,9 @@ const {
 } = nova64.light;
 const { enableBloom, enableChromaticAberration, enableFXAA, enableVignette, setToneMapping } =
   nova64.fx;
-const { btn, btnp, key } = nova64.input;
+const { btn, btnp, isKeyPressed, key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
-const {
-  Screen,
-  centerX,
-  createButton,
-  createPanel,
-  drawAllButtons,
-  drawText,
-  grid,
-  setFont,
-  setTextAlign,
-  uiColors,
-  updateAllButtons,
-} = nova64.ui;
+const { Screen, createButton, grid, updateAllButtons, drawTitleScreen, clearButtons } = nova64.ui;
 const { createShake, noise, pulse, triggerShake, updateShake } = nova64.util;
 
 let gameTime = 0;
@@ -78,7 +54,6 @@ let speed = 0;
 // Screen management
 let gameState = 'start'; // 'start', 'exploring'
 let startScreenTime = 0;
-let uiButtons = [];
 
 let dataPackets = [];
 let playerScore = 0;
@@ -487,45 +462,17 @@ export async function init() {
   console.log('WASD: Move | SHIFT: Fly Mode | SPACE: Boost | X: Switch Vehicle');
 }
 
+function startCart() {
+  clearButtons();
+  gameState = 'exploring';
+  startNextMission();
+}
+
 function initStartScreen() {
-  uiButtons = [];
-
-  uiButtons.push(
-    createButton(
-      centerX(240),
-      150,
-      240,
-      60,
-      '▶ ENTER THE CITY ▶',
-      () => {
-        gameState = 'exploring';
-        startNextMission();
-      },
-      {
-        normalColor: rgba8(255, 0, 100, 255),
-        hoverColor: rgba8(255, 60, 150, 255),
-        pressedColor: rgba8(200, 0, 80, 255),
-      }
-    )
-  );
-
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      355,
-      200,
-      45,
-      '🎮 CONTROLS',
-      () => {
-        console.log('Cyberpunk City - WASD: Move, SHIFT: Fly, SPACE: Boost');
-      },
-      {
-        normalColor: rgba8(0, 255, 255, 255),
-        hoverColor: rgba8(60, 255, 255, 255),
-        pressedColor: rgba8(0, 200, 200, 255),
-      }
-    )
-  );
+  startScreenTime = 0;
+  clearButtons();
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startCart);
 }
 
 export function update(dt) {
@@ -534,6 +481,7 @@ export function update(dt) {
   if (gameState === 'start') {
     startScreenTime += dt;
     updateAllButtons();
+    if (isKeyPressed('Space')) startCart();
 
     // Animate scene in background
     updateVehicles(dt);
@@ -577,73 +525,23 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  // Neon gradient background — dual-band
-  drawGradient(0, 0, 640, 200, rgba8(50, 10, 50, 235), rgba8(10, 5, 20, 245), 'v');
-  drawGradient(0, 200, 640, 160, rgba8(10, 5, 20, 245), rgba8(20, 5, 40, 240), 'v');
-
-  // Animated noise "digital rain" static
-  drawNoise(0, 0, 640, 360, 22, Math.floor(startScreenTime * 30));
-
-  // Radial spotlight behind title
-  drawRadialGradient(320, 88, 200, rgba8(180, 0, 120, 35), rgba8(0, 0, 0, 0));
-
-  // Neon title with glow effect
-  const neonPulse = Math.sin(startScreenTime * 4) * 0.3 + 0.7;
-  const pinkNeon = rgba8(255, Math.floor(neonPulse * 100), Math.floor(neonPulse * 200), 255);
-  const cyanNeon = rgba8(0, Math.floor(neonPulse * 255), 255, 255);
-
-  const flicker = Math.random() > 0.95 ? -2 : 0;
-  drawGlowTextCentered('CYBERPUNK', 320, 50 + flicker, pinkNeon, rgba8(150, 0, 100, 150), 2);
-  drawGlowTextCentered('CITY 3D', 320, 105 + flicker, cyanNeon, rgba8(0, 80, 140, 150), 2);
-
-  // Glitch subtitle
-  const glitch = Math.random() > 0.97 ? Math.floor(Math.random() * 4) - 2 : 0;
-  setFont('large');
-  setTextAlign('center');
-  drawText('▶ Physically Based Neon Metropolis ◀', 320 + glitch, 162, rgba8(255, 255, 0, 255), 1);
-
-  // Info panel
-  const panel = createPanel(centerX(480), 208, 480, 118, {
-    bgColor: rgba8(30, 10, 30, 210),
-    borderColor: rgba8(255, 0, 100, 255),
-    borderWidth: 3,
-    shadow: true,
-    gradient: true,
-    gradientColor: rgba8(50, 20, 50, 210),
+  drawTitleScreen({
+    title: ['CYBERPUNK', 'CITY'],
+    time: startScreenTime,
+    kicker: 'NIGHT SHIFT COURIER',
+    tag: 'Fly the neon canyons, run packets, dodge the drones',
+    hints: [
+      ['ARROWS', 'FLY'],
+      ['X', 'RISE'],
+      ['SPACE', 'BOOST'],
+      ['Z', 'SINK'],
+      ['SHIFT', 'FLIGHT MODE'],
+    ],
+    top: [255, 150, 220],
+    bottom: [190, 20, 150],
+    accent: [70, 240, 255],
+    shade: [10, 2, 24],
   });
-  drawPanel(panel);
-
-  setFont('normal');
-  setTextAlign('center');
-  drawText('EXPLORE THE NEON METROPOLIS', 320, 225, rgba8(255, 0, 255, 255), 1);
-
-  setFont('small');
-  drawText('▶ 50+ Procedural Buildings with Neon Lights', 320, 247, uiColors.light, 1);
-  drawText('▶ Flying Vehicles & Dynamic Particle System', 320, 262, uiColors.light, 1);
-  drawText('▶ Full Player Control + Flying Mode', 320, 277, uiColors.light, 1);
-  drawText('▶ PBR surfaces, wet asphalt, neon point lights, bloom', 320, 292, uiColors.light, 1);
-
-  setFont('tiny');
-  drawText('WASD: Move | SHIFT: Fly | SPACE: Boost', 320, 310, uiColors.secondary, 1);
-
-  // Draw buttons
-  drawAllButtons();
-
-  // Animated neon wave at horizon
-  drawWave(0, 348, 640, 7, 0.032, startScreenTime * 2.5, rgba8(255, 0, 255, 110), 2);
-  drawWave(0, 353, 640, 5, 0.045, startScreenTime * 2.5 + 1.2, rgba8(0, 255, 255, 85), 2);
-
-  // Pulsing neon prompt
-  const alpha = Math.floor((Math.sin(startScreenTime * 6) * 0.5 + 0.5) * 255);
-  setFont('normal');
-  drawText('▶ WELCOME TO THE FUTURE ◀', 320, 430, rgba8(255, 0, 255, alpha), 1);
-
-  // Build info
-  setFont('tiny');
-  drawText('GPU-Accelerated 3D City Simulation', 320, 338, rgba8(150, 100, 200, 150), 1);
-
-  // CRT scanlines
-  drawScanlines(52, 2);
 }
 
 async function buildCyberpunkCity() {
@@ -1016,8 +914,8 @@ function handleInput(dt) {
   }
 
   // 🎮 Vertical movement (much more responsive)
-  if (btn(4)) {
-    // Z - Down
+  if (btn(4) && !key('Space')) {
+    // Z - Down (the on-screen A button sends Z and Space together: that is boost)
     player.vy -= moveSpeed * dt * 0.8; // Faster vertical
   }
   if (btn(5)) {
@@ -1026,8 +924,8 @@ function handleInput(dt) {
   }
 
   // 💨 BOOST - More powerful!
-  if (btnp(6)) {
-    // Space
+  if (btnp(6) || keyp('Space')) {
+    // C or Space
     player.boost = 4; // Stronger boost
     const boostDir = { x: player.vx, z: player.vz };
     const mag = Math.sqrt(boostDir.x * boostDir.x + boostDir.z * boostDir.z);
@@ -1039,8 +937,8 @@ function handleInput(dt) {
   }
 
   // ✈️ Flight mode toggle
-  if (btnp(7)) {
-    // Shift
+  if (btnp(7) || keyp('ShiftLeft')) {
+    // V or Shift
     flying = !flying;
   }
 

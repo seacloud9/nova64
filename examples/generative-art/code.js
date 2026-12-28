@@ -2,22 +2,14 @@
 // 14 interactive Processing-style sketches. Press LEFT/RIGHT to switch.
 // All rendering happens in draw() (framebuffer is cleared between update & draw).
 
-const {
-  circle,
-  cls,
-  drawGlowTextCentered,
-  drawPanel,
-  drawRadialGradient,
-  drawRect,
-  line,
-  print,
-  printCentered,
-  pset,
-  rgba8,
-} = nova64.draw;
-const { createSolidSkybox } = nova64.light;
+const { circle, cls, drawPanel, drawRadialGradient, drawRect, line, print, pset, rgba8 } =
+  nova64.draw;
+const { createSphere, setMeshEmissive, setPosition, destroyMesh } = nova64.scene;
+const { setCameraPosition, setCameraTarget } = nova64.camera;
+const { enableBloom } = nova64.fx;
+const { createSolidSkybox, createSkyPreset } = nova64.light;
 const { btnp, keyp } = nova64.input;
-const { Screen } = nova64.ui;
+const { Screen, drawTitleScreen, createButton, clearButtons, updateAllButtons } = nova64.ui;
 const {
   arc,
   bezier,
@@ -56,24 +48,66 @@ let time = 0;
 let particles = [];
 let field = null;
 let switchCooldown = 0;
+const ORB_COLORS = [0xff5fa2, 0xffb347, 0x6fe3ff, 0x9d7bff, 0x7dffb0];
 let started = false;
+let startTime = 0;
+let orbs = [];
 
 // ─── Shared state ──────────────────────────────────────────────────────────
 const W = 640;
 const H = 360;
 
 export function init() {
-  createSolidSkybox(0x000000);
   noiseSeed(42);
+  started = false;
+  startTime = 0;
+
+  // The title floats over a ribbon of glowing orbs; the sketches are pure 2D.
+  createSkyPreset?.('deepspace');
+  enableBloom?.(0.7, 0.5, 0.6);
+  setCameraPosition(0, 0, 14);
+  setCameraTarget(0, 0, 0);
+  orbs = Array.from({ length: 140 }, (_, i) => {
+    const mesh = createSphere(0.22, ORB_COLORS[i % ORB_COLORS.length], [0, 0, 0], 12);
+    setMeshEmissive?.(mesh, ORB_COLORS[i % ORB_COLORS.length], 0.9);
+    return mesh;
+  });
+
+  // Tap or click anywhere to start.
+  clearButtons();
+  createButton(0, 0, 640, 360, '', start);
+}
+
+function start() {
+  started = true;
+  clearButtons();
+  orbs.forEach(destroyMesh);
+  orbs = [];
+  createSolidSkybox(0x000000);
   _initSketch(currentSketch);
+}
+
+function updateOrbs() {
+  orbs.forEach((orb, i) => {
+    const u = (i / orbs.length) * Math.PI * 2;
+    const t = startTime * 0.35;
+    // A slowly turning Lissajous knot, set to the right of the title.
+    setPosition(
+      orb,
+      4 + Math.sin(u * 3 + t) * 5.5,
+      Math.sin(u * 2 + t * 1.4) * 4.6,
+      Math.cos(u * 5 + t) * 3
+    );
+  });
 }
 
 // ─── UPDATE: state/logic only, NO drawing ─────────────────────────────────
 export function update(dt) {
   if (!started) {
-    if (btnp(4) || btnp(5) || keyp('Space') || keyp('Enter')) {
-      started = true;
-    }
+    startTime += dt;
+    updateAllButtons();
+    if (!started && (btnp(4) || btnp(5) || keyp('Space') || keyp('Enter'))) start();
+    updateOrbs();
     return;
   }
 
@@ -183,46 +217,16 @@ export function draw() {
 
 // ─── Start Screen ─────────────────────────────────────────────────────────
 function _drawStartScreen() {
-  cls(rgba8(10, 8, 20));
-
-  // Animated background circles
-  const t = performance.now() / 1000;
-  for (let i = 0; i < 12; i++) {
-    const angle = (i / 12) * Math.PI * 2 + t * 0.3;
-    const r = 80 + Math.sin(t * 0.5 + i) * 30;
-    const x = W / 2 + Math.cos(angle) * r;
-    const y = H / 2 + Math.sin(angle) * r;
-    const hue = (i * 30 + t * 40) % 360;
-    ellipse(x, y, 8 + Math.sin(t + i) * 4, 8 + Math.cos(t + i) * 4, hsb(hue, 0.8, 0.6, 80), true);
-  }
-
-  drawGlowTextCentered(
-    'GENERATIVE ART STUDIO',
-    W / 2,
-    80,
-    rgba8(255, 200, 255),
-    rgba8(180, 80, 220)
-  );
-  drawGlowTextCentered('N O V A 6 4', W / 2, 120, rgba8(100, 200, 255), rgba8(40, 100, 180));
-
-  printCentered('14 interactive Processing-style sketches', W / 2, 170, rgba8(180, 180, 200));
-  printCentered(
-    'Flow Fields / Perlin / Galaxies / Particles / Waves',
-    W / 2,
-    195,
-    rgba8(140, 160, 200)
-  );
-  printCentered(
-    'Fractals / Voronoi / Mandelbrot / Cloth / Attractors',
-    W / 2,
-    215,
-    rgba8(140, 160, 200)
-  );
-
-  const pulse = Math.sin(t * 3) * 0.3 + 0.7;
-  const a = Math.floor(pulse * 255);
-  printCentered('PRESS SPACE TO BEGIN', W / 2, 280, rgba8(255, 255, 255, a));
-  printCentered('LEFT / RIGHT to switch sketches', W / 2, 305, rgba8(120, 120, 150));
+  drawTitleScreen({
+    title: ['GENERATIVE', 'ART'],
+    time: startTime,
+    kicker: 'FOURTEEN LIVING SKETCHES',
+    tag: 'Flow fields, galaxies, fractals, cloth and strange attractors',
+    hints: [['LEFT/RIGHT', 'CHANGE SKETCH']],
+    top: [255, 210, 240],
+    bottom: [130, 70, 230],
+    accent: [255, 150, 210],
+  });
 }
 
 // ─── HUD ──────────────────────────────────────────────────────────────────

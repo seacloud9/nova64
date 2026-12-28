@@ -30,7 +30,7 @@ const {
   setLightDirection,
 } = nova64.light;
 const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
-const { key, keyp } = nova64.input;
+const { key, keyp, isKeyPressed } = nova64.input;
 const { sfx } = nova64.audio;
 const {
   centerX,
@@ -40,12 +40,13 @@ const {
   drawAllButtons,
   drawGradientRect,
   drawText,
-  drawTextOutline,
   drawTextShadow,
   setFont,
   setTextAlign,
   uiColors,
   updateAllButtons,
+  drawTitleScreen,
+  clearButtons,
 } = nova64.ui;
 const {
   arc,
@@ -60,7 +61,6 @@ const {
 
 let gameState = 'start'; // 'start', 'playing', 'paused', 'gameover'
 let startScreenTime = 0;
-let uiButtons = [];
 let score = 0;
 let crystalsCollected = 0;
 let creaturesKept = 0;
@@ -144,52 +144,19 @@ export async function init() {
   console.log('✨ Mystical Realm 3D loaded! Explore the fantasy world!');
 }
 
+function startCart() {
+  clearButtons();
+  gameState = 'playing';
+  playTime = 0;
+  score = 0;
+  crystalsCollected = 0;
+}
+
 function initStartScreen() {
-  uiButtons = [];
-
-  // START button
-  uiButtons.push(
-    createButton(
-      centerX(220),
-      150,
-      220,
-      55,
-      '▶ BEGIN QUEST',
-      () => {
-        console.log('🎯 BEGIN QUEST CLICKED! Changing gameState to playing...');
-        gameState = 'playing';
-        playTime = 0;
-        score = 0;
-        crystalsCollected = 0;
-        console.log('✅ gameState is now:', gameState);
-        console.log('🏰 Quest begun!');
-      },
-      {
-        normalColor: rgba8(100, 50, 200, 255),
-        hoverColor: rgba8(130, 70, 230, 255),
-        pressedColor: rgba8(70, 30, 160, 255),
-      }
-    )
-  );
-
-  // CONTROLS button
-  uiButtons.push(
-    createButton(
-      centerX(220),
-      290,
-      220,
-      45,
-      '? CONTROLS',
-      () => {
-        console.log('🎮 WASD/Arrows = Move, SPACE = Jump, Collect crystals!');
-      },
-      {
-        normalColor: uiColors.primary,
-        hoverColor: rgba8(50, 150, 255, 255),
-        pressedColor: rgba8(20, 100, 200, 255),
-      }
-    )
-  );
+  startScreenTime = 0;
+  clearButtons();
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startCart);
 }
 
 async function generateTerrain() {
@@ -442,6 +409,7 @@ export function update(dt) {
   if (gameState === 'start') {
     startScreenTime += dt;
     updateAllButtons();
+    if (isKeyPressed('Space')) startCart();
     // Still update world animations in background
     time += dt;
     dayNightCycle += dt * 0.1;
@@ -645,48 +613,44 @@ function checkWinCondition() {
 }
 
 function initWinScreen() {
-  uiButtons = [];
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      340,
-      200,
-      50,
-      '↻ PLAY AGAIN',
-      () => {
-        resetGame();
-        gameState = 'playing';
-      },
-      {
-        normalColor: uiColors.success,
-        hoverColor: rgba8(60, 220, 120, 255),
-        pressedColor: rgba8(30, 160, 80, 255),
-      }
-    )
+  clearButtons();
+  createButton(
+    110,
+    316,
+    200,
+    36,
+    '↻ PLAY AGAIN',
+    () => {
+      resetGame();
+      gameState = 'playing';
+    },
+    {
+      normalColor: uiColors.success,
+      hoverColor: rgba8(60, 220, 120, 255),
+      pressedColor: rgba8(30, 160, 80, 255),
+    }
   );
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      405,
-      200,
-      45,
-      '← MAIN MENU',
-      () => {
-        resetGame();
-        gameState = 'start';
-        initStartScreen();
-      },
-      {
-        normalColor: uiColors.primary,
-        hoverColor: rgba8(50, 150, 255, 255),
-        pressedColor: rgba8(20, 100, 200, 255),
-      }
-    )
+  createButton(
+    330,
+    316,
+    200,
+    36,
+    '← MAIN MENU',
+    () => {
+      resetGame();
+      gameState = 'start';
+      initStartScreen();
+    },
+    {
+      normalColor: uiColors.primary,
+      hoverColor: rgba8(50, 150, 255, 255),
+      pressedColor: rgba8(20, 100, 200, 255),
+    }
   );
 }
 
 function drawWinScreen() {
-  drawGradientRect(0, 0, 640, 480, rgba8(10, 30, 10, 220), rgba8(20, 80, 20, 240), true);
+  drawGradientRect(0, 0, 640, 360, rgba8(10, 30, 10, 220), rgba8(20, 80, 20, 240), true);
   const glow = (Math.sin(time * 3) + 1) * 0.5;
   setFont('huge');
   setTextAlign('center');
@@ -1145,78 +1109,21 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  // Mystical gradient background
-  drawGradientRect(0, 0, 640, 360, rgba8(20, 10, 40, 220), rgba8(50, 20, 80, 240), true);
-
-  // Animated title with magical glow
-  const glow = Math.sin(startScreenTime * 2) * 0.3 + 0.7;
-  const glowColor = rgba8(
-    Math.floor(200 * glow),
-    Math.floor(100 * glow),
-    Math.floor(255 * glow),
-    255
-  );
-
-  setFont('huge');
-  setTextAlign('center');
-  const bounce = Math.sin(startScreenTime * 2) * 12;
-  drawTextShadow('MYSTICAL', 320, 50 + bounce, glowColor, rgba8(0, 0, 0, 255), 5, 1);
-  drawTextShadow('REALM', 320, 100 + bounce, rgba8(255, 215, 0, 255), rgba8(0, 0, 0, 255), 5, 1);
-
-  // Subtitle with pulse
-  setFont('large');
-  const pulse = Math.sin(startScreenTime * 3) * 0.2 + 0.8;
-  drawTextOutline(
-    '3D Fantasy Adventure',
-    320,
-    150,
-    rgba8(150, 100, 255, Math.floor(pulse * 255)),
-    rgba8(0, 0, 0, 255),
-    1
-  );
-
-  // Info panel
-  const panel = createPanel(centerX(420), 340, 420, 200, {
-    bgColor: rgba8(20, 10, 40, 200),
-    borderColor: rgba8(100, 50, 200, 255),
-    borderWidth: 3,
-    shadow: true,
-    gradient: true,
-    gradientColor: rgba8(40, 20, 60, 200),
+  drawTitleScreen({
+    title: ['MYSTICAL', 'REALM'],
+    time: startScreenTime,
+    kicker: 'A FANTASY QUEST',
+    tag: 'Gather every crystal. Stun wild creatures, then catch them.',
+    hints: [
+      ['WASD', 'WALK'],
+      ['SPACE', 'JUMP'],
+      ['E', 'MAGIC BOLT'],
+    ],
+    top: [255, 232, 160],
+    bottom: [150, 70, 210],
+    accent: [255, 214, 110],
+    shade: [18, 8, 38],
   });
-  drawPanel(panel);
-
-  // Quest description
-  setFont('normal');
-  setTextAlign('center');
-  drawText('QUEST BRIEFING', 320, 185, rgba8(255, 215, 0, 255), 1);
-
-  setFont('small');
-  drawText('A mystical realm awaits exploration', 320, 210, uiColors.light, 1);
-  drawText('Collect magical crystals scattered across the land', 320, 225, uiColors.light, 1);
-  drawText('Navigate through day, night, and mystical storms', 320, 240, uiColors.light, 1);
-
-  setFont('tiny');
-  drawText('WASD = Move  |  Space = Jump  |  E = Magic Bolt', 320, 270, uiColors.secondary, 1);
-  drawText(
-    'Stun creatures • Catch them • Collect all crystals to WIN!',
-    320,
-    284,
-    rgba8(255, 100, 255, 180),
-    1
-  );
-
-  // Draw buttons
-  drawAllButtons();
-
-  // Pulsing start prompt
-  const alpha = Math.floor((Math.sin(startScreenTime * 5) * 0.5 + 0.5) * 255);
-  setFont('normal');
-  drawText('▶ PRESS BEGIN QUEST TO START ◀', 320, 305, rgba8(200, 100, 255, alpha), 1);
-
-  // Mystical particles hint
-  setFont('tiny');
-  drawText('Nintendo 64 / PlayStation Style Graphics', 320, 340, rgba8(150, 150, 200, 150), 1);
 }
 
 function drawGameOverScreen() {
@@ -1257,47 +1164,43 @@ function drawGameOverScreen() {
 }
 
 function initGameOverScreen() {
-  uiButtons = [];
+  clearButtons();
 
   // Try again button
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      310,
-      200,
-      50,
-      '↻ TRY AGAIN',
-      () => {
-        resetGame();
-        gameState = 'playing';
-      },
-      {
-        normalColor: uiColors.success,
-        hoverColor: rgba8(60, 220, 120, 255),
-        pressedColor: rgba8(30, 160, 80, 255),
-      }
-    )
+  createButton(
+    110,
+    304,
+    200,
+    36,
+    '↻ TRY AGAIN',
+    () => {
+      resetGame();
+      gameState = 'playing';
+    },
+    {
+      normalColor: uiColors.success,
+      hoverColor: rgba8(60, 220, 120, 255),
+      pressedColor: rgba8(30, 160, 80, 255),
+    }
   );
 
   // Main menu button
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      375,
-      200,
-      45,
-      '← MAIN MENU',
-      () => {
-        resetGame();
-        gameState = 'start';
-        initStartScreen();
-      },
-      {
-        normalColor: uiColors.primary,
-        hoverColor: rgba8(50, 150, 255, 255),
-        pressedColor: rgba8(20, 100, 200, 255),
-      }
-    )
+  createButton(
+    330,
+    304,
+    200,
+    36,
+    '← MAIN MENU',
+    () => {
+      resetGame();
+      gameState = 'start';
+      initStartScreen();
+    },
+    {
+      normalColor: uiColors.primary,
+      hoverColor: rgba8(50, 150, 255, 255),
+      pressedColor: rgba8(20, 100, 200, 255),
+    }
   );
 }
 

@@ -1,7 +1,7 @@
 // examples/3d-advanced/code.js
 // Epic space battle scene with capital ships, fighters, and spectacular effects
 
-const { cls, drawPanel, line, print, rect, rgba8 } = nova64.draw;
+const { cls, line, print, rect, rgba8 } = nova64.draw;
 const {
   clearScene,
   createCube,
@@ -24,22 +24,8 @@ const {
   setLightDirection,
 } = nova64.light;
 const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
-const { key } = nova64.input;
-const {
-  Screen,
-  centerX,
-  createButton,
-  createPanel,
-  drawAllButtons,
-  drawGradientRect,
-  drawText,
-  drawTextOutline,
-  drawTextShadow,
-  setFont,
-  setTextAlign,
-  uiColors,
-  updateAllButtons,
-} = nova64.ui;
+const { key, isKeyPressed } = nova64.input;
+const { Screen, createButton, updateAllButtons, drawTitleScreen, clearButtons } = nova64.ui;
 let capitalShips = [];
 let fighters = [];
 let projectiles = [];
@@ -53,7 +39,6 @@ let cameraTarget = { x: 0, y: 0, z: 0 };
 // Screen management
 let gameState = 'start'; // 'start', 'battle'
 let startScreenTime = 0;
-let uiButtons = [];
 
 export async function init() {
   clearScene();
@@ -101,46 +86,16 @@ export async function init() {
   console.log('Epic Space Battle initialized');
 }
 
+function startCart() {
+  clearButtons();
+  gameState = 'battle';
+}
+
 function initStartScreen() {
-  uiButtons = [];
-
-  uiButtons.push(
-    createButton(
-      centerX(240),
-      150,
-      240,
-      60,
-      '▶ START BATTLE',
-      () => {
-        console.log('🎯 START BATTLE CLICKED! Changing gameState to battle...');
-        gameState = 'battle';
-        console.log('✅ gameState is now:', gameState);
-      },
-      {
-        normalColor: rgba8(200, 50, 50, 255),
-        hoverColor: rgba8(230, 80, 80, 255),
-        pressedColor: rgba8(170, 30, 30, 255),
-      }
-    )
-  );
-
-  uiButtons.push(
-    createButton(
-      centerX(200),
-      355,
-      200,
-      45,
-      '⚡ INFO',
-      () => {
-        console.log('3D Advanced - Epic space battle with advanced effects');
-      },
-      {
-        normalColor: rgba8(100, 150, 255, 255),
-        hoverColor: rgba8(130, 180, 255, 255),
-        pressedColor: rgba8(70, 120, 220, 255),
-      }
-    )
-  );
+  startScreenTime = 0;
+  clearButtons();
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startCart);
 }
 
 function createStarfield() {
@@ -342,6 +297,7 @@ export function update(dt) {
   if (gameState === 'start') {
     startScreenTime += dt;
     updateAllButtons();
+    if (isKeyPressed('Space')) startCart();
 
     // Animate scene in background (with safety check)
     if (stars && stars.length > 0) {
@@ -687,69 +643,14 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  // Deep space gradient background
-  drawGradientRect(0, 0, 640, 360, rgba8(10, 5, 20, 235), rgba8(5, 2, 10, 250), true);
-
-  // Animated title
-  setFont('huge');
-  setTextAlign('center');
-  const pulse = Math.sin(startScreenTime * 3) * 0.4 + 0.6;
-  const combatColor = rgba8(
-    Math.floor(pulse * 255),
-    Math.floor(pulse * 100),
-    Math.floor(pulse * 50),
-    255
-  );
-
-  const shake = Math.random() > 0.9 ? Math.floor(Math.random() * 6) - 3 : 0;
-  drawTextShadow('3D ADVANCED', 320 + shake, 50, combatColor, rgba8(0, 0, 0, 255), 7, 1);
-  drawTextShadow('SPACE BATTLE', 320, 105, rgba8(100, 150, 255, 255), rgba8(0, 0, 0, 255), 7, 1);
-
-  // Subtitle
-  setFont('large');
-  const glow = Math.sin(startScreenTime * 4) * 0.2 + 0.8;
-  drawTextOutline(
-    '⚡ Epic Capital Ship Combat ⚡',
-    320,
-    165,
-    rgba8(255, 200, 100, Math.floor(glow * 255)),
-    rgba8(0, 0, 0, 255),
-    1
-  );
-
-  // Info panel
-  const panel = createPanel(centerX(480), 210, 480, 190, {
-    bgColor: rgba8(15, 10, 25, 215),
-    borderColor: rgba8(200, 50, 50, 255),
-    borderWidth: 3,
-    shadow: true,
-    gradient: true,
-    gradientColor: rgba8(25, 15, 35, 215),
+  drawTitleScreen({
+    title: ['SPACE', 'BATTLE'],
+    time: startScreenTime,
+    kicker: 'NOVA64 3D ADVANCED',
+    tag: 'Capital ships trade fire inside a violet nebula',
+    top: [255, 214, 150],
+    bottom: [214, 52, 44],
+    accent: [255, 142, 92],
+    slant: 0.18,
   });
-  drawPanel(panel);
-
-  setFont('normal');
-  setTextAlign('center');
-  drawText('GALACTIC WAR SIMULATION', 320, 230, rgba8(255, 100, 100, 255), 1);
-
-  setFont('small');
-  drawText('⚡ Capital Ships + Fighter Squadrons', 320, 255, uiColors.light, 1);
-  drawText('⚡ Real-time Combat with Projectiles & Explosions', 320, 270, uiColors.light, 1);
-  drawText('⚡ 200+ Stars + Nebula Backgrounds', 320, 285, uiColors.light, 1);
-  drawText('⚡ Advanced 3D Effects & Cinematic Camera', 320, 300, uiColors.light, 1);
-
-  setFont('tiny');
-  drawText('Demonstrates advanced Three.js features', 320, 320, uiColors.secondary, 1);
-
-  // Draw buttons
-  drawAllButtons();
-
-  // Pulsing prompt
-  const alpha = Math.floor((Math.sin(startScreenTime * 6) * 0.5 + 0.5) * 255);
-  setFont('normal');
-  drawText('⚡ PREPARE FOR BATTLE ⚡', 320, 430, rgba8(255, 100, 50, alpha), 1);
-
-  // Info
-  setFont('tiny');
-  drawText('Full GPU-Accelerated 3D Combat', 320, 345, rgba8(150, 100, 150, 150), 1);
 }

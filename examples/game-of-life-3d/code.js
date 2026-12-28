@@ -2,7 +2,8 @@
 // A mesmerizing cellular automata with multiple rulesets and patterns
 // Uses the Nova64 3D engine for a stunning visual twist on classic CA
 
-const { print, printCentered, rect, rgba8 } = nova64.draw;
+const { print, rect, rgba8 } = nova64.draw;
+const { drawTitleScreen, createButton, clearButtons, updateAllButtons } = nova64.ui;
 const { createCube, destroyMesh, engine, setPosition, setScale, setSurface } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
 const { createSkyPreset, enableSkyboxAutoAnimate, setAmbientLight, setFog, setLightDirection } =
@@ -245,15 +246,23 @@ export function init() {
   loadPattern(0);
   gameState = 'start';
   time = 0;
+
+  // Tap or click anywhere to start.
+  clearButtons();
+  createButton(0, 0, 640, 360, '', startGame);
+}
+
+function startGame() {
+  clearButtons();
+  gameState = 'running';
 }
 
 export function update(dt) {
   time += dt;
 
   if (gameState === 'start') {
-    if (keyp('Space') || keyp('Enter')) {
-      gameState = 'running';
-    }
+    updateAllButtons();
+    if (gameState === 'start' && (keyp('Space') || keyp('Enter'))) startGame();
     // Still animate camera on start
     cameraAngle += dt * 0.2;
     updateCamera();
@@ -345,19 +354,22 @@ function countAlive() {
 
 export function draw() {
   if (gameState === 'start') {
-    // Dark overlay
-    rect(0, 0, 640, 360, rgba8(0, 0, 20, 180), true);
-    printCentered('GAME OF LIFE 3D', 320, 80, rgba8(100, 200, 255));
-    printCentered("Conway's Cellular Automata in Three Dimensions", 320, 110, rgba8(150, 150, 200));
-    const pulse = Math.sin(time * 3) * 0.5 + 0.5;
-    printCentered('PRESS SPACE TO BEGIN', 320, 180, rgba8(255, 255, 100, 100 + pulse * 155));
-    printCentered(
-      'LEFT/RIGHT = Ruleset  |  UP = Pattern  |  R = Reset',
-      320,
-      240,
-      rgba8(120, 120, 160)
-    );
-    printCentered('DOWN = Speed  |  SPACE = Pause', 320, 260, rgba8(120, 120, 160));
+    drawTitleScreen({
+      title: ['GAME OF', 'LIFE 3D'],
+      time,
+      kicker: 'CELLULAR AUTOMATA',
+      tag: "Conway's rules, given height, colour and a camera",
+      hints: [
+        ['LEFT/RIGHT', 'RULES'],
+        ['UP', 'PATTERN'],
+        ['DOWN', 'SPEED'],
+        ['SPACE', 'PAUSE'],
+        ['R', 'RESET'],
+      ],
+      top: [170, 240, 255],
+      bottom: [40, 110, 220],
+      accent: [110, 220, 255],
+    });
     return;
   }
 

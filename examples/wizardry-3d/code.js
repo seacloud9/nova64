@@ -21,7 +21,6 @@ const {
   drawNoise,
   drawPanel,
   drawProgressBar,
-  drawPulsingText,
   drawRadialGradient,
   drawRoundedRect,
   drawSkyGradient,
@@ -41,7 +40,6 @@ const {
   rect,
   rectfill,
   rgba8,
-  scrollingTexsetCamera,
 } = nova64.draw;
 const {
   createAdvancedCube,
@@ -168,13 +166,15 @@ const {
   setTextBaseline,
   uiProgressBar,
   updateButton,
+  drawTitleScreen,
+  clearButtons,
+  updateAllButtons,
 } = nova64.ui;
 const { createGameStore, deleteData, loadData, novaStore, saveData, t } = nova64.data;
 const { scrollingText, setCamera } = nova64.draw;
 
 const {
   HALF_PI,
-  QUARTER_PI,
   TWO_PI,
   arc,
   bezier,
@@ -209,18 +209,14 @@ const {
   noiseDetail,
   noiseMap,
   noiseSeed,
-  popMatrix,
   pulse,
-  pushMatrix,
   quadCurve,
   rad2deg,
   randInt,
   randRange,
   remap,
   rotate,
-  scale2d,
   smoothstep,
-  translate,
   triggerHit,
   triggerShake,
   updateCooldowns,
@@ -645,6 +641,9 @@ const FLOOR_THEMES = [
 ];
 
 // State
+const TITLE_ITEMS = ['CONTINUE', 'NEW QUEST'];
+let titleChoice = 0;
+let titleTapped = false;
 let gameState; // 'title', 'explore', 'combat', 'inventory', 'gameover', 'victory'
 let floor, px, py, facing; // player grid pos + direction (0-3)
 let dungeon; // 2D array
@@ -901,6 +900,8 @@ function buildTitleScene() {
     const z = -3 - i * 3;
     const wL = createCube(TILE, wallColor, [-TILE, 0, z], { roughness: 0.9 });
     const wR = createCube(TILE, wallColor, [TILE, 0, z], { roughness: 0.9 });
+    surface(wL, 'brick', { color: wallColor, scale: 2 });
+    surface(wR, 'brick', { color: wallColor, scale: 2 });
     setCastShadow(wL, true);
     setCastShadow(wR, true);
     setReceiveShadow(wL, true);
@@ -910,20 +911,23 @@ function buildTitleScene() {
 
   // Floor and ceiling planes
   const fl = createPlane(TILE * 2.2, 30, floorColor, [0, -1.5, -14]);
+  setRotation(fl, -Math.PI / 2, 0, 0);
+  surface(fl, 'cobblestone', { color: floorColor, scale: 4 });
   setReceiveShadow(fl, true);
   titleMeshes.push(fl);
   const ceil = createPlane(TILE * 2.2, 30, ceilColor, [0, 1.5, -14]);
-  setRotation(ceil, Math.PI, 0, 0);
+  setRotation(ceil, Math.PI / 2, 0, 0);
+  surface(ceil, 'stone', { color: ceilColor, scale: 4 });
   titleMeshes.push(ceil);
 
   // Torches along the corridor (alternating left/right)
   const torchPositions = [
-    [-2.4, 1.0, -5],
-    [2.4, 1.0, -8],
-    [-2.4, 1.0, -11],
-    [2.4, 1.0, -14],
-    [-2.4, 1.0, -17],
-    [2.4, 1.0, -20],
+    [-1.35, 0.7, -5],
+    [1.35, 0.7, -8],
+    [-1.35, 0.7, -11],
+    [1.35, 0.7, -14],
+    [-1.35, 0.7, -17],
+    [1.35, 0.7, -20],
   ];
   for (const [tx, ty, tz] of torchPositions) {
     // Torch cone (emissive flame)
@@ -934,7 +938,7 @@ function buildTitleScene() {
     });
     titleMeshes.push(torch);
     // Warm point light
-    const light = createPointLight(0xff8833, 2.5, 10, tx, ty + 0.5, tz);
+    const light = createPointLight(0xff8833, 9, 12, tx * 0.6, ty + 0.2, tz);
     titleLights.push(light);
   }
 
@@ -956,11 +960,17 @@ function buildTitleScene() {
   titleLights.push(portalLight);
 
   // Particle system for floating embers
-  const ps = createParticleSystem({
-    max: 60,
-    size: 0.08,
-    color: 0xffaa44,
-    emissive: true,
+  const ps = createParticleSystem(60, {
+    startColor: 0xffc060,
+    endColor: 0x801800,
+    gravity: 0.25,
+    emitRate: 0,
+    minLife: 2,
+    maxLife: 4,
+    minSpeed: 0.05,
+    maxSpeed: 0.3,
+    minSize: 0.012,
+    maxSize: 0.03,
   });
   titleParticles.push(ps);
 }
@@ -1098,7 +1108,6 @@ function buildLevel() {
           // Stair glow particles
           const ps = createParticleSystem(20, {
             size: 0.08,
-            emissive: true,
             gravity: 0.2,
             emitRate: 3,
             minLife: 1,
@@ -1109,7 +1118,7 @@ function buildLevel() {
             endColor: 0x0044aa,
             spread: 0.8,
           });
-          setParticleEmitter(ps, { position: [wx, 0.5, wz] });
+          setParticleEmitter(ps, { x: wx, y: 0.5, z: wz });
           particleSystems.push(ps);
           const l = createPointLight(0x44aaff, 1.5, 8, wx, 1.5, wz);
           torchLights.push(l);
@@ -1155,7 +1164,6 @@ function buildLevel() {
           // Water particles
           const ps = createParticleSystem(15, {
             size: 0.05,
-            emissive: true,
             gravity: -0.3,
             emitRate: 4,
             minLife: 0.8,
@@ -1166,7 +1174,7 @@ function buildLevel() {
             endColor: 0x1144aa,
             spread: 0.4,
           });
-          setParticleEmitter(ps, { position: [wx, 0.6, wz] });
+          setParticleEmitter(ps, { x: wx, y: 0.6, z: wz });
           particleSystems.push(ps);
           const l = createPointLight(0x3388ff, 1, 6, wx, 1, wz);
           torchLights.push(l);
@@ -1223,7 +1231,6 @@ function buildLevel() {
           // Fire particles
           const ps = createParticleSystem(12, {
             size: 0.06,
-            emissive: true,
             gravity: -0.5,
             emitRate: 6,
             minLife: 0.3,
@@ -1234,7 +1241,7 @@ function buildLevel() {
             endColor: 0xff2200,
             spread: 0.2,
           });
-          setParticleEmitter(ps, { position: [wx, 2.6, wz] });
+          setParticleEmitter(ps, { x: wx, y: 2.6, z: wz });
           particleSystems.push(ps);
           // Track light for flickering
           torchLights.push({ lightId: l, baseIntensity: 1.2, wx, wz });
@@ -2091,7 +2098,7 @@ function tryMove(dx, dz) {
     dungeon[nz][nx] = T.FLOOR;
     // Burst particles on chest open for satisfying feedback
     if (particleSystems.length > 0) {
-      burstParticles(particleSystems[0], 8, { position: [nx * TILE, 1, nz * TILE] });
+      burstParticles(particleSystems[0], 8, { x: nx * TILE, y: 1, z: nz * TILE });
     }
     // Chance for equipment drop based on floor tier
     if (Math.random() < 0.4) {
@@ -2405,6 +2412,10 @@ function updateCamera3D() {
 
 export function init() {
   gameState = 'title';
+  titleChoice = 0; // continue first, so a saved quest is never wiped by accident
+  titleTapped = false;
+  clearButtons();
+  createButton(0, 0, 640, 360, '', () => (titleTapped = true));
   stateMachine = createStateMachine('title');
   animTimer = 0;
   enemyDelay = 0;
@@ -2607,7 +2618,9 @@ export function update(dt) {
   // Ambient single-particle emission — occasional dust motes near player
   if (gameState === 'explore' && particleSystems.length > 0 && Math.random() < 0.03) {
     emitParticle(particleSystems[0], {
-      position: [px * TILE + randRange(-2, 2), randRange(0.5, 2.5), py * TILE + randRange(-2, 2)],
+      x: px * TILE + randRange(-2, 2),
+      y: randRange(0.5, 2.5),
+      z: py * TILE + randRange(-2, 2),
     });
   }
 
@@ -2660,10 +2673,11 @@ function updateTitle(dt) {
 
   // Cinematic camera: gentle forward drift + sinusoidal sway through corridor
   const camZ = -2 + Math.sin(t * 0.15) * -8;
-  const camX = Math.sin(t * 0.4) * 1.2;
-  const camY = 0.8 + Math.sin(t * 0.6) * 0.25;
+  const camX = Math.sin(t * 0.4) * 0.5;
+  const camY = 0.1 + Math.sin(t * 0.6) * 0.2;
   setCameraPosition(camX, camY, camZ);
-  setCameraTarget(Math.sin(t * 0.2) * 0.5, 0.6, camZ - 8);
+  // Look a little left of the portal so it sits clear of the lettering.
+  setCameraTarget(camX - 2.6, 0.1, camZ - 8);
 
   // Animate portal (spin the torus — second-to-last title mesh)
   if (titleMeshes.length >= 2) {
@@ -2682,17 +2696,27 @@ function updateTitle(dt) {
 
   // Emit floating ember particles from torch positions
   if (titleParticles.length > 0 && Math.random() < 0.15) {
-    const side = Math.random() > 0.5 ? 2.2 : -2.2;
+    const side = Math.random() > 0.5 ? 1.1 : -1.1;
     const z = -4 - Math.random() * 16;
     emitParticle(titleParticles[0], {
-      position: [side + (Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 1.5, z],
+      x: side + (Math.random() - 0.5) * 0.4,
+      y: 0.2 + Math.random() * 0.8,
+      z,
     });
   }
 
-  if (keyp('KeyC') && hasSave()) {
+  updateAllButtons();
+  if (hasSave() && (keyp('ArrowUp') || keyp('ArrowDown') || keyp('KeyW') || keyp('KeyS'))) {
+    titleChoice = 1 - titleChoice;
+  }
+  const confirm = keyp('Space') || keyp('Enter') || titleTapped;
+  titleTapped = false;
+  if (hasSave() && (keyp('KeyC') || (confirm && titleChoice === 0))) {
+    clearButtons();
     clearTitleScene();
     loadGameSave();
-  } else if (keyp('Space') || keyp('Enter')) {
+  } else if (confirm) {
+    clearButtons();
     clearTitleScene();
     deleteSave();
     enterFloor(1);
@@ -3399,9 +3423,9 @@ export function draw() {
     });
   }
 
-  // Subtle noise grain on states with 2D backgrounds;
-  // in explore/combat the 3D scene must show through the overlay.
-  if (gameState !== 'explore' && gameState !== 'combat') {
+  // Subtle noise grain on states with 2D backgrounds; wherever the 3D scene
+  // shows, the grain would paint over it.
+  if (gameState !== 'explore' && gameState !== 'combat' && gameState !== 'title') {
     drawNoise(0, 0, W, H, 12, Math.floor(animTimer * 10));
   }
 
@@ -3409,7 +3433,7 @@ export function draw() {
   if (gameState === 'explore' || gameState === 'combat') {
     for (let i = 0; i < 4; i++) {
       const nx = noise(animTimer * 0.3 + i * 3.7, i * 2.1) * W;
-      const ny = H - 70 + noise(i * 5.3, animTimer * 0.2) * 40;
+      const ny = H - 120 + noise(i * 5.3, animTimer * 0.2) * 40; // clear of the party bar
       const alpha = Math.floor(noise(animTimer * 0.5 + i, 0) * 25);
       if (alpha > 5) {
         ellipse(Math.floor(nx), Math.floor(ny), 40 + i * 10, 8, rgba8(80, 70, 60, alpha), true);
@@ -3445,112 +3469,36 @@ export function draw() {
 
 function drawTitle() {
   const t = stateElapsed();
-  const fadeIn = smoothstep(0, 2.0, t);
-  const fade = Math.floor(fadeIn * 255);
+  drawTitleScreen({
+    title: 'WIZARDRY',
+    size: 72,
+    time: t,
+    kicker: 'NOVA 64',
+    tag: 'Proving Grounds of the Dark Tower',
+    items: hasSave() ? TITLE_ITEMS : undefined,
+    selected: titleChoice,
+    hints: hasSave()
+      ? [
+          ['UP/DOWN', 'CHOOSE'],
+          ['SPACE', 'CONFIRM'],
+        ]
+      : undefined,
+    top: [255, 232, 150],
+    bottom: [178, 96, 20],
+    accent: [255, 200, 90],
+    shade: [12, 6, 10],
+  });
+  if (t < 0.8 || nova64.touch?.isTouchDevice?.()) return;
 
-  // Semi-transparent overlays for text readability (3D scene shows through)
-  drawGradient(0, 0, W, 160, rgba8(0, 0, 10, Math.floor(fade * 0.7)), rgba8(0, 0, 5, 0), 'v');
-  drawGradient(0, 240, W, 120, rgba8(0, 0, 5, 0), rgba8(0, 0, 10, Math.floor(fade * 0.55)), 'v');
-
-  // Animated starburst glow behind title text
-  const burstAlpha = Math.floor(pulse(t, 0.8) * 40 + 20);
-  drawStarburst(320, 65, 120, 40, 12, rgba8(255, 180, 50, burstAlpha));
-  drawRadialGradient(320, 65, 100, rgba8(180, 120, 40, Math.floor(fade * 0.2)), rgba8(0, 0, 0, 0));
-
-  // Main title with large glow radius
-  drawGlowText(
-    'WIZARDRY',
-    320,
-    50,
-    rgba8(255, 210, 60, fade),
-    rgba8(200, 120, 0, Math.floor(fade * 0.6)),
-    6
-  );
-
-  // Subtitle
-  const subAlpha = Math.floor(smoothstep(0.5, 1.5, t) * 255);
-  printCentered('N O V A  6 4', 320, 100, rgba8(220, 180, 100, subAlpha), 2);
-
-  // Tagline
-  const tagAlpha = Math.floor(smoothstep(1.0, 2.0, t) * 200);
-  printCentered('Proving Grounds of the Dark Tower', 320, 130, rgba8(170, 150, 130, tagAlpha));
-
-  // Wave separator
-  if (t > 1.0) {
-    drawWave(
-      100,
-      147,
-      440,
-      4,
-      0.04,
-      animTimer * 2.5,
-      rgba8(200, 140, 50, Math.floor(tagAlpha * 0.3)),
-      2
-    );
-  }
-
-  // Action prompt (staggered)
-  if (t > 1.5) {
-    const promptFade = smoothstep(1.5, 2.5, t);
-    if (hasSave()) {
-      drawPulsingText(
-        'Press C to Continue',
-        320,
-        255,
-        rgba8(100, 200, 255, Math.floor(promptFade * 255)),
-        animTimer,
-        {
-          frequency: 2,
-          minAlpha: 160,
-        }
-      );
-      drawPulsingText(
-        'Press A / Tap to Start',
-        320,
-        275,
-        rgba8(200, 200, 200, Math.floor(promptFade * 220)),
-        animTimer,
-        {
-          frequency: 3,
-          minAlpha: 140,
-        }
-      );
-    } else {
-      drawPulsingText(
-        'Press A / Tap to begin your quest',
-        320,
-        260,
-        rgba8(255, 255, 255, Math.floor(promptFade * 255)),
-        animTimer,
-        {
-          frequency: 2.5,
-          minAlpha: 160,
-        }
-      );
-    }
-  }
-
-  // Party preview (bottom, appears last)
-  if (t > 2.0) {
-    const partyFade = Math.floor(smoothstep(2.0, 3.0, t) * 255);
-    printCentered('Your Party:', 320, 298, rgba8(180, 180, 200, partyFade));
-    for (let i = 0; i < 4; i++) {
-      const m = party[i];
-      const x = 130 + i * 130;
-      const c = CLASS_COLORS[m.class];
-      const r = (c >> 16) & 0xff,
-        g = (c >> 8) & 0xff,
-        b = c & 0xff;
-      pushMatrix();
-      translate(x, 320);
-      rotate(QUARTER_PI + Math.sin(animTimer * 1.5 + i) * 0.2);
-      scale2d(1.3);
-      rectfill(-6, -6, 12, 12, rgba8(r, g, b, Math.floor(partyFade * 0.2)));
-      rect(-6, -6, 12, 12, rgba8(r, g, b, Math.floor(partyFade * 0.4)));
-      popMatrix();
-      printCentered(CLASS_ICONS[m.class], x, 316, rgba8(r, g, b, partyFade), 2);
-      printCentered(m.name, x, 336, rgba8(r, g, b, Math.floor(partyFade * 0.8)));
-    }
+  // The party assembles along the bottom edge.
+  const partyFade = Math.floor(smoothstep(0.8, 1.6, t) * 255);
+  for (let i = 0; i < 4; i++) {
+    const m = party[i];
+    const x = 330 + i * 80;
+    const c = CLASS_COLORS[m.class];
+    const ink = rgba8((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, partyFade);
+    printCentered(CLASS_ICONS[m.class], x, 320, ink, 2);
+    printCentered(m.name, x, 342, ink);
   }
 }
 
@@ -3637,7 +3585,7 @@ function drawExploreHUD() {
   }
 
   // Controls hint
-  print('WASD/Arrows=Move  Q/E=Turn  I=Inventory', 10, 348, rgba8(80, 80, 100, 150));
+  print('WASD or arrows to move   Q/E turn   I inventory', 10, 346, rgba8(160, 160, 184, 255));
 
   // Thief trap proximity warning using aabb() collision check
   const thief = party.find(m => m.alive && m.class === 'Thief');
@@ -3738,7 +3686,7 @@ function drawPartyBar() {
     }
 
     // Level
-    print(`Lv${m.level}`, bx, barY + 36, rgba8(120, 120, 140, 180));
+    print(`Lv${m.level}`, bx + 104, barY + 4, rgba8(170, 170, 190, 255));
   }
 }
 

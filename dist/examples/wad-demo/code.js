@@ -10,6 +10,7 @@ const DEFAULT_WEB_WAD_PATHS = ['/examples/wad-demo/freedoom1.wad', '/assets/free
 
 // ── State ──
 const { drawProgressBar, print, printCentered, rectfill, rgba8 } = nova64.draw;
+const { drawTitleScreen } = nova64.ui;
 const { createCube, createPlane, destroyMesh, getMesh, setPosition, setRotation, setScale } =
   nova64.scene;
 const engine = nova64.scene.engine ?? globalThis.engine;
@@ -134,7 +135,8 @@ export function init() {
   nova64.fx.setToneMapping?.('aces', 1.1);
   nova64.fx.enableBloom?.(0.6, 0.4, 1.2);
   setFog(0x001122, 8, 80);
-  setAmbientLight(0x334466, 0.4);
+  // Doom lights its walls evenly; the textures already carry their own shading.
+  setAmbientLight(0xd8dce8, 1.7);
   setDirectionalLight([-1, 2, -1], 0xaabbdd, 0.8);
   // Open sky over the maps: an industrial dusk HDR instead of a flat ceiling plane.
   const sky = nova64.light.createHDRSkybox?.('/assets/sky/hdr/industrial_sunset_puresky_1k.hdr', {
@@ -313,6 +315,7 @@ function initializeWAD(source) {
   texMgr.init();
 
   loadProgress = 1;
+  startLevel(); // the first map doubles as the menu's backdrop
   gameState = 'menu';
   menuClickReady = false;
   menuEnterTime = gameTime;
@@ -851,9 +854,10 @@ export function update(dt) {
     gameState === 'victory' ||
     gameState === 'missing'
   ) {
-    let r = 40;
-    setCameraPosition(Math.sin(gameTime * 0.3) * r, 30, Math.cos(gameTime * 0.3) * r);
-    setCameraTarget(0, 0, 0);
+    // Look slowly around the level from where the player will stand.
+    const yaw = player.yaw + Math.sin(gameTime * 0.12) * 1.6;
+    setCameraPosition(player.x, player.y + 0.6, player.z);
+    setCameraTarget(player.x + Math.sin(yaw), player.y + 0.55, player.z + Math.cos(yaw));
     return;
   }
 
@@ -1290,41 +1294,27 @@ function drawLoading() {
 }
 
 function drawMenu() {
-  let W = 640,
-    H = 360;
-  rectfill(0, 0, W, H, rgba8(0, 0, 0, 200));
-
-  let pulse = Math.sin(gameTime * 4) * 0.3 + 0.7;
-  let g = Math.floor(pulse * 255);
-  printCentered('FREEDOOM', W / 2, 53, rgba8(0, g, 204, 255));
-  printCentered('WAD EXPLORER', W / 2, 78, rgba8(255, 100, 0, 255));
-
-  let sepW = 240 + Math.sin(gameTime * 2) * 40;
-  rectfill(W / 2 - sepW / 2, 99, sepW, 3, rgba8(0, 255, 204, 180));
-
-  printCentered(`${mapNames.length} MAPS LOADED`, W / 2, 120, rgba8(0, 255, 100, 255));
-
-  // Map list (show current + surrounding)
-  let startIdx = Math.max(0, currentMapIdx - 2);
-  let endIdx = Math.min(mapNames.length, startIdx + 5);
-  for (let i = startIdx; i < endIdx; i++) {
-    let isCurrent = i === currentMapIdx;
-    let y = 150 + (i - startIdx) * 21;
-    let color = isCurrent ? rgba8(255, 255, 0, 255) : rgba8(140, 140, 140, 200);
-    let prefix = isCurrent ? '> ' : '  ';
-    const title = wadMapTitles[mapNames[i]];
-    const label = title ? `${mapNames[i]}: ${title}` : mapNames[i];
-    printCentered(`${prefix}${label}`, W / 2, y, color);
-  }
-
-  printCentered('UP/DOWN - Select Map', W / 2, 263, rgba8(150, 150, 150, 255));
-  printCentered('ENTER - Play', W / 2, 285, rgba8(150, 150, 150, 255));
-
-  if (Math.sin(gameTime * 5) > 0) {
-    printCentered('>>> SELECT A MAP & PRESS ENTER <<<', W / 2, 323, rgba8(0, 255, 204, 255));
-  }
-
-  // Input handled in update()
+  const first = Math.max(0, Math.min(currentMapIdx - 2, mapNames.length - 5));
+  const shown = mapNames.slice(first, first + 5);
+  drawTitleScreen({
+    title: 'FREEDOOM',
+    time: gameTime,
+    kicker: 'WAD EXPLORER',
+    tag: 'Real Doom-format maps, loaded and rebuilt in 3D',
+    items: shown.map(id => (wadMapTitles[id] ? `${id}  ${wadMapTitles[id]}` : id)),
+    selected: currentMapIdx - first,
+    stat: `MAP ${currentMapIdx + 1} OF ${mapNames.length}`,
+    hints: [
+      ['UP/DOWN', 'PICK MAP'],
+      ['ENTER', 'PLAY'],
+      ['WASD', 'MOVE'],
+      ['MOUSE', 'AIM + SHOOT'],
+    ],
+    top: [190, 255, 170],
+    bottom: [40, 130, 50],
+    accent: [150, 240, 110],
+    shade: [6, 18, 8],
+  });
 }
 
 function drawGameOver() {

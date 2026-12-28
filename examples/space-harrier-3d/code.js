@@ -1,18 +1,6 @@
 // ⭐ SPACE HARRIER NOVA 64 - Exceptional 2.5D/3D Rail Shooter ⭐
 
-const {
-  cls,
-  drawGlowTextCentered,
-  drawGradient,
-  drawNoise,
-  drawPanel,
-  drawRadialGradient,
-  drawStarburst,
-  drawWave,
-  line,
-  rect,
-  rgba8,
-} = nova64.draw;
+const { rect, rgba8 } = nova64.draw;
 const {
   createAdvancedCube,
   createCube,
@@ -44,7 +32,6 @@ const {
   centerX,
   clearButtons,
   createButton,
-  createPanel,
   drawAllButtons,
   drawText,
   drawTextShadow,
@@ -52,13 +39,12 @@ const {
   setTextAlign,
   uiColors,
   updateAllButtons,
+  drawTitleScreen,
 } = nova64.ui;
 const {
-  arc,
   cooldownReady,
   createCooldown,
   createShake,
-  noise,
   triggerShake,
   updateCooldown,
   updateShake,
@@ -66,6 +52,7 @@ const {
 } = nova64.util;
 
 let gameState = 'start';
+let titleTime = 0;
 let gameTime = 0;
 let inputLockoutCD;
 let weaponCD;
@@ -438,6 +425,7 @@ export function update(dt) {
   gameTime += dt;
 
   if (gameState === 'start' || gameState === 'gameover') {
+    titleTime += dt;
     updateCooldown(inputLockoutCD, dt);
     updateAllButtons();
     updateGrid(dt * 0.4);
@@ -848,104 +836,28 @@ function updateParticles(dt) {
 }
 
 function initStartScreen() {
+  titleTime = 0;
   clearButtons();
-  createButton(
-    centerX(240),
-    252,
-    240,
-    52,
-    '▶ START MISSION',
-    () => {
-      startGame();
-    },
-    { normalColor: uiColors.success, hoverColor: rgba8(60, 220, 120, 255) }
-  );
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startGame);
 }
 
 function drawStartScreen() {
-  // Translucent alien-world gradient over the live 3D world
-  cls(rgba8(0, 0, 0, 0));
-  drawGradient(0, 0, 640, 360, rgba8(20, 5, 55, 120), rgba8(4, 0, 18, 200), 'v');
-
-  // Radial spotlight glow behind title
-  drawRadialGradient(320, 105, 230, rgba8(200, 60, 255, 48), rgba8(0, 0, 0, 0));
-
-  // Cosmic starfield noise
-  drawNoise(0, 0, 640, 360, 22, Math.floor(gameTime * 6));
-
-  // Distant planet arc at horizon
-  drawRadialGradient(320, 440, 280, rgba8(80, 0, 160, 70), rgba8(0, 0, 0, 0));
-
-  // Corner starbursts — pulsing
-  const sp = Math.sin(gameTime * 2) * 0.5 + 0.5;
-  drawStarburst(30, 30, 18, 7, 6, rgba8(255, 140, 0, Math.floor(sp * 210)), true);
-  drawStarburst(610, 30, 18, 7, 6, rgba8(255, 140, 0, Math.floor(sp * 210)), true);
-  drawStarburst(30, 330, 12, 5, 5, rgba8(180, 0, 255, Math.floor((1 - sp) * 180)), true);
-  drawStarburst(610, 330, 12, 5, 5, rgba8(180, 0, 255, Math.floor((1 - sp) * 180)), true);
-
-  // More scattered star shots across the sky
-  drawStarburst(90, 70, 7, 3, 4, rgba8(255, 255, 180, Math.floor(sp * 160)), true);
-  drawStarburst(550, 55, 6, 2, 4, rgba8(200, 180, 255, Math.floor((1 - sp) * 150)), true);
-  drawStarburst(480, 80, 5, 2, 5, rgba8(255, 200, 100, Math.floor(sp * 130)), true);
-
-  // Energy wave at the horizon line
-  drawWave(0, 185, 640, 6, 0.028, gameTime * 2.2, rgba8(180, 0, 255, 100), 2);
-  drawWave(0, 190, 640, 4, 0.042, gameTime * 2.8 + 1.0, rgba8(255, 100, 0, 75), 2);
-
-  // Main title — SPACE HARRIER with orange/flame glow
-  const titleBob = Math.sin(gameTime * 1.8) * 7;
-  drawGlowTextCentered(
-    'SPACE',
-    320,
-    44 + titleBob,
-    rgba8(255, 160, 0, 255),
-    rgba8(160, 50, 0, 170),
-    2
-  );
-  drawGlowTextCentered(
-    'HARRIER',
-    320,
-    98 + titleBob,
-    rgba8(255, 80, 20, 255),
-    rgba8(120, 20, 0, 160),
-    2
-  );
-
-  // Subtitle
-  const subPulse = Math.sin(gameTime * 3) * 0.25 + 0.75;
-  setFont('large');
-  setTextAlign('center');
-  drawText('NOVA 64 EDITION', 320, 152, rgba8(120, 200, 255, Math.floor(subPulse * 255)), 1);
-
-  // Tagline
-  setFont('normal');
-  drawText('THE LEGENDARY RAIL SHOOTER RETURNS', 320, 174, rgba8(200, 150, 255, 200), 1);
-
-  // Info panel
-  const panel = createPanel(centerX(440), 200, 440, 92, {
-    bgColor: rgba8(15, 5, 35, 215),
-    borderColor: rgba8(180, 60, 255, 255),
-    borderWidth: 2,
-    shadow: true,
+  drawTitleScreen({
+    title: ['SPACE', 'HARRIER'],
+    time: titleTime,
+    kicker: 'NOVA 64 EDITION',
+    tag: 'Welcome to the Fantasy Zone. Get ready!',
+    hints: [
+      ['WASD', 'FLY'],
+      ['SPACE', 'SHOOT'],
+    ],
+    top: [255, 226, 120],
+    bottom: [232, 70, 30],
+    accent: [255, 170, 60],
+    shade: [30, 6, 40],
+    slant: 0.2,
   });
-  drawPanel(panel);
-
-  setFont('small');
-  setTextAlign('center');
-  drawText('◆ Blast through waves of alien enemies', 320, 218, uiColors.light, 1);
-  drawText('◆ Dodge projectiles & collect power-ups', 320, 233, uiColors.light, 1);
-  drawText('◆ Retro N64 rail-shooter with 3D visuals', 320, 248, uiColors.light, 1);
-
-  // Buttons
-  drawAllButtons();
-
-  // Controls hint
-  setFont('tiny');
-  drawText('WASD / Arrows: Move  ◆  Space: Shoot', 320, 318, uiColors.secondary, 1);
-
-  // Pulsing prompt
-  const alpha = Math.floor((Math.sin(gameTime * 5) * 0.5 + 0.5) * 255);
-  drawText('◆ PRESS SPACE TO LAUNCH ◆', 320, 334, rgba8(255, 160, 0, alpha), 1);
 }
 
 function initGameOverScreen() {

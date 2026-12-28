@@ -17,7 +17,7 @@ const {
 const { enableBloom, enableChromaticAberration, enableFXAA, enableVignette } = nova64.fx;
 const { isKeyDown, isKeyPressed } = nova64.input;
 const { sfx } = nova64.audio;
-const { createButton, drawAllButtons, updateAllButtons } = nova64.ui;
+const { createButton, updateAllButtons, drawTitleScreen, clearButtons } = nova64.ui;
 const {
   cooldownReady,
   createCooldownSet,
@@ -111,7 +111,6 @@ let shake;
 let cooldowns;
 
 // UI
-let uiButtons = [];
 
 // ============================================
 // INITIALIZATION
@@ -237,27 +236,14 @@ function createStarField() {
 }
 
 function createStartScreenUI() {
-  uiButtons = [];
-
-  // Start button with working keyboard fallback
-  uiButtons.push(
-    createButton(
-      200,
-      200,
-      240,
-      60,
-      '🚀 LAUNCH FIGHTER',
-      () => {
-        console.log('🎯 LAUNCH FIGHTER clicked!');
-        startGame();
-      },
-      {
-        normalColor: rgba8(255, 100, 0, 255),
-        hoverColor: rgba8(255, 140, 40, 255),
-        pressedColor: rgba8(200, 60, 0, 255),
-      }
-    )
-  );
+  clearButtons();
+  // Tap or click anywhere to start.
+  createButton(0, 0, 640, 360, '', startGame);
+  // Rocks already tumbling past, so the title has a living backdrop.
+  for (let i = 0; i < 15; i++) {
+    spawnAsteroid();
+    asteroids[i].pos.z = -20 - Math.random() * 80;
+  }
 }
 
 function startGame() {
@@ -265,10 +251,11 @@ function startGame() {
   gameState = 'playing';
   gameTime = 0;
 
-  // Spawn initial asteroids
-  for (let i = 0; i < 15; i++) {
-    spawnAsteroid();
-  }
+  clearButtons();
+
+  // Clear the title's drift: the player starts at the middle, looking ahead.
+  player.rot = vec3(0, 0, 0);
+  while (asteroids.length < 15) spawnAsteroid();
 
   // Start wave 1
   spawnWave();
@@ -521,15 +508,13 @@ export function update() {
 
 function updateStartScreen(dt) {
   gameTime += dt;
+  updateAsteroids(dt);
+  while (asteroids.length < 15) spawnAsteroid();
+  player.rot = vec3(Math.sin(gameTime * 0.17) * 0.12, gameTime * 0.05, 0);
+  updateCamera(dt);
 
-  // Update buttons
   updateAllButtons();
-
-  // KEYBOARD FALLBACK - Use isKeyDown for reliable detection
-  if (isKeyDown('Enter') || isKeyDown('Space') || isKeyDown(' ')) {
-    console.log('⌨️ Keyboard start detected!');
-    startGame();
-  }
+  if (gameState === 'start' && isKeyDown('Space')) startGame();
 }
 
 function updateInput(dt) {
@@ -1172,31 +1157,23 @@ export function draw() {
 }
 
 function drawStartScreen() {
-  // Space background
-  rect(0, 0, 640, 360, rgba8(0, 0, 20, 255), true);
-
-  // Title
-  print('WING COMMANDER', 180, 80, rgba8(255, 200, 0, 255));
-  print('SPACE COMBAT', 200, 110, rgba8(0, 200, 255, 255));
-
-  // Pulsing start prompt
-  const pulse = Math.sin(gameTime * 3) * 0.5 + 0.5;
-  print('PRESS ENTER OR SPACE TO START', 170, 150, rgba8(255, 255, 100, Math.floor(pulse * 255)));
-
-  // Controls
-  rect(150, 180, 340, 150, rgba8(10, 10, 40, 220), true);
-  rect(150, 180, 340, 150, rgba8(100, 100, 255, 180), false);
-
-  print('CONTROLS:', 260, 195, rgba8(255, 255, 255, 255));
-  print('ARROWS - Pitch/Yaw', 180, 220, rgba8(200, 200, 255, 255));
-  print('Q/E - Roll', 180, 240, rgba8(200, 200, 255, 255));
-  print('W/S - Speed Up/Down', 180, 260, rgba8(200, 200, 255, 255));
-  print('Z/SPACE - Fire Lasers', 180, 280, rgba8(200, 200, 255, 255));
-  print('X - Fire Missile', 180, 300, rgba8(200, 200, 255, 255));
-  print('SHIFT - Boost', 180, 320, rgba8(200, 200, 255, 255));
-
-  // Draw buttons
-  drawAllButtons();
+  drawTitleScreen({
+    title: ['WING', 'COMMANDER'],
+    time: gameTime,
+    kicker: 'SPACE COMBAT',
+    tag: 'Hold the asteroid belt. Every fifth wave brings a boss.',
+    hints: [
+      ['ARROWS', 'STEER'],
+      ['SPACE', 'LASERS'],
+      ['X', 'MISSILE'],
+      ['SHIFT', 'BOOST'],
+      ['Q / E', 'ROLL'],
+    ],
+    top: [255, 236, 170],
+    bottom: [196, 120, 20],
+    accent: [255, 200, 80],
+    slant: 0.16,
+  });
 }
 
 function drawHUD() {

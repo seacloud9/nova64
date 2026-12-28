@@ -2104,28 +2104,25 @@ function imageTint(alpha = 1) {
 }
 
 function drawStart() {
-  const W = width();
-  const H = height();
-  fill(0, 0, W, H, 0x02040dff);
-  for (let i = 0; i < 70; i++) {
-    const x = (i * 97 + Math.floor(time * 24)) % W;
-    const y = (i * 53) % H;
-    fill(x, y, 2, 1, i % 3 === 0 ? COLORS.magenta : COLORS.cyan);
-  }
-  drawCentered('INDIE ODYSSEY: BOOK ONE', H * 0.22, COLORS.cyan, 22);
-  drawCentered('Echoes of the Shardgrid', H * 0.3, COLORS.green, 14);
-  drawPanel(W * 0.16, H * 0.4, W * 0.68, 78, 'SHARDGRID ACCESS TERMINAL');
-  drawText('> shardgrid --enter Delta-7', W * 0.2, H * 0.48, COLORS.cyan, 13);
-  drawText(Math.floor(time * 2) % 2 ? '_' : ' ', W * 0.2 + 198, H * 0.48, COLORS.cyan, 13);
-  drawCentered(
-    `COMBAT PROTOCOL: < ${selectedDifficulty.toUpperCase()} >`,
-    H * 0.66,
-    COLORS.yellow,
-    13
-  );
-  drawCentered('Enter/Space: Start   C: Continue   Arrows: Difficulty', H * 0.76, COLORS.muted, 11);
-  if (hasSave())
-    drawCentered('Save data detected: CONTINUE ODYSSEY available', H * 0.83, COLORS.green, 10);
+  const drawTitleScreen = ns('ui.drawTitleScreen');
+  if (!drawTitleScreen) return;
+  const hints = [
+    ['LEFT/RIGHT', 'DIFFICULTY'],
+    ['SPACE', 'START'],
+  ];
+  if (hasSave()) hints.push(['C', 'CONTINUE SAVED GAME']);
+  drawTitleScreen({
+    title: ['INDIE', 'ODYSSEY'],
+    time,
+    kicker: 'BOOK ONE',
+    tag: 'Echoes of the Shardgrid',
+    stat: `COMBAT PROTOCOL   < ${selectedDifficulty.toUpperCase()} >`,
+    hints,
+    top: [160, 255, 236],
+    bottom: [150, 30, 190],
+    accent: [90, 250, 210],
+    shade: [6, 4, 26],
+  });
 }
 
 function drawStory() {

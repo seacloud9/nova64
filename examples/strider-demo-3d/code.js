@@ -5,6 +5,7 @@
 // ========================================================================
 
 const { drawFloatingTexts3D, print, printCentered, rect, rgba8 } = nova64.draw;
+const { drawTitleScreen } = nova64.ui;
 const {
   createCube,
   createCylinder,
@@ -219,9 +220,15 @@ export function init() {
   enableVignette(1.1, 0.9);
   setFog(0x336644, 20, 60);
 
-  // Placeholder camera while on menus
-  setCameraPosition(16, 30, 40);
-  setCameraTarget(16, 0, 16);
+  // A real floor behind the hero menu; startLevel() replaces it.
+  enemies = [];
+  pickups = [];
+  projectiles = [];
+  playerProjectiles = [];
+  particles = [];
+  spawnTimers = [];
+  generateMap();
+  buildMapMeshes();
 }
 
 function startLevel() {
@@ -607,10 +614,20 @@ export function update() {
   t += dt;
 
   if (state === 'classSelect') {
-    if (keyp('ArrowLeft') || keyp('KeyA'))
+    if (keyp('ArrowUp') || keyp('KeyW') || keyp('ArrowLeft') || keyp('KeyA'))
       classIdx = (classIdx + CLASSES.length - 1) % CLASSES.length;
-    if (keyp('ArrowRight') || keyp('KeyD')) classIdx = (classIdx + 1) % CLASSES.length;
-    if (keyp('Space') || keyp('Enter')) startLevel();
+    if (keyp('ArrowDown') || keyp('KeyS') || keyp('ArrowRight') || keyp('KeyD'))
+      classIdx = (classIdx + 1) % CLASSES.length;
+    // Drift over a freshly generated floor while the player picks.
+    const cx = (MAP_W * TILE) / 2;
+    const cz = (MAP_H * TILE) / 2;
+    const a = t * 0.08;
+    setCameraPosition(cx + Math.sin(a) * 20 - 6, 17, cz + Math.cos(a) * 20);
+    setCameraTarget(cx - 6, 0, cz);
+    if (keyp('Space') || keyp('Enter')) {
+      cleanupLevel();
+      startLevel();
+    }
     return;
   }
   if (state === 'dead') {
@@ -1426,42 +1443,27 @@ function drawMinimap() {
 
 // ---- SCREENS ----
 function drawClassSelect() {
-  rect(0, 0, W, H, rgba8(10, 8, 20, 230), true);
-  printCentered('GAUNTLET 64', 320, 40, rgba8(255, 200, 80));
-  printCentered('ISOMETRIC ACTION RPG', 320, 65, rgba8(150, 140, 120));
-
-  // Class cards
-  for (let i = 0; i < CLASSES.length; i++) {
-    const c = CLASSES[i];
-    const cx = 80 + i * 130;
-    const selected = i === classIdx;
-    const border = selected ? rgba8(255, 255, 100) : rgba8(80, 80, 100);
-    const bg = selected ? rgba8(40, 40, 60, 220) : rgba8(20, 20, 30, 180);
-    rect(cx, 100, 110, 140, bg, true);
-    rect(cx, 100, 110, 140, border, false);
-
-    // Color swatch
-    const r = (c.color >> 16) & 0xff,
-      g = (c.color >> 8) & 0xff,
-      b = c.color & 0xff;
-    rect(cx + 35, 110, 40, 40, rgba8(r, g, b), true);
-
-    print(c.name, cx + 8, 158, selected ? rgba8(255, 255, 200) : rgba8(160, 160, 180));
-    print(`HP: ${c.hp}`, cx + 8, 174, rgba8(100, 200, 100));
-    print(`ATK: ${c.atk}`, cx + 8, 186, rgba8(200, 100, 100));
-    print(`SPD: ${(c.spd * 100).toFixed(0)}%`, cx + 8, 198, rgba8(100, 150, 255));
-    print(c.desc, cx + 4, 216, rgba8(120, 120, 140));
-  }
-
-  const pulse = Math.sin(t * 3) * 0.5 + 0.5;
-  printCentered(
-    'LEFT/RIGHT to choose  |  SPACE to start',
-    320,
-    270,
-    rgba8(255, 255, 100, Math.floor(100 + pulse * 155))
-  );
-  printCentered('WASD Move | SPC/Z Attack | SHIFT Dash | P Potion', 320, 300, rgba8(140, 140, 170));
-  printCentered('Destroy spawners! Find the exit portal!', 320, 320, rgba8(120, 160, 140));
+  const hero = CLASSES[classIdx];
+  drawTitleScreen({
+    title: 'GAUNTLET 64',
+    time: t,
+    kicker: 'CHOOSE YOUR HERO',
+    tag: 'Smash the spawners, then find the way down',
+    items: CLASSES.map(c => c.name),
+    selected: classIdx,
+    stat: `${hero.desc.toUpperCase()}   HP ${hero.hp}   ATTACK ${hero.atk}   SPEED ${Math.round(hero.spd * 100)}%`,
+    hints: [
+      ['UP/DOWN', 'CHOOSE'],
+      ['SPACE', 'START + ATTACK'],
+      ['WASD', 'MOVE'],
+      ['SHIFT', 'DASH'],
+      ['P', 'POTION'],
+    ],
+    top: [255, 232, 150],
+    bottom: [200, 90, 20],
+    accent: [255, 196, 80],
+    shade: [14, 10, 24],
+  });
 }
 
 function drawDead() {

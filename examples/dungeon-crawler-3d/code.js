@@ -41,7 +41,7 @@ const setSurface = (...a) => nova64.scene.setSurface?.(...a);
 const { enableBloom, enableFXAA, enableVignette } = nova64.fx;
 const { btnp, key, keyp } = nova64.input;
 const { sfx } = nova64.audio;
-const { Screen } = nova64.ui;
+const { Screen, drawTitleScreen, createButton, clearButtons, updateAllButtons } = nova64.ui;
 const {
   createCooldown,
   createFloatingTextSystem,
@@ -533,7 +533,13 @@ function buildMapMeshes() {
   setAmbientLight(theme.ambient, 0.55);
   setLightDirection(0.3, 1, 0.2);
   setLightColor(theme.accent);
-  setFog(theme.fog, 4, 20);
+  // The camera sits about 18 units up, so fog starts beyond the hero's room.
+  setFog(theme.fog, 15, 36);
+  // Darkness under the dungeon instead of a bright horizon showing through.
+  mapMeshes.push(
+    createCube(1, theme.fog, [MAP_W * TILE_SIZE * 0.5, -1.2, MAP_H * TILE_SIZE * 0.5])
+  );
+  setScale(mapMeshes[mapMeshes.length - 1], 400, 1, 400);
   enableBloom(0.6, 0.3, 0.7);
   enableVignette(1.2, 0.9);
 
@@ -947,6 +953,16 @@ export function init() {
 
   enableFXAA();
   generateDungeon();
+
+  // Tap or click anywhere to start.
+  clearButtons();
+  createButton(0, 0, 640, 360, '', startGame);
+}
+
+function startGame() {
+  clearButtons();
+  gameState = 'playing';
+  sfx('confirm');
 }
 
 // ── Update ──────────────────────────────────────────────────────────────────
@@ -956,11 +972,14 @@ export function update(dt) {
   updateCooldown(potionCd, dt);
 
   if (gameState === 'start') {
-    if (keyp('Space') || keyp('Enter') || btnp(13)) {
-      gameState = 'playing';
-      sfx('confirm');
-    }
-    updateCamera(dt);
+    updateAllButtons();
+    if (gameState === 'start' && (keyp('Space') || keyp('Enter') || btnp(13))) startGame();
+    // Circle the hero, low enough to see down the corridors.
+    const tx = hero.x * TILE_SIZE;
+    const tz = hero.y * TILE_SIZE;
+    const a = time * 0.15;
+    setCameraPosition(tx + Math.sin(a) * 9 - 3, 9, tz + Math.cos(a) * 9);
+    setCameraTarget(tx - 3, 0, tz);
     return;
   }
 
@@ -1049,29 +1068,21 @@ export function draw() {
   const theme = getTheme();
 
   if (gameState === 'start') {
-    rectfill(0, 0, 640, 360, rgba8(0, 0, 0, 200));
-    drawGlowText('DUNGEON DELVE', 210, 50, rgba8(255, 200, 100), rgba8(200, 120, 40));
-    printCentered('A Roguelike Adventure', 320, 85, rgba8(180, 170, 160));
-    printCentered(
-      'Descend the dungeon. Slay monsters. Find treasure.',
-      320,
-      130,
-      rgba8(180, 180, 200)
-    );
-    printCentered('Permadeath! When you die, you start over.', 320, 150, rgba8(255, 100, 100));
-    rectfill(160, 180, 320, 70, rgba8(20, 20, 30, 200));
-    rect(160, 180, 320, 70, rgba8(100, 100, 150), false);
-    printCentered('WASD / Arrows = Move & Attack', 320, 190, rgba8(160, 160, 200));
-    printCentered('P / Q = Use Potion', 320, 206, rgba8(160, 160, 200));
-    printCentered('SPACE = Wait (skip turn)', 320, 222, rgba8(160, 160, 200));
-    printCentered('Walk into enemies to attack!', 320, 238, rgba8(200, 200, 160));
-    const pulse = Math.sin(time * 3) * 0.5 + 0.5;
-    printCentered(
-      'TAP / PRESS A TO DELVE',
-      320,
-      280,
-      rgba8(255, 255, 100, Math.floor(100 + pulse * 155))
-    );
+    drawTitleScreen({
+      title: ['DUNGEON', 'DELVE'],
+      time,
+      kicker: 'A ROGUELIKE ADVENTURE',
+      tag: 'Walk into monsters to strike. Fall once and the run is over.',
+      hints: [
+        ['WASD', 'MOVE + ATTACK'],
+        ['SPACE', 'WAIT'],
+        ['P / Q', 'POTION'],
+      ],
+      top: [255, 224, 150],
+      bottom: [176, 84, 28],
+      accent: [255, 180, 80],
+      shade: [16, 8, 6],
+    });
     return;
   }
 

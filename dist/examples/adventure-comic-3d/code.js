@@ -4,6 +4,7 @@
 
 // ── State ────────────────────────────────────────────────────────────────────
 const { print, rect, rectfill, rgba8, screenHeight, screenWidth } = nova64.draw;
+const { drawTitleScreen, createButton, clearButtons, updateAllButtons } = nova64.ui;
 const { createCube, createPlane, setPosition, setRotation, setScale, setSurface } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const {
@@ -19,6 +20,7 @@ const { enableBloom, enableFXAA, enableVignette, setToneMapping } = nova64.fx;
 const { btn, key } = nova64.input;
 const { sfx } = nova64.audio;
 let state = 'title'; // 'title' | 'explore' | 'dialogue'
+let titleTapped = false;
 let sceneTime = 0; // seconds since last state enter
 let textScroll = 0;
 let lastCharCount = 0; // for typewriter sfx
@@ -73,6 +75,10 @@ const SCRIPT_CONFRONT = [
 export function init() {
   W = typeof screenWidth === 'function' ? screenWidth() : 640;
   H = typeof screenHeight === 'function' ? screenHeight() : 360;
+  // Tap or click anywhere to start.
+  clearButtons();
+  createButton(0, 0, 640, 360, '', () => (titleTapped = true));
+
   // Atmosphere: the city at night over the open-roofed set. Dim, so it only
   // gives the brass, glass and wet wood something to reflect.
   const sky = createHDRSkybox?.('/assets/sky/hdr/rooftop_night_1k.hdr', { intensity: 0.3 });
@@ -231,7 +237,10 @@ export function update(dt) {
     setCameraPosition(Math.sin(orb) * 6, 4, Math.cos(orb) * 6 + 2);
     setCameraTarget(0, 1, 0);
 
-    if (key('Space') || btn('A')) {
+    updateAllButtons();
+    if (key('Space') || titleTapped) {
+      titleTapped = false;
+      clearButtons();
       state = 'explore';
       sfx('confirm');
       hasEvidence = false;
@@ -317,16 +326,20 @@ function drawComicPanel(x, y, w, h) {
 // ── Draw ──────────────────────────────────────────────────────────────────────
 export function draw() {
   if (state === 'title') {
-    // Title card
-    drawComicPanel(20, 18, 280, 88);
-    print('THE VERDICT', 90, 38, rgba8(255, 255, 255, 255));
-    print('A 3D Noir Comic Adventure', 46, 58, rgba8(255, 255, 255, 255));
-    print('Uncover the truth...', 90, 76, rgba8(255, 255, 255, 255));
-
-    // Pulsing prompt — with dark bg for visibility
-    rectfill(40, 205, 240, 18, rgba8(0, 0, 0, 220));
-    const pulse = Math.floor((Math.sin(sceneTime * 5) * 0.5 + 0.5) * 200 + 55);
-    print('SPACE to begin investigation', 50, 210, rgba8(255, 255, 255, pulse));
+    drawTitleScreen({
+      title: ['THE', 'VERDICT'],
+      time: sceneTime,
+      kicker: 'A NOIR COMIC ADVENTURE',
+      tag: 'One suspect. One forced safe. Uncover the truth.',
+      hints: [
+        ['WASD', 'WALK'],
+        ['SPACE', 'INSPECT + TALK'],
+      ],
+      top: [255, 250, 235],
+      bottom: [150, 24, 30],
+      accent: [240, 70, 60],
+      shade: [6, 6, 10],
+    });
   } else if (state === 'explore') {
     const distToDesk = Math.hypot(playerPos.x, playerPos.z);
     const distToSuspect = Math.hypot(playerPos.x - 3, playerPos.z + 2);
@@ -342,7 +355,7 @@ export function draw() {
 
     // Status
     rectfill(2, 2, 100, 14, rgba8(0, 0, 0, 220));
-    print('WASD \x97 Move', 6, 6, rgba8(255, 255, 255, 255));
+    print('WASD - Move', 6, 6, rgba8(255, 255, 255, 255));
     if (hasEvidence) {
       rectfill(2, 16, 150, 14, rgba8(0, 0, 0, 220));
       print('EVIDENCE COLLECTED', 6, 20, rgba8(255, 255, 255, 255));

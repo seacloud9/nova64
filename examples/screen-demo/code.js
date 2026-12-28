@@ -1,24 +1,13 @@
 // Nova64 Screen Management System Demo
 // Demonstrates the new screen management API for creating multi-screen games
 
-const {
-  cls,
-  drawGlowTextCentered,
-  drawGradient,
-  drawPixelBorder,
-  drawRadialGradient,
-  drawScanlines,
-  line,
-  print,
-  printCentered,
-  rgba8,
-} = nova64.draw;
+const { cls, line, print, rgba8 } = nova64.draw;
 const { createCube, destroyMesh, setPosition, setRotation, setSurface } = nova64.scene;
 const { setCameraFOV, setCameraPosition, setCameraTarget } = nova64.camera;
 const { createGradientSkybox, createHDRSkybox, setFog } = nova64.light;
 const { enableBloom, enableFXAA, setToneMapping } = nova64.fx;
 const { isKeyPressed } = nova64.input;
-const { Screen, addScreen, centerY, startScreens, switchToScreen } = nova64.ui;
+const { Screen, addScreen, centerY, startScreens, switchToScreen, drawTitleScreen } = nova64.ui;
 const W = 640,
   H = 360;
 
@@ -32,12 +21,12 @@ export async function init() {
   setCameraFOV(60);
 
   // HDR sky behind every screen, with fog to match its horizon
-  const sky = createHDRSkybox?.('/assets/sky/hdr/kloppenheim_02_puresky_1k.hdr', {
+  const sky = createHDRSkybox?.('/assets/sky/hdr/belfast_sunset_puresky_1k.hdr', {
     sunLight: true,
   });
   if (sky?.catch) sky.catch(() => createGradientSkybox?.(0x2a3a5a, 0xb0b8c0));
   else createGradientSkybox?.(0x2a3a5a, 0xb0b8c0);
-  setFog(0x9aa4b0, 20, 100);
+  setFog(0xc89a90, 20, 100);
   setToneMapping?.('aces', 1);
   nova64.scene.setDefaultMaterial?.('standard'); // plain primitives are PBR too
   enableBloom?.(0.3, 0.4, 3); // linear-HDR threshold: only the sun and speculars glow
@@ -84,68 +73,21 @@ export async function init() {
     },
 
     draw() {
-      const cx = W / 2;
-
-      // Dark gradient background
-      drawGradient(0, 0, W, H, rgba8(5, 5, 22, 170), rgba8(16, 8, 42, 200), 'v');
-
-      // Radial spotlight behind title
-      drawRadialGradient(cx, 70, 120, rgba8(0, 180, 120, 35), rgba8(0, 0, 0, 0));
-
-      // Title with glow
-      const titleY = 40 + Math.sin(this.animTime * 2) * 3;
-      drawGlowTextCentered('NOVA64', cx, titleY, rgba8(100, 255, 200, 255), rgba8(0, 100, 80, 140));
-
-      // Pixel-bordered option box
-      const boxY = 100;
-      const boxH = this.options.length * 38 + 24;
-      drawPixelBorder(
-        60,
-        boxY,
-        W - 120,
-        boxH,
-        rgba8(70, 150, 255, 180),
-        rgba8(18, 45, 110, 180),
-        2
-      );
-
-      // Menu options
-      this.options.forEach((option, i) => {
-        const y = 115 + i * 38;
-        const selected = i === this.selectedOption;
-
-        if (selected) {
-          // Highlight bar
-          drawGradient(
-            62,
-            y - 3,
-            W - 124,
-            30,
-            rgba8(50, 110, 255, 130),
-            rgba8(25, 55, 190, 80),
-            'v'
-          );
-          drawGlowTextCentered(
-            '> ' + option + ' <',
-            cx,
-            y,
-            rgba8(255, 255, 80, 255),
-            rgba8(120, 100, 0, 90)
-          );
-        } else {
-          printCentered(option, cx, y, rgba8(175, 180, 205, 255));
-        }
+      drawTitleScreen({
+        title: 'SCREENS',
+        time: this.animTime,
+        kicker: 'NOVA64 SCREEN MANAGER',
+        tag: 'Each entry is its own screen with enter, update, draw and exit',
+        items: this.options.map(option => option.toUpperCase()),
+        selected: this.selectedOption,
+        hints: [
+          ['UP/DOWN', 'CHOOSE'],
+          ['SPACE', 'SELECT'],
+        ],
+        top: [190, 255, 226],
+        bottom: [20, 120, 130],
+        accent: [110, 240, 190],
       });
-
-      printCentered(
-        'W/S/\u2191\u2193  Navigate    Space/Enter  Select',
-        cx,
-        H - 60,
-        rgba8(110, 115, 135, 255)
-      );
-
-      // CRT scanlines overlay
-      drawScanlines(48, 2);
     },
   });
 
@@ -164,7 +106,7 @@ export async function init() {
     update(dt) {
       this.time += dt;
       this.rotation += dt;
-      this.score += Math.floor(dt * 10);
+      this.score = Math.floor(this.time * 10);
 
       setRotation(this.cube, this.rotation, this.rotation * 0.7, 0);
       setPosition(this.cube, Math.sin(this.time) * 3, 0, 0);

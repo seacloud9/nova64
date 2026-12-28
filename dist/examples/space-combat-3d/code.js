@@ -6,6 +6,7 @@
 // GAME CONFIGURATION
 // ============================================
 const { circle, line, print, rect, rgba8 } = nova64.draw;
+const { drawTitleScreen, clearButtons, createButton, updateAllButtons } = nova64.ui;
 const { createCube, createSphere, destroyMesh, setPosition, setRotation, setScale } = nova64.scene;
 const { setCameraPosition, setCameraTarget } = nova64.camera;
 const {
@@ -210,6 +211,10 @@ export async function init() {
 
   // Setup camera
   updateCamera(0);
+
+  // Tap or click anywhere to start.
+  clearButtons();
+  createButton(0, 0, 640, 360, '', startGame);
 }
 
 // ============================================
@@ -389,7 +394,12 @@ function spawnEnemy(type) {
       break;
   }
 
-  const body = createCube(size, color, [0, 0, 0], {
+  const pos = {
+    x: player.pos.x + Math.cos(angle) * distance,
+    y: player.pos.y + (Math.random() - 0.5) * 50,
+    z: player.pos.z + Math.sin(angle) * distance,
+  };
+  const body = createCube(size, color, [pos.x, pos.y, pos.z], {
     material: 'emissive',
     color,
     intensity: type === 'boss' ? 2.5 : 1.5,
@@ -402,11 +412,7 @@ function spawnEnemy(type) {
   );
 
   const enemy = {
-    pos: {
-      x: player.pos.x + Math.cos(angle) * distance,
-      y: player.pos.y + (Math.random() - 0.5) * 50,
-      z: player.pos.z + Math.sin(angle) * distance,
-    },
+    pos,
     vel: { x: 0, y: 0, z: 0 },
     yaw: 0,
     pitch: 0,
@@ -431,9 +437,14 @@ export function update() {
   const dt = 1 / 60;
 
   if (gameState === 'start') {
-    if (isKeyDown('Enter') || isKeyDown('Space') || isKeyDown(' ') || btn(13)) {
-      gameState = 'playing';
-    }
+    // Drift through the asteroid field behind the title.
+    gameTime += dt;
+    updateAsteroids(dt);
+    player.yaw = gameTime * 0.06;
+    player.pitch = Math.sin(gameTime * 0.2) * 0.1;
+    updateCamera(dt);
+    updateAllButtons();
+    if (gameState === 'start' && (isKeyDown('Space') || btn(13))) startGame();
     return;
   }
 
@@ -1189,33 +1200,32 @@ export function draw() {
   }
 }
 
+function startGame() {
+  clearButtons();
+  gameState = 'playing';
+  gameTime = 0;
+  player.yaw = 0;
+  player.pitch = 0;
+}
+
 function drawStartScreen() {
-  // Background
-  rect(0, 0, 640, 360, rgba8(0, 0, 0, 200), true);
-
-  // Title
-  print('WING COMMANDER', 200, 80, rgba8(255, 255, 0, 255));
-  print('SPACE COMBAT', 220, 110, rgba8(200, 200, 200, 255));
-
-  // Instructions
-  const pulse = Math.sin(gameTime * 3) * 0.5 + 0.5;
-  print('PRESS SPACE / TAP TO START', 190, 160, rgba8(255, 255, 255, Math.floor(pulse * 255)));
-
-  // Controls
-  rect(120, 200, 400, 140, rgba8(20, 20, 40, 220), true);
-  rect(120, 200, 400, 140, rgba8(100, 100, 255, 180), false);
-
-  print('CONTROLS:', 270, 215, rgba8(255, 255, 100, 255));
-
-  print('W/S or Arrows = Pitch Up/Down', 140, 240, rgba8(200, 200, 200, 255));
-  print('A/D or Arrows = Yaw Left/Right', 140, 260, rgba8(200, 200, 200, 255));
-  print('Q/E = Strafe Left/Right', 140, 280, rgba8(200, 200, 200, 255));
-  print('SPACE = Fire Lasers', 140, 300, rgba8(200, 200, 200, 255));
-  print('M = Fire Missile', 140, 320, rgba8(200, 200, 200, 255));
-
-  print('SHIFT = Boost', 370, 260, rgba8(200, 200, 200, 255));
-  print('T = Target Lock', 370, 280, rgba8(200, 200, 200, 255));
-  print('ESC = Pause', 370, 300, rgba8(200, 200, 200, 255));
+  drawTitleScreen({
+    title: ['SPACE', 'COMBAT'],
+    time: gameTime,
+    kicker: 'COCKPIT VIEW DOGFIGHTS',
+    tag: 'Lock on, lead your shots and use the rocks as cover',
+    hints: [
+      ['WASD', 'STEER'],
+      ['SPACE', 'LASERS'],
+      ['M', 'MISSILE'],
+      ['T', 'LOCK ON'],
+      ['SHIFT', 'BOOST'],
+    ],
+    top: [190, 255, 220],
+    bottom: [20, 130, 120],
+    accent: [100, 245, 190],
+    slant: 0.18,
+  });
 }
 
 function drawHUD() {

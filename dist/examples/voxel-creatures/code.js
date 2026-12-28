@@ -106,7 +106,14 @@ function spawnMob(xOff, zOff) {
 
 export function init() {
   setCameraPosition(0, 80, 0);
-  setFog(0x87ceeb, 30, 100);
+  // Soft misty-morning HDR backdrop; fog matches its horizon.
+  const sky = nova64.light.createHDRSkybox?.(
+    '/assets/sky/hdr/kloofendal_misty_morning_puresky_1k.hdr',
+    { intensity: 0.9 }
+  );
+  if (sky?.catch) sky.catch(() => nova64.light.createGradientSkybox?.(0x6a9ad0, 0x87ceeb));
+  nova64.fx.setToneMapping?.('aces', 1.1);
+  setFog(0xb4b8b4, 30, 100);
   if (typeof enableVoxelTextures === 'function') enableVoxelTextures(true);
 }
 

@@ -10,7 +10,7 @@
 //   colorMode, hsb, lerpColor, noiseMap, flowField, TWO_PI, HALF_PI,
 //   QUARTER_PI, ease, smoothstep, frameCount
 
-import { rgba8 } from './api.js';
+import { rgba8, unpackRGBA64 } from './api.js';
 
 export function generativeApi(gpu) {
   const fb = gpu.getFramebuffer();
@@ -36,23 +36,7 @@ export function generativeApi(gpu) {
     fb.pset(ix, iy, r, g, b, a);
   }
 
-  function _unpackColor(c) {
-    if (typeof c === 'bigint') {
-      return {
-        r: Number((c >> 48n) & 0xffffn),
-        g: Number((c >> 32n) & 0xffffn),
-        b: Number((c >> 16n) & 0xffffn),
-        a: Number(c & 0xffffn),
-      };
-    }
-    const bc = BigInt(Math.floor(c));
-    return {
-      r: Number((bc >> 48n) & 0xffffn),
-      g: Number((bc >> 32n) & 0xffffn),
-      b: Number((bc >> 16n) & 0xffffn),
-      a: Number(bc & 0xffffn),
-    };
-  }
+  const _unpackColor = unpackRGBA64;
 
   // ─── Perlin Noise (classic improved, 2D/3D) ────────────────────────────────
 

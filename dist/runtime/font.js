@@ -1,5 +1,7 @@
 // runtime/font.js
 // 5x7 bitmap font packed as strings for readability. Monospace, ASCII 32..126.
+import { unpackRGBA64 } from './api.js';
+
 const FONT_W = 5,
   FONT_H = 7,
   FONT_SPACING = 1;
@@ -174,11 +176,11 @@ export const BitmapFont = {
   w: FONT_W,
   h: FONT_H,
   spacing: FONT_SPACING,
-  draw(fb, text, x, y, colorBigInt, scale = 1) {
+  draw(fb, text, x, y, color, scale = 1) {
     // Clean the text first to remove unsupported characters
     text = cleanText(text);
 
-    const { r, g, b, a } = unpackRGBA64(colorBigInt);
+    const { r, g, b, a } = unpackRGBA64(color);
     const s = Math.max(1, Math.round(scale));
     let cx = x | 0,
       cy = y | 0;
@@ -209,25 +211,3 @@ export const BitmapFont = {
     }
   },
 };
-
-// Local copy of unpack to avoid circular dep; duplicated from api.js
-function unpackRGBA64(c) {
-  // Handle both BigInt and regular number inputs
-  if (typeof c === 'bigint') {
-    return {
-      r: Number((c >> 48n) & 0xffffn),
-      g: Number((c >> 32n) & 0xffffn),
-      b: Number((c >> 16n) & 0xffffn),
-      a: Number(c & 0xffffn),
-    };
-  } else {
-    // Handle regular number input - convert to BigInt first
-    const bigC = BigInt(c);
-    return {
-      r: Number((bigC >> 48n) & 0xffffn),
-      g: Number((bigC >> 32n) & 0xffffn),
-      b: Number((bigC >> 16n) & 0xffffn),
-      a: Number(bigC & 0xffffn),
-    };
-  }
-}

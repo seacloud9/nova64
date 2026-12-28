@@ -8,6 +8,19 @@ function packRGBA64(r16, g16, b16, a16) {
   const a = BigInt(Math.floor(a16));
   return (r << 48n) | (g << 32n) | (b << 16n) | a;
 }
+// Plain numbers are hex literals: 0xRRGGBB (opaque), or 0xRRGGBBAA when the red
+// byte makes them longer than that. The Godot and RetroArch hosts agree on
+// 0xRRGGBB. A translucent colour with no red is ambiguous: use rgba8() for it.
+function hexToRGBA16(c) {
+  const n = Math.floor(c) || 0;
+  const rgb = n > 0xffffff ? Math.floor(n / 256) : n;
+  return {
+    r: ((rgb >> 16) & 0xff) * 257,
+    g: ((rgb >> 8) & 0xff) * 257,
+    b: (rgb & 0xff) * 257,
+    a: n > 0xffffff ? (n % 256) * 257 : 65535,
+  };
+}
 function unpackRGBA64(c) {
   // Handle both BigInt and regular number inputs
   if (typeof c === 'bigint') {
@@ -18,14 +31,7 @@ function unpackRGBA64(c) {
       a: Number(c & 0xffffn),
     };
   } else {
-    // Handle regular number input - convert to BigInt first
-    const bigC = BigInt(Math.floor(c));
-    return {
-      r: Number((bigC >> 48n) & 0xffffn),
-      g: Number((bigC >> 32n) & 0xffffn),
-      b: Number((bigC >> 16n) & 0xffffn),
-      a: Number(bigC & 0xffffn),
-    };
+    return hexToRGBA16(c);
   }
 }
 function rgba8(r, g, b, a = 255) {
@@ -61,8 +67,7 @@ export function stdApi(gpu) {
     return { r: 65535, g: 65535, b: 65535, a: 65535 };
   }
   function cls(color) {
-    const { r, g, b, a } =
-      typeof color === 'bigint' ? unpackRGBA64(color) : { r: 0, g: 0, b: 0, a: 65535 };
+    const { r, g, b, a } = color == null ? hexToRGBA16(0) : _colorToRGBA16(color);
     fb.fill(r, g, b, a);
   }
   // Transparent clear for 3D carts. `cls()` fills the 2D overlay opaque (correct

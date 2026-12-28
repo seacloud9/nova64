@@ -1,20 +1,34 @@
 // runtime/input.js
 // Gamepad button mapping (standard gamepad layout)
 const GAMEPAD_BUTTONS = {
-  0: 12, // A button → Start (button 12)
-  1: 13, // B button → Select (button 13)
-  2: 4, // X button → button 4
-  3: 5, // Y button → button 5
-  4: 6, // LB → button 6
-  5: 7, // RB → button 7
-  6: 8, // LT → button 8
-  7: 9, // RT → button 9
-  8: 13, // Select → button 13
-  9: 12, // Start → button 12
-  12: 0, // D-pad Up → button 0
-  13: 3, // D-pad Down → button 3
-  14: 1, // D-pad Left → button 1
-  15: 2, // D-pad Right → button 2
+  0: 4,
+  1: 5,
+  2: 6,
+  3: 7, // A, B, X, Y
+  4: 10,
+  5: 11, // shoulders
+  6: 8,
+  7: 9, // triggers
+  8: 13,
+  9: 12, // Select, Start
+  12: 2,
+  13: 3,
+  14: 0,
+  15: 1, // Up, Down, Left, Right
+};
+const GAMEPAD_KEYS = {
+  0: ['KeyZ', 'Enter', 'Space'],
+  1: ['KeyX', 'Escape'],
+  2: ['KeyC'],
+  3: ['KeyV'],
+  4: ['KeyQ'],
+  5: ['KeyE'],
+  8: ['Space'],
+  9: ['Enter'],
+  12: ['ArrowUp'],
+  13: ['ArrowDown'],
+  14: ['ArrowLeft'],
+  15: ['ArrowRight'],
 };
 
 const KEYMAP = {
@@ -51,6 +65,8 @@ class Input {
     // Gamepad state
     this.gamepadButtons = new Map();
     this.gamepadPrev = new Map();
+    this.gamepadKeys = new Map();
+    this.gamepadKeysPrev = new Map();
     this.gamepadAxes = { leftX: 0, leftY: 0, rightX: 0, rightY: 0 };
     this.gamepadDeadzone = 0.15;
 
@@ -195,6 +211,9 @@ class Input {
       window.addEventListener('gamepaddisconnected', _e => {
         this.gamepadButtons.clear();
         this.gamepadPrev.clear();
+        this.gamepadKeys.clear();
+        this.gamepadKeysPrev.clear();
+        this.gamepadAxes = { leftX: 0, leftY: 0, rightX: 0, rightY: 0 };
       });
     }
   }
@@ -241,13 +260,21 @@ class Input {
   }
 
   pollGamepad() {
-    const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gamepad = gamepads[0]; // Use first connected gamepad
+    const gamepads =
+      typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    const gamepad = Array.from(gamepads).find(pad => pad && pad.connected !== false);
+    this.gamepadButtons.clear();
+    this.gamepadKeys.clear();
+    this.gamepadAxes = { leftX: 0, leftY: 0, rightX: 0, rightY: 0 };
 
     if (gamepad) {
-      // A/Start and B/Select share virtual buttons; combine aliases for this poll.
-      this.gamepadButtons.clear();
+      // Keep the legacy A→Start / B→Select aliases as well as standard faces.
       gamepad.buttons.forEach((button, index) => {
+        if (button.pressed) {
+          for (const code of GAMEPAD_KEYS[index] || []) this.gamepadKeys.set(code, true);
+          if (index === 0) this.gamepadButtons.set(12, true);
+          if (index === 1) this.gamepadButtons.set(13, true);
+        }
         const mappedButton = GAMEPAD_BUTTONS[index];
         if (mappedButton !== undefined) {
           this.gamepadButtons.set(
@@ -267,6 +294,14 @@ class Input {
           Math.abs(gamepad.axes[2]) > this.gamepadDeadzone ? gamepad.axes[2] : 0;
         this.gamepadAxes.rightY =
           Math.abs(gamepad.axes[3]) > this.gamepadDeadzone ? gamepad.axes[3] : 0;
+      }
+      for (const [code, axis, sign] of [
+        ['ArrowLeft', 'leftX', -1],
+        ['ArrowRight', 'leftX', 1],
+        ['ArrowUp', 'leftY', -1],
+        ['ArrowDown', 'leftY', 1],
+      ]) {
+        if (this.gamepadAxes[axis] * sign > 0.35) this.gamepadKeys.set(code, true);
       }
     }
   }
@@ -288,6 +323,8 @@ class Input {
     this.mouse.pressed = false;
     this.gamepadButtons.clear();
     this.gamepadPrev.clear();
+    this.gamepadKeys.clear();
+    this.gamepadKeysPrev.clear();
     this.gamepadAxes.leftX = 0;
     this.gamepadAxes.leftY = 0;
     this.gamepadAxes.rightX = 0;
@@ -307,24 +344,27 @@ class Input {
     this.mouse.pressed = false;
     this.justPressedKeys.clear();
     this.gamepadPrev = new Map(this.gamepadButtons);
+    this.gamepadKeysPrev = new Map(this.gamepadKeys);
     this.pollGamepad(); // Poll gamepad state every frame
   }
   btn(i) {
     // Check keyboard OR gamepad
-    return !!this.keys.get(KEYMAP[i | 0] || '') || !!this.gamepadButtons.get(i | 0);
+    return this.key(KEYMAP[i | 0] || '') || !!this.gamepadButtons.get(i | 0);
   }
   btnp(i) {
     const code = KEYMAP[i | 0] || '';
-    const keyPressed =
-      this.justPressedKeys.has(code) || (!!this.keys.get(code) && !this.prev.get(code));
+    const keyPressed = this.keyp(code);
     const gamepadPressed = !!this.gamepadButtons.get(i | 0) && !this.gamepadPrev.get(i | 0);
     return keyPressed || gamepadPressed;
   }
   key(code) {
-    return !!this.keys.get(code);
+    return !!this.keys.get(code) || !!this.gamepadKeys.get(code);
   } // Direct key code checking — is currently held
   keyp(code) {
-    return this.justPressedKeys.has(code) || (!!this.keys.get(code) && !this.prev.get(code));
+    return (
+      this.justPressedKeys.has(code) ||
+      (this.key(code) && !this.prev.get(code) && !this.gamepadKeysPrev.get(code))
+    );
   } // just-pressed this frame
 
   // Gamepad-specific functions
@@ -333,8 +373,9 @@ class Input {
   }
 
   isGamepadConnected() {
-    const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
-    return gamepads[0] !== null && gamepads[0] !== undefined;
+    const gamepads =
+      typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    return Array.from(gamepads).some(pad => pad && pad.connected !== false);
   }
 
   // Helper functions for easier key checking
@@ -345,7 +386,7 @@ class Input {
     if (keyCode.length === 1) {
       keyCode = 'Key' + keyCode.toUpperCase();
     }
-    return !!this.keys.get(keyCode);
+    return this.key(keyCode);
   }
 
   isKeyPressed(keyCode) {
@@ -355,9 +396,7 @@ class Input {
     if (keyCode.length === 1) {
       keyCode = 'Key' + keyCode.toUpperCase();
     }
-    return (
-      this.justPressedKeys.has(keyCode) || (!!this.keys.get(keyCode) && !this.prev.get(keyCode))
-    );
+    return this.keyp(keyCode);
   }
 }
 

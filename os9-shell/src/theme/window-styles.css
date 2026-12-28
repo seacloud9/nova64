@@ -1,0 +1,314 @@
+/* ============================================================================
+   Window styles — [data-window-style] on <html>, on top of the light/dark theme.
+   "nova" is the original look and needs no rules here.
+   ============================================================================ */
+
+/* Names platinum.css used without defining, which left alerts, buttons, the
+   control strip and focus rings unstyled. */
+:root {
+  --platinum-gray: var(--gnome-panel);
+  --platinum-gray-light: var(--gnome-hover);
+  --platinum-black: var(--gnome-text-secondary);
+  --platinum-white: #fff;
+  --platinum-blue: var(--gnome-blue);
+  --button-border-top: var(--button-border);
+  --button-border-bottom: var(--button-border);
+  --button-pressed-bg: var(--gnome-active);
+  --gnome-accent: var(--gnome-blue);
+
+  /* What the style pickers expect from either shell. */
+  --style-surface: var(--gnome-card);
+  --style-line: var(--gnome-border);
+  --style-text: var(--gnome-text);
+  --style-muted: var(--gnome-text-secondary);
+  --style-accent: var(--gnome-blue);
+  --style-on-accent: #fff;
+}
+[data-theme='dark'] { --style-on-accent: #0c0e22; }
+
+/* ── Shared chrome fixes ── */
+.desktop--live { background: none !important; }
+.desktop--live::before { display: none; }
+
+.desktop-icon { width: 92px; padding: 8px 4px; margin-left: -6px; color: #fff; }
+.desktop-icon-image { width: auto; height: 48px; line-height: 1; filter: none; }
+.desktop-icon-image .app-icon--emoji,
+.desktop-icon-image .app-icon--line { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+.desktop-icon-label { color: #fff; overflow-wrap: normal; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 10px rgba(0, 0, 0, 0.35); }
+[data-theme='light'] .desktop--art .desktop-icon { color: #1c2033; }
+[data-theme='light'] .desktop--art .desktop-icon .app-icon--line { filter: none; }
+[data-theme='light'] .desktop--art .desktop-icon-label {
+  color: #1c2033;
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.95), 0 0 10px rgba(255, 255, 255, 0.8);
+}
+
+/* Currents is busy everywhere, so its labels sit on chips. */
+.desktop[data-art='currents'] .desktop-icon-label { width: fit-content; margin: 0 auto; padding: 1px 6px; border-radius: 6px; background: rgba(14, 14, 24, 0.78); text-shadow: none; }
+[data-theme='light'] .desktop[data-art='currents'] .desktop-icon-label { background: rgba(255, 255, 255, 0.86); text-shadow: none; }
+
+.control-strip input[type='range'] { accent-color: var(--gnome-blue); }
+.control-strip,
+.context-menu,
+.alert-dialog { color: var(--gnome-text); }
+.alert-dialog {
+  padding: 20px;
+  background: var(--menu-bg);
+  border: 1px solid var(--window-border);
+  border-radius: 14px;
+  box-shadow: var(--window-shadow);
+}
+.button { min-height: 30px; border-radius: 8px; color: var(--button-text); }
+.button.default { border: 1px solid transparent; background: var(--gnome-blue); color: var(--style-on-accent); }
+
+.app-launcher-icon { font-size: 0; filter: none; }
+
+/* Submenus longer than the screen (Games) scroll instead of running off it. */
+.menu-dropdown .menu-dropdown { max-height: calc(100vh - 340px); min-height: 180px; overflow-y: auto; }
+
+/* ── Glass ── */
+[data-window-style='glass'] {
+  --gnome-panel: rgba(18, 20, 36, 0.52);
+  --gnome-card: rgba(255, 255, 255, 0.08);
+  --gnome-hover: rgba(255, 255, 255, 0.15);
+  --gnome-active: rgba(255, 255, 255, 0.22);
+  --gnome-border: rgba(255, 255, 255, 0.16);
+  --gnome-text-secondary: rgba(255, 255, 255, 0.72);
+  --button-bg: rgba(255, 255, 255, 0.1);
+  --button-border: rgba(255, 255, 255, 0.18);
+  --menu-bg: rgba(24, 26, 44, 0.88);
+  --window-border: rgba(255, 255, 255, 0.2);
+  --window-border-light: rgba(255, 255, 255, 0.1);
+  --pane: rgba(18, 20, 38, 0.5);
+  --pane-idle: rgba(18, 20, 38, 0.38);
+  --pane-filter: blur(30px) saturate(1.7) brightness(0.82);
+  --pane-edge: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(255, 255, 255, 0.08), inset 1px 0 0 rgba(255, 255, 255, 0.1);
+  --window-shadow: 0 28px 70px rgba(4, 4, 20, 0.45), 0 4px 14px rgba(4, 4, 20, 0.25);
+}
+[data-theme='light'][data-window-style='glass'] {
+  --gnome-panel: rgba(255, 255, 255, 0.5);
+  --gnome-card: rgba(255, 255, 255, 0.5);
+  --gnome-hover: rgba(255, 255, 255, 0.72);
+  --gnome-active: rgba(255, 255, 255, 0.9);
+  --gnome-border: rgba(40, 50, 100, 0.14);
+  --gnome-text-secondary: rgba(16, 16, 44, 0.7);
+  --button-bg: rgba(255, 255, 255, 0.55);
+  --button-border: rgba(40, 50, 100, 0.16);
+  --menu-bg: rgba(250, 251, 255, 0.92);
+  --window-border: rgba(255, 255, 255, 0.75);
+  --window-border-light: rgba(40, 50, 100, 0.1);
+  --pane: rgba(248, 249, 255, 0.58);
+  --pane-idle: rgba(248, 249, 255, 0.44);
+  --pane-filter: blur(30px) saturate(1.6) brightness(1.06);
+  --pane-edge: inset 0 1px 0 #fff, inset 1px 0 0 rgba(255, 255, 255, 0.6);
+  --window-shadow: 0 24px 60px rgba(50, 50, 110, 0.22), 0 3px 10px rgba(50, 50, 110, 0.12);
+}
+[data-window-style='glass'] .window {
+  /* One translucent pane: content layers above it only tint. */
+  --window-content-bg: rgba(255, 255, 255, 0.02);
+  border-radius: 18px;
+  background: var(--pane-idle);
+  backdrop-filter: var(--pane-filter);
+  -webkit-backdrop-filter: var(--pane-filter);
+  box-shadow: var(--pane-edge), 0 14px 34px rgba(4, 4, 20, 0.22);
+}
+[data-window-style='glass'] .window.active { background: var(--pane); box-shadow: var(--pane-edge), var(--window-shadow); }
+[data-window-style='glass'] .window .window-title {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-window-style='glass'] .window:not(.active) .window-title-text { opacity: 0.65; }
+[data-window-style='glass'] .window-controls { gap: 7px; }
+[data-window-style='glass'] .window-button {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: var(--gnome-card);
+  color: var(--gnome-text);
+  font-size: 10px;
+  box-shadow: inset 0 0 0 0.5px var(--gnome-border), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+[data-window-style='glass'] .window-button:hover { transform: none; background: var(--gnome-active); }
+[data-window-style='glass'] .window-close:hover { background: #e5484d; color: #fff; }
+[data-window-style='glass'] .menubar,
+[data-window-style='glass'] .control-strip {
+  background: var(--gnome-panel);
+  border-color: var(--window-border-light);
+  backdrop-filter: var(--pane-filter);
+  -webkit-backdrop-filter: var(--pane-filter);
+  box-shadow: none;
+}
+[data-window-style='glass'] .menu-dropdown,
+[data-window-style='glass'] .context-menu {
+  background: var(--menu-bg) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--pane-edge), 0 16px 40px rgba(4, 4, 20, 0.35) !important;
+}
+[data-window-style='glass'] .app-launcher-overlay { background: rgba(8, 8, 22, 0.35); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
+[data-window-style='glass'] .app-launcher { background: var(--pane); border-radius: 22px; box-shadow: var(--pane-edge), var(--window-shadow); }
+[data-theme='light'][data-window-style='glass'] .app-launcher-overlay { background: rgba(230, 233, 250, 0.4); }
+
+/* ── Minimal ── */
+[data-window-style='minimal'] {
+  --gnome-panel: #16171b;
+  --gnome-card: #1e1f25;
+  --gnome-hover: #26272e;
+  --gnome-active: #31323a;
+  --gnome-border: #2b2c33;
+  --gnome-blue: #e3e4e8;
+  --gnome-blue-hover: #fff;
+  --gnome-text: #ececef;
+  --gnome-text-secondary: #a0a2ab;
+  --button-bg: transparent;
+  --button-border: #3a3b44;
+  --button-text: #ececef;
+  --menu-bg: #1a1b20;
+  --menu-border: #2b2c33;
+  --window-border: #2b2c33;
+  --window-border-light: transparent;
+  --window-content-bg: #16171b;
+  --window-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --style-on-accent: #16171b;
+}
+[data-theme='light'][data-window-style='minimal'] {
+  --gnome-panel: #fcfcfb;
+  --gnome-card: #f4f4f2;
+  --gnome-hover: #ececea;
+  --gnome-active: #e0e0dd;
+  --gnome-border: #e2e2df;
+  --gnome-blue: #24252b;
+  --gnome-blue-hover: #000;
+  --gnome-text: #1d1e23;
+  --gnome-text-secondary: #62646d;
+  --button-border: #cfcfcb;
+  --button-text: #1d1e23;
+  --menu-bg: #fcfcfb;
+  --menu-border: #e2e2df;
+  --window-border: #dcdcd8;
+  --window-content-bg: #fcfcfb;
+  --window-shadow: 0 12px 32px rgba(30, 30, 40, 0.12);
+  --style-on-accent: #fff;
+}
+[data-window-style='minimal'] .window {
+  border-radius: 8px;
+  background: var(--window-content-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+[data-window-style='minimal'] .window.active { box-shadow: var(--window-shadow); }
+[data-window-style='minimal'] .window .window-title { height: 34px; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-window-style='minimal'] .window-title-text { padding: 0 90px 0 2px; text-align: left; font-size: 12px; font-weight: 500; color: var(--gnome-text-secondary); }
+[data-window-style='minimal'] .window.active .window-title-text { color: var(--gnome-text); }
+[data-window-style='minimal'] .window-controls { gap: 2px; right: 6px; }
+[data-window-style='minimal'] .window-button { width: 26px; height: 24px; border: 0; border-radius: 5px; background: transparent; color: var(--gnome-text-secondary); font-size: 11px; font-weight: 400; }
+[data-window-style='minimal'] .window-button:hover { transform: none; background: var(--gnome-hover); color: var(--gnome-text); }
+[data-window-style='minimal'] .menubar,
+[data-window-style='minimal'] .control-strip { background: var(--gnome-panel); border-color: var(--gnome-border); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+[data-window-style='minimal'] .menu-item { font-weight: 400; }
+[data-window-style='minimal'] .activities-button { font-weight: 500; }
+[data-window-style='minimal'] .theme-toggle-btn { border-color: transparent; background: transparent; }
+[data-window-style='minimal'] .menu-dropdown,
+[data-window-style='minimal'] .context-menu { border-radius: 8px !important; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2) !important; }
+[data-window-style='minimal'] .menu-dropdown-item { padding: 7px 16px; }
+[data-window-style='minimal'] .menu-dropdown-item:hover:not(.disabled):not(.separator),
+[data-window-style='minimal'] .context-menu-item:hover { background: var(--gnome-hover) !important; color: var(--gnome-text) !important; }
+[data-window-style='minimal'] .app-launcher-overlay { background: rgba(0, 0, 0, 0.45); }
+[data-window-style='minimal'] .app-launcher { border: 1px solid var(--gnome-border); border-radius: 10px; }
+[data-window-style='minimal'] .app-launcher-item { background: transparent; }
+[data-window-style='minimal'] .app-launcher-item:hover { transform: none; background: var(--gnome-hover); border-color: transparent; box-shadow: none; }
+[data-window-style='minimal'] .app-launcher-close { color: var(--style-on-accent); }
+[data-window-style='minimal'] .alert-dialog { border-radius: 10px; }
+
+/* ── Platinum ── */
+[data-window-style='platinum'] {
+  --face: #3b3c44;
+  --hi: #63656f;
+  --lo: #1d1e23;
+  --rule: #0b0b0e;
+  --stripe-hi: #5b5d68;
+  --stripe-lo: #26272d;
+  --gnome-panel: var(--face);
+  --gnome-card: #46474f;
+  --gnome-hover: #50525c;
+  --gnome-active: #2c2d34;
+  --gnome-border: #25262c;
+  --gnome-blue: #8d8df0;
+  --gnome-blue-hover: #a5a5f7;
+  --gnome-text: #f1f1f4;
+  --gnome-text-secondary: #bfc0c9;
+  --button-bg: #4a4b54;
+  --button-text: #f1f1f4;
+  --menu-bg: var(--face);
+  --menu-border: var(--rule);
+  --window-border: var(--rule);
+  --window-content-bg: #2c2d33;
+  --window-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.3);
+  --bevel: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo);
+  --font-system: 'Charcoal', 'Chicago', 'Geneva', 'Inter', system-ui, sans-serif;
+  --style-on-accent: #14141f;
+}
+[data-theme='light'][data-window-style='platinum'] {
+  --face: #dedede;
+  --hi: #fff;
+  --lo: #a0a0a0;
+  --rule: #1a1a1a;
+  --stripe-hi: #fafafa;
+  --stripe-lo: #a5a5a5;
+  --gnome-card: #ececec;
+  --gnome-hover: #cfcfe2;
+  --gnome-active: #b9b9c4;
+  --gnome-border: #a8a8a8;
+  --gnome-blue: #3b3b9c;
+  --gnome-blue-hover: #2c2c80;
+  --gnome-text: #111;
+  --gnome-text-secondary: #4c4c50;
+  --button-bg: #e6e6e6;
+  --button-text: #111;
+  --window-content-bg: #f4f4f4;
+  --style-on-accent: #fff;
+}
+[data-window-style='platinum'] .window { border-radius: 0; background: var(--face); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--bevel), var(--window-shadow); }
+[data-window-style='platinum'] .window-content { margin: 0 5px 5px; border: 1px solid var(--rule); }
+[data-window-style='platinum'] .window .window-title { height: 26px; padding: 0 8px; border: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-window-style='platinum'] .window.active .window-title::before {
+  content: '';
+  position: absolute;
+  inset: 7px 8px;
+  background: repeating-linear-gradient(180deg, var(--stripe-hi) 0 1px, var(--stripe-lo) 1px 2px, var(--face) 2px 3px);
+}
+[data-window-style='platinum'] .window-title-text { flex: 0 1 auto; margin: 0 auto; max-width: calc(100% - 150px); padding: 0 10px; position: relative; background: var(--face); font-size: 12px; }
+[data-window-style='platinum'] .window:not(.active) .window-title-text { color: var(--gnome-text-secondary); }
+[data-window-style='platinum'] .window-controls { gap: 6px; padding: 0 5px; right: 8px; z-index: 1; background: var(--face); }
+[data-window-style='platinum'] .window-button { width: 15px; height: 15px; border: 1px solid var(--rule); border-radius: 0; background: var(--button-bg); color: var(--gnome-text); font-size: 9px; font-weight: 700; box-shadow: var(--bevel); }
+[data-window-style='platinum'] .window-button:hover { transform: none; background: var(--gnome-hover); color: var(--gnome-text); }
+[data-window-style='platinum'] .window-button:active { background: var(--gnome-active); }
+[data-window-style='platinum'] .menubar,
+[data-window-style='platinum'] .control-strip { background: var(--face); border-color: var(--rule); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--bevel); }
+[data-window-style='platinum'] .menu-item,
+[data-window-style='platinum'] .activities-button { border-radius: 0; }
+[data-window-style='platinum'] .menu-item.active,
+[data-window-style='platinum'] .menu-item:hover { background: var(--gnome-blue); color: var(--style-on-accent); }
+[data-window-style='platinum'] .theme-toggle-btn { border-radius: 4px; }
+[data-window-style='platinum'] .menu-dropdown,
+[data-window-style='platinum'] .context-menu { border-radius: 0 !important; margin-top: 0; box-shadow: var(--bevel), 2px 2px 0 rgba(0, 0, 0, 0.35) !important; }
+[data-window-style='platinum'] .menu-dropdown-item { padding: 6px 20px; border-radius: 0 !important; }
+[data-window-style='platinum'] .menu-dropdown-item:hover:not(.disabled):not(.separator),
+[data-window-style='platinum'] .context-menu-item:hover { background: var(--gnome-blue) !important; color: var(--style-on-accent) !important; }
+[data-window-style='platinum'] .app-launcher,
+[data-window-style='platinum'] .alert-dialog { border: 1px solid var(--rule); border-radius: 0; background: var(--face); box-shadow: var(--bevel), var(--window-shadow); }
+[data-window-style='platinum'] .app-launcher-item,
+[data-window-style='platinum'] .app-launcher-search,
+[data-window-style='platinum'] .style-card { border-radius: 4px; }
+[data-window-style='platinum'] .button,
+[data-window-style='platinum'] .app-launcher-close { border: 1px solid var(--rule); border-radius: 4px; box-shadow: var(--bevel); }
+[data-window-style='platinum'] .button.default,
+[data-window-style='platinum'] .app-launcher-close { background: var(--button-bg); color: var(--button-text); outline: 2px solid var(--rule); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .window, .desktop, .desktop::before, .menu-dropdown, .app-launcher, .app-launcher-overlay { animation: none; }
+}
+
+/* Overview: live wallpapers sit behind the whole stage, so let them show. */
+.workspace-expo:has(.desktop--live) { background: rgba(8, 8, 22, 0.5); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.workspace-expo:has(.desktop--live) .workspace-expo-cell { background: rgba(255, 255, 255, 0.08); }

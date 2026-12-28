@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useWindowStore, useUIStore, useDesktopThemeStore } from '../os/stores';
+import {
+  useDesktopThemeStore,
+  useStyleStore,
+  useUIStore,
+  useWindowStore,
+} from '../os/stores';
 import { useWorkspaceStore } from '../os/workspaceStore';
 import { MenuBar } from './MenuBar';
 import { Desktop } from './Desktop';
@@ -15,6 +20,7 @@ import { ScreensaverOverlay } from './ScreensaverOverlay';
 import { useScreensaverStore } from '../os/screensaverStore';
 import { novaContext } from '../os/context';
 import '../theme/platinum.css';
+import '../theme/window-styles.css';
 
 export function App() {
   const [booted, setBooted] = useState(false);
@@ -29,6 +35,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', desktopTheme);
   }, [desktopTheme]);
+
+  const { windowStyle } = useStyleStore();
+  useEffect(() => {
+    document.documentElement.setAttribute('data-window-style', windowStyle);
+  }, [windowStyle]);
 
   // ── Keyboard shortcuts for workspace switching ──
   const handleKeyDown = useCallback(

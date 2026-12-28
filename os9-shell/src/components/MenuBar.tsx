@@ -55,7 +55,7 @@ export function MenuBar({ appMenus = [], onCommand }: MenuBarProps) {
     submenu: [
       { label: t('menu.about'), click: () => setShowAbout(true) },
       { type: 'separator', label: '' },
-      { label: t('menu.appearance'), click: () => novaContext.launchApp('appearance', { width: 480, height: 340 }) },
+      { label: t('menu.appearance'), click: () => novaContext.launchApp('appearance') },
       { type: 'separator', label: '' },
       { label: t('menu.profiler'), click: () => novaContext.launchApp('com.nova64.profiler') },
       { type: 'separator', label: '' },
@@ -367,7 +367,7 @@ function AboutModal({ onClose }: { onClose: () => void }) {
           borderRadius: 20,
           overflow: 'hidden',
           boxShadow: '0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.10)',
-          background: 'var(--window-content-bg)',
+          background: 'var(--menu-bg)',
           backdropFilter: 'blur(40px)',
           WebkitBackdropFilter: 'blur(40px)',
           border: '1px solid var(--window-border)',
@@ -379,7 +379,7 @@ function AboutModal({ onClose }: { onClose: () => void }) {
         <div
           style={{
             height: 160,
-            background: 'var(--desktop-bg)',
+            backgroundColor: '#17123a',
             backgroundImage: 'var(--desktop-pattern)',
             display: 'flex',
             flexDirection: 'column',

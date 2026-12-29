@@ -4569,6 +4569,9 @@ static void draw_software_plane(const struct nova64_mesh *mesh)
       mesh->emissive_color, mesh->emissive_intensity));
 }
 
+static int min_int(int a, int b) { return a < b ? a : b; }
+static int max_int(int a, int b) { return a > b ? a : b; }
+
 static void draw_software_sphere(const struct nova64_mesh *mesh)
 {
    float center[3];
@@ -4587,9 +4590,12 @@ static void draw_software_sphere(const struct nova64_mesh *mesh)
    uint32_t base_color = color_with_opacity(mesh->color, mesh->opacity);
    uint32_t color = color_add_emissive(shade_color(base_color, 1.15f), mesh->emissive_color, mesh->emissive_intensity);
    uint32_t highlight = color_add_emissive(shade_color(base_color, 1.25f), mesh->emissive_color, mesh->emissive_intensity);
-   for (int y = -radius; y <= radius; y++) {
-      int span = (int)sqrtf((float)(radius * radius - y * y));
-      for (int x = -span; x <= span; x++) {
+   /* Visit on-screen pixels only: a big or close sphere can span millions. */
+   int y_end = min_int(radius, NOVA64_HEIGHT - 1 - sy);
+   for (int y = max_int(-radius, -sy); y <= y_end; y++) {
+      int span = (int)sqrtf((float)((int64_t)radius * radius - (int64_t)y * y));
+      int x_end = min_int(span, NOVA64_WIDTH - 1 - sx);
+      for (int x = max_int(-span, -sx); x <= x_end; x++) {
          float nx = radius > 0 ? (float)x / (float)radius : 0.0f;
          float ny = radius > 0 ? (float)y / (float)radius : 0.0f;
          float light = 0.78f + (-nx * 0.25f) + (-ny * 0.18f);
@@ -4600,10 +4606,14 @@ static void draw_software_sphere(const struct nova64_mesh *mesh)
    int gleam = radius / 4;
    if (gleam < 2)
       gleam = 2;
-   for (int y = -gleam; y <= gleam; y++) {
-      int span = (int)sqrtf((float)(gleam * gleam - y * y));
-      for (int x = -span; x <= span; x++)
-         set_pixel(sx - radius / 3 + x, sy - radius / 3 + y, highlight);
+   sx -= radius / 3;
+   sy -= radius / 3;
+   y_end = min_int(gleam, NOVA64_HEIGHT - 1 - sy);
+   for (int y = max_int(-gleam, -sy); y <= y_end; y++) {
+      int span = (int)sqrtf((float)((int64_t)gleam * gleam - (int64_t)y * y));
+      int x_end = min_int(span, NOVA64_WIDTH - 1 - sx);
+      for (int x = max_int(-span, -sx); x <= x_end; x++)
+         set_pixel(sx + x, sy + y, highlight);
    }
 }
 

@@ -90,7 +90,8 @@ export interface Nova64App {
   name: string;
   icon: string;
   menus?: MenuTemplate[];
-  mount(el: HTMLElement, ctx: NovaContext, args?: unknown): void;
+  /** May return a clean-up, which runs when this window closes. */
+  mount(el: HTMLElement, ctx: NovaContext, args?: unknown): void | (() => void);
   unmount(): void;
   onEvent?(evt: NovaEvent): void;
   getInfo?(): AppInfo;

@@ -107,7 +107,14 @@ class NovaContextImpl implements NovaContext {
     setTimeout(() => {
       const windowElement = document.querySelector(`[data-window-id="${windowId}"] .window-content`);
       if (windowElement && app.mount) {
-        app.mount(windowElement as HTMLElement, this, args);
+        const cleanup = app.mount(windowElement as HTMLElement, this, args);
+        if (typeof cleanup !== 'function') return;
+        const stopWatching = useWindowStore.subscribe(({ windows }) => {
+          if (windows.some((w) => w.id === windowId)) return;
+          stopWatching();
+          // After React has removed the window, not in the middle of it.
+          setTimeout(cleanup, 0);
+        });
       }
     }, 0);
 

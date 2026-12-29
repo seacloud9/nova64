@@ -14,13 +14,13 @@ const PLASMA = `
     vec2 c = p - vec2(sin(t * 0.4), cos(t * 0.3)) * 0.7;
     return (v + sin(sqrt(dot(c, c) + 0.2) * 3.4 - t * 1.4)) * 0.25;
   }
-  // Four enamels, each a loop through four colours: ember, lagoon, orchid, aurora.
+  // Four blue-green enamels, each a loop through four colours: lagoon, spring, deep water, reef.
   vec3 mood(float n, float v) {
     vec3 a, b, c, d;
-    if (n < 1.0) { a = vec3(0.05, 0.02, 0.13); b = vec3(0.72, 0.08, 0.3); c = vec3(1.0, 0.45, 0.16); d = vec3(1.0, 0.85, 0.55); }
-    else if (n < 2.0) { a = vec3(0.01, 0.05, 0.2); b = vec3(0.02, 0.36, 0.7); c = vec3(0.1, 0.82, 0.78); d = vec3(0.98, 0.9, 0.66); }
-    else if (n < 3.0) { a = vec3(0.09, 0.03, 0.3); b = vec3(0.45, 0.16, 0.88); c = vec3(1.0, 0.34, 0.62); d = vec3(1.0, 0.76, 0.6); }
-    else { a = vec3(0.02, 0.07, 0.16); b = vec3(0.03, 0.5, 0.46); c = vec3(0.45, 0.88, 0.5); d = vec3(0.42, 0.28, 0.9); }
+    if (n < 1.0) { a = vec3(0.01, 0.05, 0.2); b = vec3(0.02, 0.36, 0.7); c = vec3(0.1, 0.82, 0.78); d = vec3(0.8, 0.98, 0.92); }
+    else if (n < 2.0) { a = vec3(0.01, 0.09, 0.14); b = vec3(0.02, 0.45, 0.44); c = vec3(0.18, 0.84, 0.56); d = vec3(0.7, 0.98, 0.86); }
+    else if (n < 3.0) { a = vec3(0.02, 0.03, 0.2); b = vec3(0.05, 0.27, 0.75); c = vec3(0.14, 0.64, 0.95); d = vec3(0.7, 0.95, 1.0); }
+    else { a = vec3(0.01, 0.07, 0.17); b = vec3(0.02, 0.5, 0.47); c = vec3(0.2, 0.86, 0.62); d = vec3(0.2, 0.5, 0.95); }
     float t = fract(v) * 4.0, k = smoothstep(0.0, 1.0, fract(t));
     return t < 1.0 ? mix(a, b, k) : t < 2.0 ? mix(b, c, k) : t < 3.0 ? mix(c, d, k) : mix(d, a, k);
   }

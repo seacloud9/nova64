@@ -31,7 +31,8 @@ Opens at: http://localhost:3000
 - **Window Management**: Draggable, resizable windows with windowshade (roll-up), close/zoom boxes, and z-order management
 - **Menu Bar**: Always-on-top menu bar with dynamic app menus, keyboard navigation (F10, arrows), and status widgets
 - **Desktop**: Icon grid with drag-to-select, aliases, classic Finder-style navigation, and right-click background switching
-- **Window and Icon Styles**: Glass, Minimal, Platinum and Nova windows; Vivid, Glass, Line, Pixel and Emoji icons, chosen in Appearance
+- **Desktop Styles**: Nova, GNOME, OS 9 Classic, Windows XP and Glass. Each changes the bars, launcher, icon placement and window frames together, chosen in Appearance
+- **Window and Icon Styles**: Glass, Minimal, Platinum, Nova, GNOME and Luna windows; Aero, Vivid, Glass, Line, Pixel and Emoji icons, chosen in Appearance
 - **Backgrounds**: Appearance and the desktop context menu support animated generative wallpapers, screensavers, built-in wallpapers, solid colors, custom image URLs, and visual-only sandboxed HTML iframe URLs persisted in localStorage
 - **Control Strip**: Collapsible bottom panel with volume, brightness, FPS counter, scanlines toggle, and extensible API
 - **Alert Dialogs**: Classic OS 9 modal alerts with sound and customizable buttons
@@ -50,6 +51,7 @@ Opens at: http://localhost:3000
 - **Demo Apps Included**:
   - **Notes**: Simple text editor with auto-save
   - **Paint**: Canvas-based drawing tool with color picker and brush sizes
+  - **Nova Music**: Music player with a sound-driven visualizer. Plays its own original songs, added files, and whole folders or drives (Chromium browsers reopen those on the next visit)
   - **System Profiler**: Displays hardware and system information
   - **Model Viewer**: GLB/GLTF and DOOM WAD inspection with Babylon WAD texture parity shared from the Nova64 runtime
   - **eMU**: Retro console emulator powered by EmulatorJS — supports 20+ systems (NES, SNES, N64, PlayStation, Game Boy, Sega Genesis, Arcade, and more)

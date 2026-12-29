@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { filesystem } from '../os/filesystem';
 import { processCartCode, getNovaBaseUrl, fetchCartCode } from '../utils/cartCode';
+import { STARTER_CODE, upgradeSavedCart } from './studioStarter';
 import { EditorView, basicSetup } from 'codemirror';
 import { EditorState, Compartment } from '@codemirror/state';
 import { javascript } from '@codemirror/lang-javascript';
@@ -47,33 +48,7 @@ const DEMO_EXAMPLES: Record<string, DemoExample> = {
   'wing-commander': { name: '🚀 Wing Commander', path: '/examples/wing-commander-space/code.js' },
 };
 
-const STARTER_CODE = `// 🎮 Nova64 Cart
-// ─────────────────────────────────────
-// init()   → runs once on startup
-// update() → runs every frame (dt = seconds)
-// draw()   → runs every frame after update
-
-let cube;
-
-export function init() {
-  cube = createCube(2, 0x0088ff, [0, 0, -5]);
-  setCameraPosition(0, 3, 8);
-  setCameraTarget(0, 0, 0);
-  setAmbientLight(0xffffff, 0.5);
-  createPointLight(0xffffff, 1.5, [3, 5, 3]);
-}
-
-export function update(dt) {
-  rotateMesh(cube, 0, dt * 0.8, 0);
-  if (key('ArrowLeft'))  rotateMesh(cube, 0, -dt * 2, 0);
-  if (key('ArrowRight')) rotateMesh(cube, 0,  dt * 2, 0);
-}
-
-export function draw() {
-  print('Hello, Nova64! \uD83C\uDFAE', 10, 10, 0xffffff);
-  print('\u2190 \u2192 to spin', 10, 26, 0x888888);
-}
-`;
+const RUNTIME_TIMEOUT_MS = 20000;
 
 // ── localStorage helpers ──────────────────────────────────────────────────
 const LS_PREFIX = 'nova64_cart_';
@@ -81,7 +56,8 @@ const LS_LIST = 'nova64_cart_list';
 
 function lsLoad(name: string): string | null {
   try {
-    return localStorage.getItem(LS_PREFIX + name);
+    const saved = localStorage.getItem(LS_PREFIX + name);
+    return saved === null ? null : upgradeSavedCart(saved);
   } catch {
     return null;
   }
@@ -219,12 +195,37 @@ export function GameStudio() {
         }
       } else if (e.data?.type === 'EXECUTE_ERROR') {
         const err = typeof e.data.error === 'string' ? e.data.error.slice(0, 4096) : 'unknown error';
-        setOutput(prev => [...prev, `\u274C Runtime error: ${err}`]);
+        // Show the reason instead of a blank preview.
+        setShowPreview(false);
+        setOutput(prev => [
+          ...prev,
+          `\u274C Runtime error: ${err}`,
+          ...(err.includes('the flat API was retired')
+            ? [
+                '\u2139\uFE0F This cart uses the old API. Click \uD83D\uDCC4 New for a working starter; this one stays in My Carts.',
+              ]
+            : []),
+        ]);
       }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
   }, []);
+
+  // Without this the Studio says "Loading" forever when the runtime can't start,
+  // for example because the dev server is stale.
+  useEffect(() => {
+    if (!iframeMounted) return;
+    const t = setTimeout(() => {
+      if (iframeReadyRef.current) return;
+      setShowPreview(false);
+      setOutput(prev => [
+        ...prev,
+        `\u274C The Nova64 runtime at ${getNovaBaseUrl()} did not start. Reload the page. If you run Nova64 locally, restart its dev server.`,
+      ]);
+    }, RUNTIME_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [iframeMounted]);
 
   // No-op: readiness is determined solely by EXECUTE_READY from main.js.
   // Resetting here caused a race where onLoad fired AFTER EXECUTE_READY,
@@ -322,9 +323,18 @@ export function GameStudio() {
   };
 
   const newGame = () => {
-    if (!confirm('Create a new game? Unsaved changes will be lost.')) return;
-    const saved = lsLoad('my-game.js');
-    setCode(saved ?? STARTER_CODE);
+    if (!confirm('Start a new game? Your current one stays in My Carts.')) return;
+    // Autosave is about to replace my-game.js, so move it aside first. (New used
+    // to reopen that file, which left no way out of a broken cart.)
+    if (!isDemo) lsSave(fileName, code);
+    const previous = lsLoad('my-game.js');
+    if (previous && previous !== STARTER_CODE) {
+      let n = 2;
+      while (lsLoad(`my-game-${n}.js`) !== null) n++;
+      lsSave(`my-game-${n}.js`, previous);
+    }
+    setSavedCarts(lsListCarts());
+    setCode(STARTER_CODE);
     setFileName('my-game.js');
     setIsDemo(false);
     setDemoName(null);

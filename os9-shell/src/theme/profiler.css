@@ -1,0 +1,50 @@
+/* System Profiler. Every colour comes from the theme, so it follows light, dark
+   and all window styles. */
+.profiler {
+  container-type: inline-size;
+  min-height: 100%;
+  padding: 20px 24px 28px;
+  color: var(--style-text);
+  font-size: 14px;
+  line-height: 1.45;
+  user-select: text;
+}
+.profiler-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.profiler h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.profiler-head button {
+  min-height: 34px;
+  min-width: 108px;
+  padding: 0 14px;
+  border: 1px solid var(--style-line);
+  border-radius: 9px;
+  background: var(--style-surface);
+  color: var(--style-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profiler-head button:hover { border-color: var(--style-accent); }
+.profiler-head button:focus-visible { outline: 2px solid var(--style-accent); outline-offset: 2px; }
+.profiler section + section { margin-top: 18px; }
+.profiler h3 { margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.profiler dl {
+  border: 1px solid var(--style-line);
+  border-radius: 12px;
+  background: var(--style-surface);
+}
+.profiler dl > div { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 9px 14px; }
+.profiler dl > div + div { border-top: 1px solid var(--style-line); }
+.profiler dt { color: var(--style-muted); }
+.profiler dd { min-width: 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@container (max-width: 440px) {
+  .profiler dl > div { grid-template-columns: 1fr; gap: 0; }
+}
+[data-window-style='platinum'] .profiler dl,
+[data-window-style='platinum'] .profiler-head button { border-radius: 4px; }

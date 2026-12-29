@@ -4,6 +4,7 @@
 import './apps/notes';
 import './apps/paint';
 import './apps/profiler';
+import './apps/music';
 import './apps/game-launcher-app';
 import './apps/game-studio-app';
 import './apps/docs-app';

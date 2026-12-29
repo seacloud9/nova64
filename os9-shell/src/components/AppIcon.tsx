@@ -27,6 +27,7 @@ const GLYPHS: Record<string, Glyph> = {
   emu: { from: '#ff9166', to: '#c4343c', art: <><circle cx="12" cy="6.5" r="2.8" /><path d="M12 9.3V15" /><path d="M6 15h12a2 2 0 0 1 2 2v1.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V17a2 2 0 0 1 2-2Z" />{dot(16.5, 17.2, 0.9)}</> },
   'retroarch-web': { from: '#9be564', to: '#2f8a4e', art: <><path d="M8 5l1.5 2.5M16 5l-1.5 2.5M7 7.5h10V10h2.5v5H17v-2H7v2H4.5v-5H7ZM8.5 13v3.5H11M15.5 13v3.5H13" />{dot(10, 10.2)}{dot(14, 10.2)}</> },
   'com.nova64.profiler': { from: '#7ad0ff', to: '#2f6fd0', art: <><path d="M3.5 12.5h4l2.5-7 4 13 2.5-6h4" /></> },
+  music: { from: '#5fe3d0', to: '#1479b8', art: <><path d="M9 17.5V6.2l10-2v11.3" /><path d="M9 9.4l10-2" /><ellipse cx="6.6" cy="17.5" rx="2.4" ry="2" /><ellipse cx="16.6" cy="15.5" rx="2.4" ry="2" /></> },
   appearance: { from: '#ff9ad5', to: '#7a5cff', art: <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" fillOpacity="0.35" /><path d="M12 4v16" /></> },
   finder: { from: '#6fb6ff', to: '#2b62c9', art: <><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z" /></> },
 };

@@ -26,6 +26,13 @@ const APPS: AppItem[] = [
     category: 'Entertainment',
   },
   {
+    id: 'music',
+    name: 'Nova Music',
+    icon: '🎵',
+    description: 'Play your music with a visualizer',
+    category: 'Entertainment',
+  },
+  {
     id: 'studio',
     name: 'Game Studio',
     icon: '💻',

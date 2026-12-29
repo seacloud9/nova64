@@ -16,6 +16,7 @@ export const ARTWORKS: Artwork[] = [
   { id: 'obsidian', name: 'Obsidian 64', blurb: 'Black lacquer, glass and light', density: 1.5 },
   { id: 'silk', name: 'Silk', blurb: 'Folded light, slowly turning', density: 0.6 },
   { id: 'aurora', name: 'Aurora Lake', blurb: 'Northern lights over still water', density: 0.8 },
+  { id: 'meadow', name: 'Meadow', blurb: 'Green hills, wide sky', density: 1 },
   { id: 'ridges', name: 'Far Ridges', blurb: 'Seven hills and a low sun', density: 1.5 },
   { id: 'tessera', name: 'Tessera', blurb: 'Stained glass that shifts', density: 1.5 },
   { id: 'contours', name: 'Contours', blurb: 'A map of nowhere', density: 2 },

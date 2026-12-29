@@ -219,7 +219,57 @@ vec3 art(vec2 uv, vec2 p) {
 }
 `;
 
+// Green hills under a wide sky: midday in light mode, moonlight in dark.
+const MEADOW = `
+float hill(float x, float n) {
+  float s = seed(n) * 40.0;
+  return sin(x * (0.7 + 0.35 * seed(n + 0.3)) + s) * 0.17 + sin(x * 1.9 + s * 1.7) * 0.05;
+}
+vec3 art(vec2 uv, vec2 p) {
+  float t = uTime * 0.012;
+  p.x += (uMouse.x - 0.5) * 0.05;
+  vec3 high = mix(vec3(.01,.06,.17), vec3(.12,.42,.86), uLight);
+  vec3 low = mix(vec3(.06,.34,.44), vec3(.70,.89,.98), uLight);
+  vec3 col = mix(low, high, smoothstep(-0.15, 1.05, p.y));
+
+  // Flat-bottomed fair-weather clouds, thinning towards the top.
+  vec2 q = vec2(p.x * 0.85 + t * 3.0 + uSeed, p.y * 2.1);
+  float puff = fbm(q + 0.35 * fbm(q * 2.3 - t * 4.0));
+  float cloud = smoothstep(0.52, 0.78, puff + 0.10 * (1.0 - abs(p.y - 0.45) * 1.8));
+  float lit = clamp((puff - fbm(q + vec2(0.10, -0.16))) * 2.6 + 0.6, 0.0, 1.0);
+  vec3 white = mix(mix(vec3(.10,.30,.40), vec3(.35,.62,.68), lit), mix(vec3(.76,.86,.95), vec3(1.0), lit), uLight);
+  col = mix(col, white, cloud * mix(0.5, 0.92, uLight));
+  if (uLight < 0.5) {
+    vec2 cell = floor(p * 70.0), f = fract(p * 70.0) - 0.5;
+    float star = step(0.985, hash(cell + 9.0)) * smoothstep(0.22, 0.0, length(f)) * smoothstep(0.1, 0.8, p.y);
+    col += star * (1.0 - cloud) * 0.7;
+  }
+
+  // Three hills, near ones lower, greener and sharper.
+  for (float i = 0.0; i < 3.0; i++) {
+    float x = p.x * (1.0 - i * 0.18) + i * 2.0;
+    float top = hill(x, 6.0 + i) - 0.12 - i * 0.30;
+    float d = top - p.y;
+    float slope = (hill(x + 0.02, 6.0 + i) - hill(x - 0.02, 6.0 + i)) / 0.04;
+    float near = i / 2.0;
+    vec3 shade = mix(mix(vec3(.02,.15,.18), vec3(.01,.12,.10), near), mix(vec3(.22,.55,.28), vec3(.13,.45,.08), near), uLight);
+    vec3 sun = mix(mix(vec3(.07,.36,.38), vec3(.06,.34,.24), near), mix(vec3(.56,.82,.40), vec3(.55,.83,.20), near), uLight);
+    float light = clamp(0.55 - slope * 1.1 - d * 0.5, 0.0, 1.0);
+    // Cloud shadows drift over the grass.
+    light *= 0.62 + 0.38 * smoothstep(0.35, 0.6, fbm(vec2(p.x * 1.1 + t * 5.0 + i * 3.0, p.y * 2.6)));
+    float grass = noise(vec2(p.x * 60.0, p.y * 150.0 / (1.0 + d * 2.0))) * 0.6 + fbm(p * vec2(9.0, 22.0) + i) * 0.4;
+    vec3 ground = mix(shade, sun, light) * (0.84 + 0.30 * grass * (0.4 + 0.6 * near));
+    // Air between here and the far hill.
+    ground = mix(ground, low, (1.0 - near) * 0.24);
+    float edge = 2.5 / uRes.y;
+    col = mix(col, ground, smoothstep(-edge, edge, d));
+  }
+  return col;
+}
+`;
+
 export const SHADERS = {
+  meadow: MEADOW,
   silk: SILK,
   aurora: AURORA,
   contours: CONTOURS,

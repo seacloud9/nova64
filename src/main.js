@@ -53,7 +53,7 @@ import { DebugPanel } from '../runtime/debug-panel.js';
 import { registerCartResetHook } from '../runtime/cart-reset.js';
 import { createCoreCompat } from '../runtime/core-compat.js';
 import { createTitleScreen } from '../runtime/title-screen.js';
-import { createStudioCartFunction } from '../runtime/studio-executor.js';
+import { createStudioCartFunction, explainCartError } from '../runtime/studio-executor.js';
 import { createG1WebBridge } from '../runtime/g1-web-bridge.js';
 import { acceptExecuteCode, StudioMessageType } from '../runtime/studio-protocol.js';
 import * as THREE from 'three';
@@ -1077,12 +1077,20 @@ window.addEventListener('message', async event => {
         window.parent.postMessage({ type: 'EXECUTE_SUCCESS' }, studioParentOrigin());
       }
     } catch (error) {
-      console.error('❌ Game Studio: Error executing code:', error);
+      // Studio mode forwards console.error to the Studio console and prints an Error
+      // as its message, so passing both would show the failure twice. The stack goes
+      // to console.debug, which is not forwarded.
+      console.error('❌ Game Studio: Error executing code:', explainCartError(error));
+      if (error?.stack) console.debug(error.stack);
       // Always resume so the next Run attempt isn't permanently frozen
       paused = false;
+      // A cart calling the retired flat API fails with a bare "X is not defined",
+      // which does not say that X still exists under nova64.<group>. Carts written
+      // before v0.5.0 -- including ones saved in the Studio -- hit this, so the
+      // message says where the name went.
       if (window.parent && window.parent !== window) {
         window.parent.postMessage(
-          { type: 'EXECUTE_ERROR', error: error.message },
+          { type: 'EXECUTE_ERROR', error: explainCartError(error) },
           studioParentOrigin()
         );
       }

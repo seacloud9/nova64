@@ -9,7 +9,7 @@ import {
   useDesktopThemeStore,
 } from '../os/stores';
 import { novaContext } from '../os/context';
-import { ArtPicker, IconStylePicker, SaverPicker, WindowStylePicker } from '../components/StylePickers';
+import { ArtPicker, IconStylePicker, SaverPicker, ShellStylePicker, WindowStylePicker } from '../components/StylePickers';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -209,6 +209,11 @@ function AppearancePanel() {
           );
         })}
       </div>
+
+      <section>
+        <h3 style={sectionTitle}>Desktop Style</h3>
+        <ShellStylePicker />
+      </section>
 
       <section>
         <h3 style={sectionTitle}>Windows</h3>

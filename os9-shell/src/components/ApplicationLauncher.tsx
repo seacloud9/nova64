@@ -10,7 +10,7 @@ interface AppItem {
   category: string;
 }
 
-const APPS: AppItem[] = [
+export const APPS: AppItem[] = [
   {
     id: 'hypernova',
     name: 'hyperNova',
@@ -101,6 +101,13 @@ const APPS: AppItem[] = [
     icon: '👾',
     description: 'Nova64 carts on the libretro core (WebAssembly)',
     category: 'Entertainment',
+  },
+  {
+    id: 'appearance',
+    name: 'Appearance',
+    icon: '🎨',
+    description: 'Desktop style, windows, icons and wallpaper',
+    category: 'System',
   },
   {
     id: 'com.nova64.profiler',

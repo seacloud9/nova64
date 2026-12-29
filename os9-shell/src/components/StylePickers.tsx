@@ -1,10 +1,42 @@
 // Pickers for window style, icon treatment and generative wallpaper.
 // Used by the desktop Appearance app and the mobile Style tab.
 import { useEffect, useState } from 'react';
-import { ICON_STYLES, WINDOW_STYLES, useDesktopBackgroundStore, useStyleStore } from '../os/stores';
+import { ICON_STYLES, SHELL_STYLES, WINDOW_STYLES, applyMatchingWallpaper, useDesktopBackgroundStore, useStyleStore } from '../os/stores';
 import { ARTWORKS, renderPreview, type ArtId } from '../wallpapers';
 import { SCREENSAVERS } from '../screensavers/catalog';
 import { AppIcon } from './AppIcon';
+
+export function ShellStylePicker() {
+  const { shellStyle, setShellStyle } = useStyleStore();
+  return (
+    <>
+      <div className="style-grid" role="radiogroup" aria-label="Desktop style">
+        {SHELL_STYLES.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={shellStyle === s.id}
+            className="style-card"
+            onClick={() => setShellStyle(s.id)}
+          >
+            <span className={`shell-swatch shell-swatch--${s.id}`}>
+              <i className="shell-swatch-bar" />
+              <i className="shell-swatch-window" />
+              <i className="shell-swatch-dock" />
+            </span>
+            <span className="style-card-name">{s.name}</span>
+            <span className="style-card-blurb">{s.blurb}</span>
+          </button>
+        ))}
+      </div>
+      <div className="art-shuffle">
+        <button type="button" onClick={() => applyMatchingWallpaper(shellStyle)}>Use matching wallpaper</button>
+        <span>Your wallpaper stays as it is unless you choose this.</span>
+      </div>
+    </>
+  );
+}
 
 export function WindowStylePicker() {
   const { windowStyle, setWindowStyle } = useStyleStore();

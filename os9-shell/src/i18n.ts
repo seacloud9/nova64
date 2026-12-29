@@ -4,6 +4,12 @@ export type Lang = 'en' | 'es' | 'ja';
 
 const TRANSLATIONS: Record<Lang, Record<string, string>> = {
   en: {
+    'menu.allApps': 'All Applications…',
+    'menu.scanlines': 'Scanlines',
+    'menu.fps': 'FPS Counter',
+    'start.button': 'start',
+    'start.docs': 'Documentation',
+    'start.all': 'All Programs',
     'menu.about': 'About nova64 OS',
     'menu.appearance': 'Appearance\u2026',
     'menu.profiler': 'System Profiler\u2026',
@@ -55,6 +61,12 @@ const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     'lang.label': 'Language',
   },
   es: {
+    'menu.allApps': 'Todas las Aplicaciones…',
+    'menu.scanlines': 'Líneas de Barrido',
+    'menu.fps': 'Contador de FPS',
+    'start.button': 'inicio',
+    'start.docs': 'Documentación',
+    'start.all': 'Todos los Programas',
     'menu.about': 'Acerca de nova64 OS',
     'menu.appearance': 'Apariencia\u2026',
     'menu.profiler': 'Perfilador del Sistema\u2026',
@@ -106,6 +118,12 @@ const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     'lang.label': 'Idioma',
   },
   ja: {
+    'menu.allApps': 'すべてのアプリケーション…',
+    'menu.scanlines': '走査線',
+    'menu.fps': 'FPS カウンター',
+    'start.button': 'スタート',
+    'start.docs': 'ドキュメント',
+    'start.all': 'すべてのプログラム',
     'menu.about': 'nova64 OS\u306b\u3064\u3044\u3066',
     'menu.appearance': '\u5916\u89b3\u2026',
     'menu.profiler': '\u30b7\u30b9\u30c6\u30e0\u30d7\u30ed\u30d5\u30a1\u30a4\u30e9\u30fc\u2026',

@@ -8,6 +8,8 @@ import {
 } from '../os/stores';
 import { useWorkspaceStore } from '../os/workspaceStore';
 import { MenuBar } from './MenuBar';
+import { Taskbar } from './Taskbar';
+import { Dock, revealWindow } from './Dock';
 import { Desktop } from './Desktop';
 import { Window } from './Window';
 import { WorkspaceCube } from './WorkspaceCube';
@@ -24,10 +26,11 @@ import { LiveWallpaper } from '../wallpapers/LiveWallpaper';
 import '../theme/platinum.css';
 import '../theme/window-styles.css';
 import '../theme/style-pickers.css';
+import '../theme/shells.css';
 
 export function App() {
   const [booted, setBooted] = useState(false);
-  const { windows, activeWindowId, focusWindow, closeWindow, restoreWindow } = useWindowStore();
+  const { windows, activeWindowId, focusWindow, closeWindow } = useWindowStore();
   const { showFPS, scanlines } = useUIStore();
   const { theme: desktopTheme } = useDesktopThemeStore();
   const { activeWorkspace, nextWorkspace, prevWorkspace, switchWorkspace, toggleExpo } =
@@ -39,10 +42,13 @@ export function App() {
     document.documentElement.setAttribute('data-theme', desktopTheme);
   }, [desktopTheme]);
 
-  const { windowStyle } = useStyleStore();
+  const { windowStyle, shellStyle } = useStyleStore();
   useEffect(() => {
     document.documentElement.setAttribute('data-window-style', windowStyle);
-  }, [windowStyle]);
+    document.documentElement.setAttribute('data-shell', shellStyle);
+  }, [windowStyle, shellStyle]);
+  const hasDock = shellStyle === 'gnome' || shellStyle === 'glass';
+  const hasTaskbar = shellStyle === 'xp';
 
   const { backgroundType, artId, artSeed, saverId } = useDesktopBackgroundStore();
   // Hold the wallpaper still when nobody can see it, so games get the GPU.
@@ -173,23 +179,18 @@ export function App() {
       
       {booted && (
         <>
-          <MenuBar onCommand={handleMenuCommand} />
+          {hasTaskbar ? <Taskbar /> : <MenuBar onCommand={handleMenuCommand} />}
 
           <WorkspaceCube renderWorkspace={renderWorkspace} />
 
-          {minimizedWindows.length > 0 && (
+          {hasDock && <Dock />}
+          {!hasDock && !hasTaskbar && minimizedWindows.length > 0 && (
             <div className="minimized-dock">
               {minimizedWindows.map((win) => (
                 <button
                   key={win.id}
                   className="minimized-dock-item"
-                  onClick={() => {
-                    // Switch to the window's workspace first, then restore
-                    if (win.workspaceId !== activeWorkspace) {
-                      switchWorkspace(win.workspaceId);
-                    }
-                    restoreWindow(win.id);
-                  }}
+                  onClick={() => revealWindow(win)}
                   title={`${win.title} (Desktop ${win.workspaceId + 1})`}
                 >
                   {win.title}
@@ -198,7 +199,7 @@ export function App() {
             </div>
           )}
 
-          <ControlStrip />
+          {!hasDock && !hasTaskbar && <ControlStrip />}
           <AlertModal />
           <ContextMenuOverlay />
           <AppSwitcher />

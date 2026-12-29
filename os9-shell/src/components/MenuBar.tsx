@@ -3,10 +3,12 @@ import type { MenuTemplate, MenuItem } from '../types';
 import { ApplicationLauncher } from './ApplicationLauncher';
 import { novaContext } from '../os/context';
 import { UISounds } from '../os/sounds';
-import { useDesktopThemeStore } from '../os/stores';
+import { useStyleStore, useUIStore } from '../os/stores';
 import { useScreensaverStore } from '../os/screensaverStore';
 import { screensaverHacks } from '../screensavers';
-import { useI18n, type Lang } from '../i18n';
+import { useI18n } from '../i18n';
+import { Clock, TrayControls } from './Tray';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 interface MenuBarProps {
   appMenus?: MenuTemplate[];
@@ -17,15 +19,9 @@ export function MenuBar({ appMenus = [], onCommand }: MenuBarProps) {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [showAppLauncher, setShowAppLauncher] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
-  const [time, setTime] = useState(new Date());
   const menuRef = useRef<HTMLDivElement>(null);
-  const { theme: desktopTheme, toggle: toggleTheme } = useDesktopThemeStore();
-  const { lang, setLang, t } = useI18n();
-
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const shellStyle = useStyleStore((s) => s.shellStyle);
+  const { t } = useI18n();
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -54,6 +50,7 @@ export function MenuBar({ appMenus = [], onCommand }: MenuBarProps) {
     label: '🌟',
     submenu: [
       { label: t('menu.about'), click: () => setShowAbout(true) },
+      { label: t('menu.allApps'), click: () => setShowAppLauncher(true) },
       { type: 'separator', label: '' },
       { label: t('menu.appearance'), click: () => novaContext.launchApp('appearance') },
       { type: 'separator', label: '' },
@@ -73,6 +70,7 @@ export function MenuBar({ appMenus = [], onCommand }: MenuBarProps) {
         { label: 'Sprite Editor', id: 'sprite-editor', click: () => novaContext.launchApp('sprite-editor') },
         { label: 'Game Studio', id: 'studio', click: () => novaContext.launchApp('studio') },
         { label: 'Game Launcher', id: 'game-launcher', click: () => novaContext.launchApp('game-launcher') },
+        { label: '🎵 Nova Music', id: 'music', click: () => novaContext.launchApp('music') },
         { label: '🕹️ eMU', id: 'emu', click: () => novaContext.launchApp('emu') },
         { label: '👾 RetroArch Web', id: 'retroarch-web', click: () => novaContext.launchApp('retroarch-web', { width: 900, height: 720 }) },
         { type: 'separator', label: '' },
@@ -194,16 +192,20 @@ export function MenuBar({ appMenus = [], onCommand }: MenuBarProps) {
     },
   ];
 
-  const allMenus = [novaMenu, ...(appMenus.length > 0 ? appMenus : finderMenus)];
-
-  const formatTime = (date: Date) => {
-    const locale = lang === 'ja' ? 'ja-JP' : lang === 'es' ? 'es-ES' : 'en-US';
-    return date.toLocaleTimeString(locale, { 
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: lang !== 'ja' 
-    });
+  // GNOME keeps no menus in its bar, so one menu in the corner holds what they did.
+  const { showFPS, scanlines, toggleFPS, toggleScanlines } = useUIStore.getState();
+  const systemMenu: MenuTemplate = {
+    label: '☰',
+    submenu: [
+      ...novaMenu.submenu.slice(0, -3),
+      { type: 'separator', label: '' },
+      ...finderMenus[finderMenus.length - 1].submenu.filter((item) => item.submenu || item.click),
+      { label: t('menu.scanlines'), checked: scanlines, click: toggleScanlines },
+      { label: t('menu.fps'), checked: showFPS, click: toggleFPS },
+    ],
   };
+
+  const allMenus = [novaMenu, ...(appMenus.length > 0 ? appMenus : finderMenus)];
 
   const handleMenuClick = (menuLabel: string) => {
     if (activeMenu === menuLabel) {
@@ -230,6 +232,28 @@ export function MenuBar({ appMenus = [], onCommand }: MenuBarProps) {
     setActiveMenu(null);
   };
 
+  const renderMenu = (menu: MenuTemplate) => (
+    <div key={menu.label} style={{ position: 'relative' }}>
+      <div
+        className={`menu-item ${activeMenu === menu.label ? 'active' : ''}`}
+        onClick={() => handleMenuClick(menu.label)}
+      >
+        {menu.label}
+      </div>
+      {activeMenu === menu.label && (
+        <div className="menu-dropdown">
+          {menu.submenu.map((item, itemIndex) => (
+            <MenuDropdownItem
+              key={itemIndex}
+              item={item}
+              onClick={() => handleMenuItemClick(item)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
       <div className="menubar" ref={menuRef}>
@@ -240,57 +264,12 @@ export function MenuBar({ appMenus = [], onCommand }: MenuBarProps) {
           >
             ⚡ {t('menu.activities')}
           </button>
-          {allMenus.map((menu, index) => (
-            <div key={index} style={{ position: 'relative' }}>
-              <div
-                className={`menu-item ${activeMenu === menu.label ? 'active' : ''}`}
-                onClick={() => handleMenuClick(menu.label)}
-              >
-                {menu.label}
-              </div>
-              {activeMenu === menu.label && (
-                <div className="menu-dropdown">
-                  {menu.submenu.map((item, itemIndex) => (
-                    <MenuDropdownItem
-                      key={itemIndex}
-                      item={item}
-                      onClick={() => handleMenuItemClick(item)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+          {shellStyle === 'gnome' ? <WorkspaceSwitcher /> : allMenus.map(renderMenu)}
         </div>
+        {shellStyle === 'gnome' && <Clock />}
         <div className="menubar-right">
-          <select
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-            aria-label={t('lang.label')}
-            style={{
-              background: 'transparent',
-              border: '1px solid rgba(0,0,0,0.2)',
-              borderRadius: 3,
-              color: 'inherit',
-              fontSize: 11,
-              fontFamily: 'inherit',
-              padding: '2px 4px',
-              cursor: 'pointer',
-            }}
-          >
-            <option value="en">EN</option>
-            <option value="es">ES</option>
-            <option value="ja">JA</option>
-          </select>
-          <button
-            className="theme-toggle-btn"
-            onClick={toggleTheme}
-            title={desktopTheme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
-            aria-label="Toggle theme"
-          >
-            {desktopTheme === 'dark' ? '☀️' : '🌙'}
-          </button>
-          <div className="menu-time">{formatTime(time)}</div>
+          <TrayControls />
+          {shellStyle === 'gnome' ? renderMenu(systemMenu) : <Clock />}
         </div>
       </div>
       
@@ -347,7 +326,7 @@ function MenuDropdownItem({ item, onClick }: MenuDropdownItemProps) {
 
 // ─── About Modal ─────────────────────────────────────────────────────────────
 
-function AboutModal({ onClose }: { onClose: () => void }) {
+export function AboutModal({ onClose }: { onClose: () => void }) {
   return (
     <div
       style={{

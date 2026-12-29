@@ -22,6 +22,19 @@ describe('appearance settings', () => {
     expect(useDesktopBackgroundStore.getState()).toMatchObject({ backgroundType: 'art', artId: 'silk' });
   });
 
+  it('brings matching windows with a desktop style, and lets them be changed after', async () => {
+    const first = await freshStores();
+    expect(first.useStyleStore.getState().shellStyle).toBe('nova');
+    first.useStyleStore.getState().setShellStyle('xp');
+    expect(first.useStyleStore.getState()).toMatchObject({ shellStyle: 'xp', windowStyle: 'luna' });
+    first.useStyleStore.getState().setWindowStyle('minimal');
+
+    const { useStyleStore, useDesktopBackgroundStore } = await freshStores();
+    expect(useStyleStore.getState()).toMatchObject({ shellStyle: 'xp', windowStyle: 'minimal' });
+    // The wallpaper only follows when asked to.
+    expect(useDesktopBackgroundStore.getState().artId).toBe('silk');
+  });
+
   it('remembers choices across reloads', async () => {
     const first = await freshStores();
     first.useStyleStore.getState().setWindowStyle('platinum');

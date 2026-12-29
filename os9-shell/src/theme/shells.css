@@ -1,0 +1,475 @@
+/* ============================================================================
+   Desktop styles — [data-shell] on <html>. Each one places the bars, the
+   launcher and the desktop icons. Window frames are separate: see
+   [data-window-style] here for adwaita and luna, and window-styles.css.
+   ============================================================================ */
+
+:root { --stage-top: 28px; --stage-bottom: 30px; }
+[data-shell='gnome'] { --stage-top: 32px; --stage-bottom: 0px; }
+[data-shell='classic'] { --stage-top: 24px; --stage-bottom: 0px; }
+[data-shell='xp'] { --stage-top: 0px; --stage-bottom: 36px; }
+[data-shell='glass'] { --stage-top: 30px; --stage-bottom: 0px; }
+.workspace-stage { top: var(--stage-top); bottom: var(--stage-bottom); }
+
+/* ── Desktop icons: columns from one side, as many as fit ── */
+.desktop-icons {
+  position: absolute;
+  inset: 12px 14px;
+  z-index: 2;
+  display: flex;
+  flex-flow: column wrap-reverse;
+  align-content: flex-start;
+  gap: 4px 0;
+  pointer-events: none;
+}
+.desktop-icons .desktop-icon { position: relative; margin-left: 0; pointer-events: auto; }
+[data-shell='xp'] .desktop-icons { flex-wrap: wrap; }
+[data-shell='gnome'] .desktop-icons,
+[data-shell='glass'] .desktop-icons { bottom: 92px; }
+[data-shell='classic'] .desktop-icons { bottom: 40px; }
+
+/* A rolled-up strip keeps its tab, or there would be no way to bring it back. */
+.control-strip.collapsed { right: auto; transform: none; }
+
+/* ── Dock (GNOME, Glass) ── */
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 9000;
+  padding: 14px 0 10px;
+  transform: translateX(-50%);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Leaves its top edge at the bottom of the screen to be found again. */
+.dock--tucked { transform: translate(-50%, calc(100% - 8px)); }
+.dock--tucked:hover,
+.dock--tucked:focus-within { transform: translateX(-50%); }
+.dock-shelf {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  border-radius: 20px;
+}
+.dock-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 54px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.dock-item .app-icon { transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.dock-item:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.dock-dot { position: absolute; bottom: -4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.dock-rule { align-self: stretch; width: 1px; margin: 6px 5px; background: rgba(255, 255, 255, 0.28); }
+.dock-grid { display: grid; grid-template-columns: repeat(3, 7px); gap: 5px; }
+.dock-grid i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.dock-name {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: rgba(20, 22, 32, 0.92);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+}
+.dock-item:hover .dock-name,
+.dock-item:focus-visible .dock-name { visibility: visible; }
+
+/* ── GNOME ── */
+[data-shell='gnome'] .menubar {
+  height: 32px;
+  border: 0;
+  background: #101012;
+  color: #fff;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  --gnome-text: #fff;
+  --gnome-hover: rgba(255, 255, 255, 0.16);
+}
+[data-shell='gnome'] .menubar-left,
+[data-shell='gnome'] .menubar-right { flex: 1; align-items: center; }
+[data-shell='gnome'] .menubar-right { justify-content: flex-end; }
+[data-shell='gnome'] .activities-button { border: 0; border-radius: 20px; background: none; color: #fff; }
+[data-shell='gnome'] .activities-button:hover { background: rgba(255, 255, 255, 0.16); }
+[data-shell='gnome'] .menubar .menu-time { font-weight: 700; color: #fff; }
+[data-shell='gnome'] .menubar .theme-toggle-btn { border: 0; background: none; }
+[data-shell='gnome'] .menubar-right .menu-item { height: 26px; border-radius: 20px; }
+/* The corner menu opens inwards. */
+[data-shell='gnome'] .menubar-right .menu-dropdown { left: auto !important; right: 0; --gnome-text: #fff; --gnome-hover: #46464a; border-radius: 14px !important; border: 1px solid #48484c !important; background: #303034 !important; }
+[data-shell='gnome'] .menubar-right .menu-dropdown .menu-dropdown { right: 100%; }
+[data-shell='gnome'] .workspace-switcher { margin-left: 8px; }
+[data-shell='gnome'] .dock-shelf { background: rgba(36, 36, 40, 0.94); border-radius: 24px; }
+[data-shell='gnome'] .dock-item:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* ── OS 9 Classic ── */
+[data-shell='classic'] {
+  --classic-face: #3b3c44;
+  --classic-text: #f1f1f4;
+  --classic-hi: #63656f;
+  --classic-lo: #1d1e23;
+  --classic-pick: #8d8df0;
+  --classic-on-pick: #14141f;
+}
+[data-shell='classic'][data-theme='light'] {
+  --classic-face: #dedede;
+  --classic-text: #000;
+  --classic-hi: #fff;
+  --classic-lo: #a0a0a0;
+  --classic-pick: #3b3b9c;
+  --classic-on-pick: #fff;
+}
+[data-shell='classic'] .menubar {
+  height: 24px;
+  border-bottom: 1px solid #000;
+  border-radius: 9px 9px 0 0;
+  background: var(--classic-face);
+  color: var(--classic-text);
+  font-family: 'Charcoal', 'Chicago', 'Geneva', 'Inter', system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 var(--classic-hi), inset 0 -1px 0 var(--classic-lo);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  --gnome-text: var(--classic-text);
+}
+[data-shell='classic'] .activities-button { display: none; }
+[data-shell='classic'] .menubar .menu-item { height: 22px; margin: 0; padding: 0 11px; border-radius: 0; font-weight: 500; }
+[data-shell='classic'] .menubar .menu-item:hover,
+[data-shell='classic'] .menubar .menu-item.active { background: var(--classic-pick); color: var(--classic-on-pick); }
+[data-shell='classic'] .menubar .menu-dropdown { background: var(--classic-face) !important; }
+[data-shell='classic'] .menubar .menu-time { color: inherit; }
+[data-shell='classic'] .menubar .theme-toggle-btn { height: 18px; border: 0; background: none; font-size: 12px; }
+[data-shell='classic'] .control-strip {
+  right: auto;
+  bottom: 14px;
+  height: 28px;
+  padding: 0 4px 0 6px;
+  gap: 2px;
+  border: 1px solid #000;
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+  background: var(--classic-face);
+  color: var(--classic-text);
+  box-shadow: inset 0 1px 0 var(--classic-hi), inset -1px -1px 0 var(--classic-lo), 1px 2px 0 rgba(0, 0, 0, 0.3);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  --button-bg: var(--classic-face);
+}
+[data-shell='classic'] .control-strip-item { height: 100%; border-right: 1px solid var(--classic-lo); box-shadow: 1px 0 0 var(--classic-hi); }
+[data-shell='classic'] .control-strip-item:hover { background: var(--classic-lo); }
+/* Close box on the left, the other two on the right. */
+[data-shell='classic'][data-window-style='platinum'] .window-controls { left: 8px; right: 8px; padding: 0; background: none; pointer-events: none; }
+[data-shell='classic'][data-window-style='platinum'] .window-button { pointer-events: auto; box-shadow: var(--bevel), 0 0 0 3px var(--face); }
+[data-shell='classic'][data-window-style='platinum'] .window-close { order: -1; margin-right: auto; }
+
+/* ── Glass ── */
+[data-shell='glass'] .menubar { height: 30px; border: 0; background: rgba(8, 30, 50, 0.3); color: #fff; box-shadow: none; --gnome-text: #fff; --gnome-hover: rgba(255, 255, 255, 0.2); }
+[data-shell='glass'] .menubar .menu-time { color: #fff; }
+[data-shell='glass'] .activities-button { border: 0; background: none; color: #fff; }
+[data-shell='glass'] .activities-button:hover { background: rgba(255, 255, 255, 0.2); }
+[data-shell='glass'] .menubar .theme-toggle-btn { border: 0; background: none; }
+[data-shell='glass'][data-theme='light'] .menubar { background: rgba(255, 255, 255, 0.42); color: #10142c; --gnome-text: #10142c; --gnome-hover: rgba(255, 255, 255, 0.6); }
+[data-shell='glass'][data-theme='light'] .menubar .menu-time,
+[data-shell='glass'][data-theme='light'] .activities-button { color: #10142c; }
+[data-shell='glass'] .menubar .menu-dropdown { --gnome-hover: rgba(255, 255, 255, 0.15); }
+[data-shell='glass'][data-theme='light'] .menubar .menu-dropdown { --gnome-hover: rgba(40, 50, 100, 0.1); }
+[data-shell='glass'] .dock-shelf {
+  position: relative;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12) 48%, rgba(255, 255, 255, 0.2));
+  backdrop-filter: blur(26px) saturate(1.7);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 14px 36px rgba(0, 14, 40, 0.34);
+}
+[data-shell='glass'] .dock-item:hover .app-icon { transform: translateY(-7px) scale(1.14); }
+
+/* ── Windows XP ── */
+.taskbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--z-menubar);
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  color: #fff;
+  font: 12px Tahoma, 'Segoe UI', Verdana, sans-serif;
+  background: linear-gradient(180deg, #3f8cf3 0, #2a66dc 9%, #2459cf 45%, #2358ce 86%, #1b43a5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.taskbar button { font: inherit; color: inherit; cursor: pointer; }
+.taskbar button:focus-visible { outline: 2px solid #ffd76a; outline-offset: -2px; }
+.start-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 0 24px 2px 11px;
+  border: 0;
+  border-radius: 0 14px 14px 0;
+  background: linear-gradient(180deg, #7fcf6a 0, #4aa83c 12%, #35902c 55%, #3a9a30 85%, #2a7422);
+  box-shadow: inset -4px -2px 7px rgba(0, 50, 0, 0.45), inset 1px 1px 1px rgba(255, 255, 255, 0.45), 2px 0 5px rgba(0, 0, 40, 0.4);
+}
+.taskbar .start-button { font: italic 700 18px 'Trebuchet MS', Tahoma, sans-serif; text-shadow: 1px 1px 2px rgba(0, 30, 0, 0.75); }
+.start-button:hover { filter: brightness(1.1); }
+.start-button[aria-expanded='true'] { filter: brightness(0.86); }
+.taskbar-windows { display: flex; flex: 1; align-items: center; gap: 3px; min-width: 0; padding: 0 8px; }
+.taskbar-window {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 168px;
+  min-width: 34px;
+  height: 27px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #6aa8fb, #3c80f0 18%, #3a7bec);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  text-align: left;
+}
+.taskbar-window span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.taskbar-window:hover { filter: brightness(1.12); }
+.taskbar-window[aria-pressed='true'] { background: #1e4bb0; box-shadow: inset 1px 1px 3px rgba(0, 0, 30, 0.6); }
+.taskbar-tray {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  background: linear-gradient(180deg, #38b2f3, #1590e4 12%, #1184d6 88%, #0c6ab4);
+  box-shadow: inset 1px 0 0 #0a4f98, inset 2px 0 0 rgba(255, 255, 255, 0.35);
+}
+.taskbar-tray .menu-time { padding: 0; color: #fff; font-size: 12px; }
+.taskbar-tray select { color: #fff; border-color: rgba(255, 255, 255, 0.4) !important; }
+.taskbar-tray option { color: #000; }
+.taskbar-tray .theme-toggle-btn { border: 0; background: none; padding: 0; min-width: 24px; }
+
+.start-menu {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 430px;
+  max-width: 100vw;
+  overflow: hidden;
+  border-radius: 8px 8px 0 0;
+  background: #1d56cd;
+  box-shadow: inset 0 0 0 2px #1a4dbb, 3px -2px 14px rgba(0, 0, 30, 0.45);
+}
+.start-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  font-size: 17px;
+  font-weight: 700;
+  text-shadow: 1px 1px 2px rgba(0, 0, 50, 0.7);
+  background: linear-gradient(180deg, #4b95f5, #2264dd 22%, #1c55cc 80%, #2e74e6);
+}
+.start-head img { padding: 3px; border-radius: 5px; background: #0c1f4d; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
+.start-body { display: grid; grid-template-columns: 1.15fr 1fr; margin: 0 2px; border-top: 2px solid #f08a2c; color: #1c2a4a; }
+.start-apps { display: flex; flex-direction: column; padding: 6px; background: #fff; }
+.start-places { display: flex; flex-direction: column; padding: 6px; background: #d3e5fa; border-left: 1px solid #9ec0ee; }
+.start-places hr { width: 90%; margin: 6px auto; border: 0; border-top: 1px solid #9ab9e2; }
+.start-body button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 5px 7px; border: 0; border-radius: 3px; background: none; text-align: left; font-size: 13px; }
+.start-body button:hover, .start-body button:focus-visible { background: #2f62c0; color: #fff; }
+.start-body strong, .start-body small { display: block; }
+.start-body small { margin-top: 1px; font-size: 12px; color: #5c6883; }
+.start-body button:hover small, .start-body button:focus-visible small { color: #fff; }
+.start-places button { font-weight: 600; }
+.start-body .start-all { justify-content: center; margin-top: 6px; font-weight: 700; border-top: 1px solid #dfe5ee; border-radius: 0; }
+.start-foot { display: flex; justify-content: flex-end; gap: 6px; padding: 7px 10px; background: linear-gradient(180deg, #3d86ee, #1f5ad0 30%, #1a4bb8); }
+.start-foot button { min-height: 28px; padding: 0 11px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.14); }
+.start-foot button:hover { background: rgba(255, 255, 255, 0.28); }
+
+/* The dark theme swaps the blue for black glass. */
+[data-theme='dark'] .taskbar { background: linear-gradient(180deg, #6a6f7a 0, #2f333c 9%, #23262d 50%, #1a1c22 90%, #0e0f13); }
+[data-theme='dark'] .taskbar-window { background: linear-gradient(180deg, #5b616d, #3a3f49 18%, #343841); }
+[data-theme='dark'] .taskbar-window[aria-pressed='true'] { background: #14161b; }
+[data-theme='dark'] .taskbar-tray { background: linear-gradient(180deg, #4a505c, #2a2e36 14%, #22252c); box-shadow: inset 1px 0 0 #0b0c0f, inset 2px 0 0 rgba(255, 255, 255, 0.14); }
+[data-theme='dark'] .start-menu { background: #2a2d35; box-shadow: inset 0 0 0 2px #17191e, 3px -2px 14px rgba(0, 0, 0, 0.6); }
+[data-theme='dark'] .start-head { background: linear-gradient(180deg, #666c78, #363b45 22%, #2b2f38); }
+[data-theme='dark'] .start-body { color: #eceef4; }
+[data-theme='dark'] .start-apps { background: #202329; }
+[data-theme='dark'] .start-places { background: #2b2f37; border-color: #454b57; }
+[data-theme='dark'] .start-places hr, [data-theme='dark'] .start-body .start-all { border-color: #454b57; }
+[data-theme='dark'] .start-body small { color: #b3b9c6; }
+[data-theme='dark'] .start-foot { background: linear-gradient(180deg, #4b515d, #2b2f38 30%, #22252c); }
+
+/* ============================================================================
+   Window frames that came with the desktops
+   ============================================================================ */
+
+/* ── GNOME (adwaita) ── */
+[data-window-style='adwaita'] {
+  --bar: #303034;
+  --gnome-panel: #303034;
+  --gnome-card: #36363a;
+  --gnome-hover: #46464a;
+  --gnome-active: #56565b;
+  --gnome-border: #48484c;
+  --gnome-blue: #78aeed;
+  --gnome-blue-hover: #99c1f1;
+  --gnome-text: #fff;
+  --gnome-text-secondary: #c3c3c8;
+  --menu-bg: #36363a;
+  --menu-border: #48484c;
+  --window-border: #1b1b1d;
+  --window-border-light: rgba(0, 0, 0, 0.3);
+  --window-content-bg: #222226;
+  --window-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --style-on-accent: #10151c;
+}
+[data-theme='light'][data-window-style='adwaita'] {
+  --bar: #ebebed;
+  --gnome-panel: #ebebed;
+  --gnome-card: #fff;
+  --gnome-hover: #e0e0e3;
+  --gnome-active: #d0d0d5;
+  --gnome-border: #d5d5da;
+  --gnome-blue: #1b66c9;
+  --gnome-blue-hover: #1554a8;
+  --gnome-text: #2e2e33;
+  --gnome-text-secondary: #5e5e66;
+  --menu-bg: #fff;
+  --menu-border: #d5d5da;
+  --window-border: #c9c9ce;
+  --window-border-light: rgba(0, 0, 0, 0.08);
+  --window-content-bg: #fafafb;
+  --window-shadow: 0 14px 40px rgba(20, 20, 40, 0.26), 0 2px 8px rgba(20, 20, 40, 0.14);
+  --style-on-accent: #fff;
+}
+[data-window-style='adwaita'] .window { border-radius: 14px; background: var(--window-content-bg); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 5px 16px rgba(0, 0, 0, 0.22); }
+[data-window-style='adwaita'] .window.active { box-shadow: var(--window-shadow); }
+[data-window-style='adwaita'] .window .window-title { height: 44px; background: var(--bar); backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-window-style='adwaita'] .window-title-text { padding: 0 104px; font-size: 14px; font-weight: 700; }
+[data-window-style='adwaita'] .window:not(.active) .window-title-text { opacity: 0.6; }
+[data-window-style='adwaita'] .window-button { width: 26px; height: 26px; border: 0; background: color-mix(in srgb, var(--gnome-text) 11%, transparent); color: var(--gnome-text); font-size: 11px; font-weight: 600; }
+[data-window-style='adwaita'] .window-button:hover { transform: none; background: color-mix(in srgb, var(--gnome-text) 20%, transparent); color: var(--gnome-text); }
+[data-window-style='adwaita'] .context-menu { border-radius: 14px !important; }
+
+/* ── Luna ── */
+[data-window-style='luna'] {
+  --bar-on: linear-gradient(180deg, #7d8492 0, #3d434f 8%, #2b3039 45%, #252931 88%, #15171c);
+  --bar-off: linear-gradient(180deg, #6c717c, #4a4f5a 10%, #42464f);
+  --frame: #252931;
+  --gnome-panel: #2b2e36;
+  --gnome-card: #383c46;
+  --gnome-hover: #474d5a;
+  --gnome-active: #555c6b;
+  --gnome-border: #535a68;
+  --gnome-blue: #7fb2ff;
+  --gnome-blue-hover: #a6caff;
+  --gnome-text: #f3f4f8;
+  --gnome-text-secondary: #c2c7d3;
+  --menu-bg: #2b2e36;
+  --menu-border: #535a68;
+  --window-border: var(--frame);
+  --window-content-bg: #23262d;
+  --window-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --font-system: Tahoma, 'Segoe UI', Verdana, system-ui, sans-serif;
+  --style-on-accent: #10203c;
+}
+[data-theme='light'][data-window-style='luna'] {
+  --bar-on: linear-gradient(180deg, #58a3fb 0, #1c62e4 9%, #0a53dc 42%, #0f60ee 82%, #0b47bb);
+  --bar-off: linear-gradient(180deg, #a5bff0, #7e9fe4 10%, #7a9be1);
+  --frame: #0b51d6;
+  --gnome-panel: #ece9d8;
+  --gnome-card: #fff;
+  --gnome-hover: #dce6f8;
+  --gnome-active: #c6d6f3;
+  --gnome-border: #aca899;
+  --gnome-blue: #1f56b8;
+  --gnome-blue-hover: #16408c;
+  --gnome-text: #101010;
+  --gnome-text-secondary: #4d4b42;
+  --menu-bg: #fff;
+  --menu-border: #aca899;
+  --window-content-bg: #ece9d8;
+  --window-shadow: 0 10px 26px rgba(10, 30, 80, 0.4);
+  --style-on-accent: #fff;
+}
+[data-window-style='luna'] .window { padding: 0 3px 3px; border: 0; border-radius: 9px 9px 0 0; background: var(--frame); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.3); }
+[data-window-style='luna'] .window.active { box-shadow: var(--window-shadow); }
+[data-theme='light'][data-window-style='luna'] .window:not(.active) { background: #7a9be1; }
+[data-window-style='luna'] .window .window-title { height: 30px; margin: 0 -3px; padding: 0 9px; border: 0; background: var(--bar-off); backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-window-style='luna'] .window.active .window-title { background: var(--bar-on); }
+[data-window-style='luna'] .window-title-text { padding: 0 84px 0 0; text-align: left; font: 700 13px 'Trebuchet MS', Tahoma, sans-serif; color: #fff; text-shadow: 1px 1px 1px rgba(0, 10, 60, 0.7); }
+[data-window-style='luna'] .window-controls { gap: 2px; right: 6px; }
+[data-window-style='luna'] .window-button {
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 4px;
+  background: linear-gradient(135deg, #86adf5, #2f66dc 45%, #2253c4);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+[data-theme='dark'][data-window-style='luna'] .window-button { background: linear-gradient(135deg, #8b919e, #4a505d 45%, #3a3f4a); }
+[data-window-style='luna'] .window .window-close { background: linear-gradient(135deg, #f0a188, #d8492a 45%, #b83517); }
+[data-window-style='luna'] .window-button:hover { transform: none; filter: brightness(1.18); color: #fff; }
+[data-window-style='luna'] .window:not(.active) .window-button { opacity: 0.75; }
+[data-window-style='luna'] .menu-dropdown,
+[data-window-style='luna'] .context-menu { border-radius: 0 !important; box-shadow: 3px 3px 6px rgba(0, 0, 0, 0.35) !important; }
+[data-window-style='luna'] .menu-dropdown-item:hover:not(.disabled):not(.separator),
+[data-window-style='luna'] .context-menu-item:hover { background: var(--gnome-blue) !important; color: var(--style-on-accent) !important; }
+[data-window-style='luna'] .style-card,
+[data-window-style='luna'] .music-track,
+[data-window-style='luna'] .profiler dl { border-radius: 4px; }
+
+/* ============================================================================
+   Pictures for the pickers
+   ============================================================================ */
+.style-swatch--adwaita .style-swatch-window { border-radius: 8px; background: #fafafb; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3); }
+.style-swatch--adwaita .style-swatch-title { background: #e4e4e8; }
+.style-swatch--adwaita i { width: 6px; height: 6px; background: #a9a9b2; }
+.style-swatch--luna .style-swatch-window { border: 2px solid #0b51d6; border-top: 0; border-radius: 5px 5px 0 0; background: #ece9d8; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3); }
+.style-swatch--luna .style-swatch-title { background: linear-gradient(180deg, #58a3fb, #0a53dc 40%, #0f60ee); }
+.style-swatch--luna i { width: 7px; height: 7px; border-radius: 2px; background: #6c9cf5; }
+.style-swatch--luna i:last-child { background: #e0512f; }
+
+.shell-swatch { position: relative; display: block; height: 92px; overflow: hidden; border-radius: 9px; background: linear-gradient(150deg, #0c3c66, #1b8f96 70%, #6fcf97); }
+.shell-swatch i { position: absolute; display: block; }
+.shell-swatch-bar { inset: 0 0 auto; height: 8px; background: rgba(20, 18, 48, 0.9); }
+.shell-swatch-window { left: 24%; top: 22px; width: 50%; height: 40px; border-radius: 5px; background: linear-gradient(rgba(255, 255, 255, 0.5) 8px, rgba(255, 255, 255, 0.24) 0); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.shell-swatch-dock { inset: auto 0 0; height: 8px; background: rgba(20, 18, 48, 0.9); }
+.shell-swatch--gnome { background: linear-gradient(150deg, #1c3f78, #5a7fbb); }
+.shell-swatch--gnome .shell-swatch-bar { background: #101012; }
+.shell-swatch--gnome .shell-swatch-bar::after { content: ''; position: absolute; left: calc(50% - 9px); top: 3px; width: 18px; height: 2px; background: #fff; }
+.shell-swatch--gnome .shell-swatch-window { background: linear-gradient(#dcdce0 9px, #fafafb 0); box-shadow: none; }
+.shell-swatch--gnome .shell-swatch-dock { left: 28%; right: 28%; bottom: 5px; height: 13px; border-radius: 7px; background: #242428; }
+.shell-swatch--classic { background: #636b9c; }
+.shell-swatch--classic .shell-swatch-bar { background: #e4e4e4; border-bottom: 1px solid #000; border-radius: 5px 5px 0 0; }
+.shell-swatch--classic .shell-swatch-window { border: 1px solid #000; border-radius: 0; background: repeating-linear-gradient(#fafafa 0 1px, #a5a5a5 1px 2px, #dedede 2px 3px) 0 0 / 100% 9px no-repeat #f4f4f4; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35); }
+.shell-swatch--classic .shell-swatch-dock { right: 62%; bottom: 7px; height: 9px; border: 1px solid #000; border-left: 0; border-radius: 0 4px 4px 0; background: #cfcfcf; }
+.shell-swatch--xp { background: radial-gradient(90% 60% at 30% 104%, #5cae33 60%, transparent 61%), radial-gradient(90% 60% at 90% 110%, #3f9430 60%, transparent 61%), linear-gradient(#3d86de, #bfe2fa); }
+.shell-swatch--xp .shell-swatch-bar { inset: auto auto 0 0; z-index: 1; width: 26%; height: 11px; border-radius: 0 5px 5px 0; background: linear-gradient(#7fcf6a, #35902c 40%); }
+.shell-swatch--xp .shell-swatch-window { border: 1.5px solid #0b51d6; border-radius: 4px 4px 0 0; background: linear-gradient(#1c62e4 8px, #ece9d8 0); box-shadow: none; }
+.shell-swatch--xp .shell-swatch-dock { height: 11px; background: linear-gradient(#3f8cf3, #2459cf 40%); }
+.shell-swatch--glass .shell-swatch-bar { background: rgba(255, 255, 255, 0.28); }
+.shell-swatch--glass .shell-swatch-dock { left: 26%; right: 26%; bottom: 5px; height: 14px; border-radius: 7px; background: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.25)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dock, .dock-item .app-icon { transition: none; }
+}
+
+/* Separators are lines, whatever padding a style gives its menu rows. */
+.menu-dropdown .menu-dropdown-item.separator { padding: 0; }
+
+/* The desktop switcher on bars that stay dark in both themes. */
+[data-shell='gnome'] .workspace-indicator,
+[data-shell='xp'] .workspace-indicator { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.6); }
+[data-shell='gnome'] .workspace-indicator:hover,
+[data-shell='xp'] .workspace-indicator:hover { background: rgba(255, 255, 255, 0.4); }
+[data-shell='gnome'] .workspace-indicator--active,
+[data-shell='xp'] .workspace-indicator--active { background: #fff; border-color: #fff; }

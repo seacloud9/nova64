@@ -447,7 +447,18 @@ export const WINDOW_STYLES = [
   { id: 'minimal', name: 'Minimal', blurb: 'Hairlines, no decoration' },
   { id: 'platinum', name: 'Platinum', blurb: 'Pinstripes and bevels' },
   { id: 'nova', name: 'Nova', blurb: 'The original dark glass' },
+  { id: 'adwaita', name: 'GNOME', blurb: 'Flat header bars, round buttons' },
+  { id: 'luna', name: 'Luna', blurb: 'Blue bars and a red close button' },
 ] as const;
+
+/** Whole desktops: bars, launcher and icon placement, plus the windows that suit them. */
+export const SHELL_STYLES = [
+  { id: 'nova', name: 'Nova', blurb: 'Menu bar on top, controls below', windows: 'glass' },
+  { id: 'gnome', name: 'GNOME', blurb: 'Slim top bar and a dock', windows: 'adwaita' },
+  { id: 'classic', name: 'OS 9 Classic', blurb: 'Pinstripes and a control strip', windows: 'platinum' },
+  { id: 'xp', name: 'Windows XP', blurb: 'Taskbar and Start menu', windows: 'luna' },
+  { id: 'glass', name: 'Glass', blurb: 'Clear bar and a floating dock', windows: 'glass' },
+] as const satisfies readonly { id: string; name: string; blurb: string; windows: WindowStyle }[];
 
 export const ICON_STYLES = [
   { id: 'aero', name: 'Aero' },
@@ -459,9 +470,13 @@ export const ICON_STYLES = [
 ] as const;
 
 export type WindowStyle = (typeof WINDOW_STYLES)[number]['id'];
+export type ShellStyle = (typeof SHELL_STYLES)[number]['id'];
 export type IconStyle = (typeof ICON_STYLES)[number]['id'];
 
 interface StyleStore {
+  shellStyle: ShellStyle;
+  /** Also switches to the window style that belongs to the desktop. */
+  setShellStyle: (id: ShellStyle) => void;
   windowStyle: WindowStyle;
   iconStyle: IconStyle;
   setWindowStyle: (id: WindowStyle) => void;
@@ -481,7 +496,13 @@ const _saveStyle = (key: string, value: string) => {
   try { localStorage.setItem(key, value); } catch { /* ignore */ }
 };
 
-export const useStyleStore = create<StyleStore>((set) => ({
+export const useStyleStore = create<StyleStore>((set, get) => ({
+  shellStyle: _savedStyle('nova64-shell-style', SHELL_STYLES),
+  setShellStyle(id) {
+    _saveStyle('nova64-shell-style', id);
+    set({ shellStyle: id });
+    get().setWindowStyle(SHELL_STYLES.find((s) => s.id === id)!.windows);
+  },
   windowStyle: _savedStyle('nova64-window-style', WINDOW_STYLES),
   iconStyle: _savedStyle('nova64-icon-style', ICON_STYLES),
   setWindowStyle(id) {
@@ -674,6 +695,16 @@ const _saveBackgroundSettings = (s: BackgroundSettings) => {
 };
 
 const _cssUrl = (url: string) => url.replace(/"/g, '%22');
+
+/** The wallpaper that goes with a desktop style. Only applied when asked for. */
+export function applyMatchingWallpaper(shell: ShellStyle) {
+  const { setArt, setSaver, setSolidColor } = useDesktopBackgroundStore.getState();
+  if (shell === 'xp') setArt('meadow');
+  else if (shell === 'gnome') setArt('ridges');
+  else if (shell === 'classic') setSolidColor('#636b9c');
+  else if (shell === 'glass') setSaver('plasma');
+  else setArt(DEFAULT_ART);
+}
 
 export const useDesktopBackgroundStore = create<DesktopBackgroundStore>((set, get) => {
   const update = (changes: Partial<BackgroundSettings>) => {

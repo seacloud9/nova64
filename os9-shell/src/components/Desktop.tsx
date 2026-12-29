@@ -15,15 +15,13 @@ import {
 
 export function Desktop() {
   const backgroundFrameRef = useRef<HTMLIFrameElement | null>(null);
-  const [items] = useState<DesktopItem[]>([
+  const [items] = useState<Omit<DesktopItem, 'x' | 'y'>[]>([
     {
       id: 'hd',
       name: 'Nova HD',
       path: '/',
       type: 'disk',
       icon: '💾',
-      x: window.innerWidth - 100,
-      y: 40,
     },
     {
       id: 'game-launcher',
@@ -31,8 +29,13 @@ export function Desktop() {
       path: '/Applications/GameLauncher.app',
       type: 'app',
       icon: '🎮',
-      x: window.innerWidth - 100,
-      y: 140,
+    },
+    {
+      id: 'music',
+      name: 'Nova Music',
+      path: '/Applications/NovaMusic.app',
+      type: 'app',
+      icon: '🎵',
     },
     {
       id: 'sprite-editor',
@@ -40,8 +43,6 @@ export function Desktop() {
       path: '/Applications/SpriteEditor.app',
       type: 'app',
       icon: '🎨',
-      x: window.innerWidth - 100,
-      y: 240,
     },
     {
       id: 'studio',
@@ -49,8 +50,6 @@ export function Desktop() {
       path: '/Applications/GameStudio.app',
       type: 'app',
       icon: '💻',
-      x: window.innerWidth - 100,
-      y: 340,
     },
     {
       id: 'docs',
@@ -58,8 +57,6 @@ export function Desktop() {
       path: '/Applications/Documentation.app',
       type: 'app',
       icon: '📚',
-      x: window.innerWidth - 100,
-      y: 440,
     },
     {
       id: 'hypernova',
@@ -67,8 +64,6 @@ export function Desktop() {
       path: '/Applications/hyperNova.app',
       type: 'app',
       icon: '🃏',
-      x: window.innerWidth - 100,
-      y: 540,
     },
     {
       id: 'model-viewer',
@@ -76,8 +71,6 @@ export function Desktop() {
       path: '/Applications/ModelViewer.app',
       type: 'app',
       icon: '📦',
-      x: window.innerWidth - 100,
-      y: 640,
     },
     {
       id: 'trash',
@@ -85,8 +78,6 @@ export function Desktop() {
       path: '/Trash',
       type: 'directory',
       icon: '🗑️',
-      x: window.innerWidth - 100,
-      y: window.innerHeight - 140,
     },
   ]);
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
@@ -158,7 +149,7 @@ export function Desktop() {
     }
   };
 
-  const handleItemDoubleClick = (item: DesktopItem) => {
+  const handleItemDoubleClick = (item: (typeof items)[number]) => {
     console.log('Open:', item.name, item.path);
 
     // Launch application if it's an app
@@ -264,7 +255,7 @@ export function Desktop() {
     ]);
   };
 
-  const handleItemContextMenu = (e: React.MouseEvent, item: DesktopItem) => {
+  const handleItemContextMenu = (e: React.MouseEvent, item: (typeof items)[number]) => {
     e.preventDefault();
     e.stopPropagation();
     UISounds.contextMenu();
@@ -336,24 +327,22 @@ export function Desktop() {
           referrerPolicy="no-referrer"
         />
       )}
-      {items.map(item => (
-        <div
-          key={item.id}
-          className={`desktop-icon ${selectedItems.has(item.id) ? 'selected' : ''}`}
-          style={{
-            left: item.x,
-            top: item.y,
-          }}
-          onClick={e => handleItemClick(item.id, e)}
-          onDoubleClick={() => handleItemDoubleClick(item)}
-          onContextMenu={e => handleItemContextMenu(e, item)}
-        >
-          <div className="desktop-icon-image">
-            <AppIcon id={item.id} emoji={item.icon} size={48} />
+      <div className="desktop-icons">
+        {items.map(item => (
+          <div
+            key={item.id}
+            className={`desktop-icon ${selectedItems.has(item.id) ? 'selected' : ''}`}
+            onClick={e => handleItemClick(item.id, e)}
+            onDoubleClick={() => handleItemDoubleClick(item)}
+            onContextMenu={e => handleItemContextMenu(e, item)}
+          >
+            <div className="desktop-icon-image">
+              <AppIcon id={item.id} emoji={item.icon} size={48} />
+            </div>
+            <div className="desktop-icon-label">{item.name}</div>
           </div>
-          <div className="desktop-icon-label">{item.name}</div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

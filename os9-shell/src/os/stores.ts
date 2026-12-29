@@ -450,6 +450,7 @@ export const WINDOW_STYLES = [
 ] as const;
 
 export const ICON_STYLES = [
+  { id: 'aero', name: 'Aero' },
   { id: 'vivid', name: 'Vivid' },
   { id: 'glass', name: 'Glass' },
   { id: 'line', name: 'Line' },

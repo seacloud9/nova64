@@ -16,9 +16,9 @@ async function freshStores() {
 describe('appearance settings', () => {
   beforeEach(() => saved.clear());
 
-  it('starts with glass windows, vivid icons and generative art', async () => {
+  it('starts with glass windows, Aero icons and generative art', async () => {
     const { useStyleStore, useDesktopBackgroundStore } = await freshStores();
-    expect(useStyleStore.getState()).toMatchObject({ windowStyle: 'glass', iconStyle: 'vivid' });
+    expect(useStyleStore.getState()).toMatchObject({ windowStyle: 'glass', iconStyle: 'aero' });
     expect(useDesktopBackgroundStore.getState()).toMatchObject({ backgroundType: 'art', artId: 'silk' });
   });
 

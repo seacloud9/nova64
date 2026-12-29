@@ -184,10 +184,6 @@ export function Window({
     minimizeWindow(id);
   };
 
-  const handleContentClick = () => {
-    onFocus?.();
-  };
-
   return (
     <div
       ref={windowRef}
@@ -207,7 +203,9 @@ export function Window({
           pointerEvents: 'none' as const,
         } : {}),
       }}
-      onClick={handleContentClick}
+      // On press, not on click: a click that opens another window would otherwise
+      // bubble up here afterwards and put this window back on top of it.
+      onMouseDownCapture={onFocus}
     >
       <div
         className="window-title"

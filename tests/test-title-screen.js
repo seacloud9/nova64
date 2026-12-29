@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createTitleScreen } from '../runtime/title-screen.js';
+import { uiButtonsModule } from '../runtime/ui/buttons.js';
 
 function block(path) {
   const s = readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -85,4 +86,24 @@ test('a click or tap finds the menu entry under it', () => {
     assert.equal(screen.itemAt(2, 2), -1);
   }
   assert.equal(draw({}).screen.itemAt(320, 180), -1);
+});
+
+test('a click from the previous cart does not press the next start button', () => {
+  const mouse = { x: 0, y: 0, down: false, pressed: true };
+  const ui = uiButtonsModule({
+    g: { rgba8: () => 0 },
+    colors: {},
+    buttons: [],
+    mouse,
+    state: {},
+  });
+  let starts = 0;
+  ui.clearButtons();
+  ui.createButton(0, 0, 640, 360, '', () => starts++);
+  ui.updateAllButtons();
+  assert.equal(starts, 0);
+
+  mouse.pressed = true;
+  ui.updateAllButtons();
+  assert.equal(starts, 1);
 });

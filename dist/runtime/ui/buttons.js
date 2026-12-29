@@ -110,6 +110,9 @@ export function uiButtonsModule({
   }
   function clearButtons() {
     buttons.length = 0;
+    // A click made before the next buttons exist (in the previous cart, or on
+    // the previous screen) must not press them.
+    mouse.pressed = false;
   }
 
   return {

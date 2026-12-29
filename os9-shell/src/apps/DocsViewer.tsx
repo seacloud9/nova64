@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+
+const DOCS_INDEX = '/docs/index.html';
 
 const DOC_PAGES = [
+  { label: 'Contents', path: DOCS_INDEX },
   { label: 'API Reference', path: '/docs/api.html' },
   { label: '3D API', path: '/docs/api-3d.html' },
   { label: 'Effects', path: '/docs/api-effects.html' },
@@ -26,8 +29,26 @@ const DOC_PAGES = [
   { label: 'WAD System', path: '/docs/wad.html' },
 ];
 
+// Some hosts drop ".html" and "index" from addresses.
+const pageKey = (path: string) => path.replace(/\.html$/, '').replace(/\/(index)?$/, '');
+
 export function DocsViewer() {
-  const [currentPage, setCurrentPage] = useState(DOC_PAGES[0].path);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [current, setCurrent] = useState<{ path: string; label: string }>(DOC_PAGES[0]);
+
+  const open = (path: string) => {
+    if (frameRef.current) frameRef.current.src = path;
+  };
+
+  // Links inside the pages move the frame too, so read where it ended up.
+  const handleLoad = () => {
+    const frame = frameRef.current;
+    if (!frame?.contentDocument || !frame.contentWindow) return;
+    const path = frame.contentWindow.location.pathname;
+    setCurrent(
+      DOC_PAGES.find((p) => pageKey(p.path) === pageKey(path)) ?? { path, label: frame.contentDocument.title || path }
+    );
+  };
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#1a1d2e' }}>
@@ -42,10 +63,26 @@ export function DocsViewer() {
         flexShrink: 0,
         overflowX: 'auto',
       }}>
-        <span style={{ fontSize: 14, marginRight: 4 }}>📚</span>
+        <button
+          type="button"
+          onClick={() => open(DOCS_INDEX)}
+          style={{
+            background: '#0f1115',
+            color: '#00ffff',
+            border: '1px solid #2a324a',
+            borderRadius: 4,
+            padding: '4px 10px',
+            fontSize: 12,
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          📚 Contents
+        </button>
         <select
-          value={currentPage}
-          onChange={(e) => setCurrentPage(e.target.value)}
+          aria-label="Documentation page"
+          value={current.path}
+          onChange={(e) => open(e.target.value)}
           style={{
             background: '#0f1115',
             color: '#00ffff',
@@ -57,6 +94,7 @@ export function DocsViewer() {
             flexShrink: 0,
           }}
         >
+          {!DOC_PAGES.some((p) => p.path === current.path) && <option value={current.path}>{current.label}</option>}
           {DOC_PAGES.map((p) => (
             <option key={p.path} value={p.path}>{p.label}</option>
           ))}
@@ -65,7 +103,9 @@ export function DocsViewer() {
 
       {/* Iframe */}
       <iframe
-        src={currentPage}
+        ref={frameRef}
+        src={DOCS_INDEX}
+        onLoad={handleLoad}
         title="Nova64 Documentation"
         style={{
           flex: 1,

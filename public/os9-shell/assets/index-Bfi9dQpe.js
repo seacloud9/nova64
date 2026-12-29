@@ -337,13 +337,13 @@ var ut=Object.defineProperty;var dt=(f,t,e)=>t in f?ut(f,t,{enumerable:!0,config
     vec2 c = p - vec2(sin(t * 0.4), cos(t * 0.3)) * 0.7;
     return (v + sin(sqrt(dot(c, c) + 0.2) * 3.4 - t * 1.4)) * 0.25;
   }
-  // Four enamels, each a loop through four colours: ember, lagoon, orchid, aurora.
+  // Four blue-green enamels, each a loop through four colours: lagoon, spring, deep water, reef.
   vec3 mood(float n, float v) {
     vec3 a, b, c, d;
-    if (n < 1.0) { a = vec3(0.05, 0.02, 0.13); b = vec3(0.72, 0.08, 0.3); c = vec3(1.0, 0.45, 0.16); d = vec3(1.0, 0.85, 0.55); }
-    else if (n < 2.0) { a = vec3(0.01, 0.05, 0.2); b = vec3(0.02, 0.36, 0.7); c = vec3(0.1, 0.82, 0.78); d = vec3(0.98, 0.9, 0.66); }
-    else if (n < 3.0) { a = vec3(0.09, 0.03, 0.3); b = vec3(0.45, 0.16, 0.88); c = vec3(1.0, 0.34, 0.62); d = vec3(1.0, 0.76, 0.6); }
-    else { a = vec3(0.02, 0.07, 0.16); b = vec3(0.03, 0.5, 0.46); c = vec3(0.45, 0.88, 0.5); d = vec3(0.42, 0.28, 0.9); }
+    if (n < 1.0) { a = vec3(0.01, 0.05, 0.2); b = vec3(0.02, 0.36, 0.7); c = vec3(0.1, 0.82, 0.78); d = vec3(0.8, 0.98, 0.92); }
+    else if (n < 2.0) { a = vec3(0.01, 0.09, 0.14); b = vec3(0.02, 0.45, 0.44); c = vec3(0.18, 0.84, 0.56); d = vec3(0.7, 0.98, 0.86); }
+    else if (n < 3.0) { a = vec3(0.02, 0.03, 0.2); b = vec3(0.05, 0.27, 0.75); c = vec3(0.14, 0.64, 0.95); d = vec3(0.7, 0.95, 1.0); }
+    else { a = vec3(0.01, 0.07, 0.17); b = vec3(0.02, 0.5, 0.47); c = vec3(0.2, 0.86, 0.62); d = vec3(0.2, 0.5, 0.95); }
     float t = fract(v) * 4.0, k = smoothstep(0.0, 1.0, fract(t));
     return t < 1.0 ? mix(a, b, k) : t < 2.0 ? mix(b, c, k) : t < 3.0 ? mix(c, d, k) : mix(d, a, k);
   }
@@ -470,4 +470,4 @@ ${s.fragmentShader}`.replace("#include <opaque_fragment>",`vec2 c = vWater.xz * 
         uniform sampler2D uMap;
         varying float vFade;
         void main() { gl_FragColor = texture2D(uMap, gl_PointCoord) * vec4(1.0, 1.0, 1.0, vFade * 0.85); }`,transparent:!0,depthWrite:!1}),c=new Ue(a,i);c.frustumCulled=!1,this.scene.add(c)}layout(){this.pointScale.value=this.renderer.domElement.height/Math.tan(Q.degToRad(this.fov/2))/2}frame(){const e=this.clock.value,s=new He,o=new T,a=(i,c,l)=>{const h=c*i.speed+i.phase;return l.set(i.centre.x+Math.sin(h)*i.reach.x,i.centre.y+Math.sin(h*2.3+i.phase)*i.reach.y,i.centre.z+Math.cos(h)*i.reach.z).add(i.offset)};for(const i of this.swimmers)a(i,e,s.position),a(i,e+.15,o),s.position.y+=Math.sin(e*.9+i.index)*.12,o.y+=Math.sin((e+.15)*.9+i.index)*.12,s.lookAt(o),s.scale.setScalar(i.size),s.updateMatrix(),i.mesh.setMatrixAt(i.index,s.matrix),i.mesh.instanceMatrix.needsUpdate=!0;this.camera.position.set(Math.sin(e*.06)*2.6,-.4+Math.sin(e*.09)*.7,17),this.camera.lookAt(Math.sin(e*.045)*1.2,-.9,-4)}}const Os=new Ns,Ie=[is,ct,us,ms,xs,Ts,Ps,Os];function Ls(f){return Ie.find(t=>t.id===f)}function Vs(){return Ie[Math.floor(Math.random()*Ie.length)]}function $s(f){const t=Ls(f)??ct;return new t.constructor}export{$s as createHack,Ls as getHackById,Vs as getRandomHack,Ie as screensaverHacks};
-//# sourceMappingURL=index-IBvphAIS.js.map
+//# sourceMappingURL=index-Bfi9dQpe.js.map

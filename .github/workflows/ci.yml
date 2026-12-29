@@ -46,7 +46,7 @@ jobs:
 
   shell:
     # The shell has its own package and lockfile, so `pnpm test` skips it.
-    name: Shell & Game Studio
+    name: NovaOS shell
     # Playwright 1.59.1 can't install Chromium on newer Ubuntu images yet.
     runs-on: ubuntu-24.04
 
@@ -76,8 +76,8 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Game Studio in a browser
-        run: pnpm test:studio
+      - name: Game Studio and Game Launcher in a browser
+        run: pnpm test:shell
 
   build:
     name: Build

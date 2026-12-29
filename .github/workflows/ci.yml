@@ -44,6 +44,40 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+  shell:
+    # The shell has its own package and lockfile, so `pnpm test` skips it.
+    name: Shell & Game Studio
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -C os9-shell install --ignore-workspace --frozen-lockfile
+
+      - name: Shell unit tests
+        run: pnpm -C os9-shell test
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Game Studio in a browser
+        run: pnpm test:studio
+
   build:
     name: Build
     runs-on: ubuntu-latest

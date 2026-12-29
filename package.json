@@ -134,6 +134,7 @@
     "test:babylon:visual": "playwright test tests/playwright/visual-regression.spec.js",
     "test:babylon:gameplay": "playwright test tests/playwright/space-harrier-gameplay.spec.js",
     "test:start-screen": "playwright test tests/playwright/start-screen.spec.js",
+    "test:studio": "playwright test tests/playwright/game-studio.spec.js tests/playwright/studio-embedding.spec.js",
     "test:touch": "playwright test tests/playwright/touch-controls.spec.js",
     "test:babylon:all": "playwright test tests/playwright/",
     "godot:visual": "node nova64-godot/scripts/visual-parity.js --all --report-only",

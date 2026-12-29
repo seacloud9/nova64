@@ -70,7 +70,8 @@ jobs:
     # Links the core into RetroArch's web player (same script developers run:
     # pnpm build:retroarch-web) and boots a cart in headless Chromium.
     name: Build RetroArch web player + smoke test
-    runs-on: ubuntu-latest
+    # Playwright 1.59.1 can't install Chromium on newer Ubuntu images yet.
+    runs-on: ubuntu-24.04
     needs: build
     steps:
       - uses: actions/checkout@v4

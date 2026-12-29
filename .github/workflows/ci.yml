@@ -47,7 +47,8 @@ jobs:
   shell:
     # The shell has its own package and lockfile, so `pnpm test` skips it.
     name: Shell & Game Studio
-    runs-on: ubuntu-latest
+    # Playwright 1.59.1 can't install Chromium on newer Ubuntu images yet.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
